@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Denkva — Sunucusuz, cihaz içi kişisel bütçe, nakit akışı ve varlık yönetimi." />
+  <meta name="apple-mobile-web-app-title" content="Denkva" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="tr_TR" />
+  <meta property="og:title" content="Denkva — Kişisel Bütçe & Varlık" />
+  <meta property="og:description" content="Sunucusuz, %100 cihaz içi kişisel bütçe, nakit akışı, kredi kartı taksit ve varlık yönetimi." />
+  <meta property="og:image" content="./assets/icons/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <title>Denkva — Kişisel Bütçe & Varlık</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/icons/favicon.png" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./src/theme/theme.css" />
+  <link rel="stylesheet" href="./src/theme/styles.css" />
+  <link rel="stylesheet" href="./src/theme/themes.css" />
+</head>
+<body>
+  <a href="#app-view" class="skip-link">Ana içeriğe atla</a>
+  <!-- GPU Dostu Canlı Atmosfer Katmanı (Tasarım Fazı B) -->
+  <div id="atmosphere-layer" class="atmosphere-layer" aria-hidden="true"></div>
+  <!-- Hafif Aksiyon Işıltısı Katmanı (Geriye Uyumlu) -->
+  <div id="theme-fx-layer" class="theme-fx-layer" aria-hidden="true"></div>
+  <!-- Üst Çubuk -->
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="brand">
+        <div id="brand-logo-icon" class="brand-logo" aria-hidden="true"></div>
+        <span class="brand-title">Denkva</span>
+        <span class="brand-badge">v2</span>
+      </div>
+
+      <div class="header-controls">
+        <!-- Ana Akış Yapay Zeka Asistan Paneli -->
+        <button id="ai-drawer-open-btn" type="button" class="icon-btn" title="Yapay Zeka Asistanı"></button>
+
+        <!-- Görünüm Stüdyosu (Tema & Atmosfer) -->
+        <button id="theme-gallery-open-btn" type="button" class="icon-btn" title="Görünüm Stüdyosu (Tema & Atmosfer)" aria-label="Görünüm Stüdyosu (Tema & Atmosfer)"></button>
+
+        <!-- Araçlar & Yedekleme (Ayarlar) -->
+        <button id="tools-nav-btn" type="button" class="icon-btn" data-tab="settings" title="Araçlar & Yedekleme"></button>
+
+        <!-- Tek Tık Gizlilik / Göz Modu -->
+        <button id="privacy-toggle-btn" type="button" class="icon-btn" title="Gizlilik Modu (Tutarları Gizle)" aria-pressed="false"></button>
+
+        <!-- Hızlı Kilitle (Yalnızca PIN Aktifken Görünür) -->
+        <button id="pin-quick-lock-btn" type="button" class="icon-btn hidden" title="Şimdi Kilitle" aria-label="Şimdi Kilitle">🔒</button>
+
+        <!-- Hızlı Açık/Koyu Tema Geçişi -->
+        <button id="theme-toggle-btn" type="button" class="icon-btn" title="Tema Değiştir"></button>
+
+        <!-- Sağ Tarafta Para Birimi Geçişi + Kur Ayarı -->
+        <div class="currency-group" aria-label="Para birimi ve kur ayarları">
+          <button id="currency-cycle-btn" type="button" class="currency-switch-btn"></button>
+          <button id="currency-rate-btn" type="button" class="currency-rate-btn" title="Kur Ayarları"></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Demo Modu Aktifken Görünen Üst Uyarı Şeridi -->
+  <div id="demo-mode-banner" class="demo-mode-banner hidden" role="status" aria-live="polite">
+    <div class="demo-mode-banner-inner">
+      <span>👀 <strong>Demo Modu Aktif</strong> — Yaptığın değişiklikler gerçek verilerini etkilemez.</span>
+      <button type="button" id="demo-exit-banner-btn" class="btn btn-primary btn-sm">Demo'dan Çık & Gerçek Verilerime Dön</button>
+    </div>
+  </div>
+
+  <!-- Masaüstü Sekme Çubuğu -->
+  <nav class="desktop-tabs" aria-label="Ana sekmeler">
+    <div class="desktop-tabs-bar">
+      <button type="button" class="desktop-tab-btn" data-tab="overview">
+        <span data-nav-icon="layout-grid"></span>
+        <span>Özet & Giderler</span>
+      </button>
+      <button type="button" class="desktop-tab-btn" data-tab="income">
+        <span data-nav-icon="trending-up"></span>
+        <span>Gelir & Maaş</span>
+      </button>
+      <button type="button" class="desktop-tab-btn" data-tab="plans">
+        <span data-nav-icon="target"></span>
+        <span>Plan Modelleri</span>
+      </button>
+      <button type="button" class="desktop-tab-btn" data-tab="subscriptions">
+        <span data-nav-icon="repeat"></span>
+        <span>Abonelikler</span>
+      </button>
+      <button type="button" class="desktop-tab-btn" data-tab="categories">
+        <span data-nav-icon="layers"></span>
+        <span>Kategoriler</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Ana İçerik -->
+  <main id="app-view" class="app-main"></main>
+
+  <!-- Mobil Tek Elle Hızlı Gider Ekleme Butonu (FAB) -->
+  <button id="mobile-quick-add-fab" type="button" class="mobile-fab" aria-label="Hızlı Gider Ekle" title="Hızlı Gider Ekle"></button>
+
+  <!-- Mobil Alt Gezinme Çubuğu -->
+  <nav class="mobile-nav" aria-label="Mobil menü">
+    <button type="button" class="mobile-nav-btn" data-tab="overview">
+      <span data-nav-icon="layout-grid"></span>
+      <span>Özet</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="income">
+      <span data-nav-icon="trending-up"></span>
+      <span>Gelir</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="plans">
+      <span data-nav-icon="target"></span>
+      <span>Plan</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="subscriptions">
+      <span data-nav-icon="repeat"></span>
+      <span>Abonelik</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="categories">
+      <span data-nav-icon="layers"></span>
+      <span>Kategori</span>
+    </button>
+  </nav>
+
+  <!-- Ortak Modal (Açılır Pencere) -->
+  <div id="app-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="modal-title" class="modal-title"></h3>
+        <button id="modal-close-btn" type="button" class="btn-icon-sm" aria-label="Kapat"></button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Ana Akış Yapay Zeka Asistan Çekmecesi -->
+  <div id="ai-drawer-backdrop" class="ai-drawer-backdrop hidden" role="dialog" aria-modal="true" aria-label="Yapay Zeka Asistanı">
+    <div class="ai-drawer-panel">
+      <div class="ai-drawer-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <strong>Denkva Asistanı</strong>
+          <span id="ai-drawer-status"></span>
+        </div>
+        <button id="ai-drawer-close-btn" type="button" class="btn-icon-sm" aria-label="Kapat"></button>
+      </div>
+      <div id="ai-drawer-body" class="ai-drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- Bildirim Çubuğu (Toast) -->
+  <div id="app-toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- A4 Yazdırma / PDF Rapor Alanı (Yalnızca Baskıda Görünür) -->
+  <div id="print-report-sheet" class="print-report-sheet" aria-hidden="true"></div>
+
+  <!-- Modüler Uygulama Dosyaları (Sunucusuz ve Çevrimdışı Çalışır) -->
+  <script defer src="./src/data/defaults.js"></script>
+  <script defer src="./src/components/icons.js"></script>
+  <script defer src="./src/utils/formatters.js"></script>
+  <script defer src="./src/utils/ratesService.js"></script>
+  <script defer src="./src/utils/cashflow.js"></script>
+  <script defer src="./src/utils/calendarExport.js"></script>
+  <script defer src="./src/utils/excelExport.js"></script>
+  <script defer src="./src/utils/cryptoBackup.js"></script>
+  <script defer src="./src/utils/backup.js"></script>
+  <script defer src="./src/utils/printReport.js"></script>
+  <script defer src="./src/state/migrations.js"></script>
+  <script defer src="./src/state/store.js"></script>
+  <script defer src="./src/state/selectorHub.js"></script>
+  <script defer src="./src/components/ui.js"></script>
+  <script defer src="./src/theme/atmosphereEngine.js"></script>
+  <script defer src="./src/theme/themeFx.js"></script>
+  <script defer src="./src/features/settings/currencyModal.js"></script>
+  <script defer src="./src/features/settings/themeGalleryModule.js"></script>
+  <script defer src="./src/features/optional/projectionModule.js"></script>
+  <script defer src="./src/features/optional/abCompareModule.js"></script>
+  <script defer src="./src/features/optional/leakRadarModule.js"></script>
+  <script defer src="./src/features/optional/simulatorModule.js"></script>
+  <script defer src="./src/features/optional/installmentsModule.js"></script>
+  <script defer src="./src/features/optional/quickPasteModule.js"></script>
+  <script defer src="./src/features/optional/quickEntryBar.js"></script>
+  <script defer src="./src/features/optional/statementImportModule.js"></script>
+  <script defer src="./src/features/optional/miniCalendarModule.js"></script>
+  <script defer src="./src/features/optional/lifeTimelineModule.js"></script>
+  <script defer src="./src/features/optional/profilesModule.js"></script>
+  <script defer src="./src/features/optional/shareCardModule.js"></script>
+  <script defer src="./src/features/optional/bufferModule.js"></script>
+  <script defer src="./src/features/optional/goalsModule.js"></script>
+  <script defer src="./src/features/optional/debtsModule.js"></script>
+  <script defer src="./src/features/optional/assetsAndCardsModule.js"></script>
+  <script defer src="./src/features/optional/priorityModule.js"></script>
+  <script defer src="./src/features/optional/periodCloseModule.js"></script>
+  <script defer src="./src/features/optional/wrappedStoryModule.js"></script>
+  <script defer src="./src/features/optional/commandPaletteModule.js"></script>
+  <script defer src="./src/features/optional/guidedTourModule.js"></script>
+  <script defer src="./src/features/optional/pinLockModule.js"></script>
+  <script defer src="./src/features/optional/onboardingWizardModule.js"></script>
+  <script defer src="./src/features/optional/demoModeModule.js"></script>
+  <script defer src="./src/features/ai/aiAssistantModule.js"></script>
+  <script defer src="./src/features/ai/receiptScannerModule.js"></script>
+  <script defer src="./src/features/ai/aiDrawerModule.js"></script>
+  <script defer src="./src/features/settings/toolsAndBackupView.js"></script>
+  <script defer src="./src/features/visualizations/sankeyChart.js"></script>
+  <script defer src="./src/features/visualizations/donutChart.js"></script>
+  <script defer src="./src/features/visualizations/jarsView.js"></script>
+  <script defer src="./src/features/visualizations/visualizationsView.js"></script>
+  <script defer src="./src/features/income/incomeView.js"></script>
+  <script defer src="./src/features/budget-models/budgetModelsView.js"></script>
+  <script defer src="./src/features/subscriptions/subscriptionsView.js"></script>
+  <script defer src="./src/features/categories/categoriesView.js"></script>
+  <script defer src="./src/features/expenses/expensesView.js"></script>
+  <script defer src="./src/app/app.js"></script>
+</body>
+</html>

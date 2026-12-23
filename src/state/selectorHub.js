@@ -1,0 +1,865 @@
+/* ==========================================================================
+   MaaşAkışı - 2. İskelet: Tek Merkezli Yerel Omurga (Selector Hub) & Hafıza
+   ========================================================================== */
+(function (global) {
+  const App = (global.MaasAkisi = global.MaasAkisi || {});
+  let cachedStateRef = null;
+  let cachedSnapshot = null;
+
+  // Önceki kapatılan dönemlerden yeni dönem için hafif hatırlatıcı notlar üretir
+  function buildPeriodMemoryHints(state) {
+    const history = Array.isArray(state.periodHistory) ? state.periodHistory : [];
+    if (history.length === 0) return [];
+
+    const last = history[0];
+    const { formatMoney } = App.Utils;
+    const hints = [];
+
+    if ((Number(last.netChangeTry) || 0) < 0) {
+      hints.push({
+        level: 'warning',
+        text: `Önceki dönem (${last.label}) bütçe ${formatMoney(Math.abs(last.netChangeTry), state)} açıkla kapandı; bu dönem harcama hızını erken izlemek faydalı olabilir.`,
+      });
+    } else if ((Number(last.netChangeTry) || 0) > 0) {
+      hints.push({
+        level: 'good',
+        text: `Önceki dönem (${last.label}) +${formatMoney(last.netChangeTry, state)} artı ile kapandı; bu tempoyu koruyabilirsiniz.`,
+      });
+    }
+
+    if ((Number(last.discretionaryPct) || 0) >= 30) {
+      hints.push({
+        level: 'warning',
+        text: `Önceki dönem harcamalarının %${last.discretionaryPct}'i "Keyfi" etiketliydi; bu dönem keyfi kalemlerde sınır koyabilirsiniz.`,
+      });
+    }
+
+    if (last.topCategoryName && (Number(last.topCategoryPct) || 0) >= 35) {
+      hints.push({
+        level: 'info',
+        text: `Önceki dönemin en büyük ağırlığı %${last.topCategoryPct} ile "${last.topCategoryName}" kategorisiydi.`,
+      });
+    }
+
+    if ((Number(last.upcomingTry) || 0) > 0 && hints.length < 3) {
+      hints.push({
+        level: 'info',
+        text: `Önceki dönem kapanışında ${formatMoney(last.upcomingTry, state)} sıradaki ödeme kalmıştı.`,
+      });
+    }
+
+    return hints.slice(0, 3);
+  }
+
+  // Kayıt girilmeyen günler için "Tahmini Akış" hesabı (fiili rakamlarla asla karışmaz)
+  function buildEstimatedFlow(state, payments, health, projection) {
+    const todayIso = App.Utils.getTodayIso();
+    const todayParts = todayIso.split('-');
+    const todayDate = new Date(Number(todayParts[0]), Number(todayParts[1]) - 1, Number(todayParts[2]));
+
+    let latestDateIso = null;
+    state.expenses.forEach((e) => {
+      if (e.date && (!latestDateIso || e.date > latestDateIso)) {
+        latestDateIso = e.date;
+      }
+    });
+
+    let daysSinceLastEntry = null;
+    if (latestDateIso) {
+      const p = latestDateIso.split('-');
+      const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      daysSinceLastEntry = Math.max(0, Math.round((todayDate.getTime() - d.getTime()) / (1000 * 60 * 60 * 24)));
+    }
+
+    const hasNoEntryToday = daysSinceLastEntry === null || daysSinceLastEntry >= 1;
+    const daysLeft = Math.max(0, health.cycle.daysLeft || 0);
+
+    // Tempo kaynağı: mevcut projeksiyon günlük hızı, yoksa son kapatılan dönemin günlük ortalaması
+    let estDailyTempoTry = 0;
+    let sourceLabel = 'sabit/sıradaki kalemler';
+
+    if (projection && projection.dailyBurnTry > 0) {
+      estDailyTempoTry = projection.dailyBurnTry;
+      sourceLabel = 'sıradaki kalemler + mevcut tempo';
+    } else if (Array.isArray(state.periodHistory) && state.periodHistory.length > 0) {
+      const lastPaid = Number(state.periodHistory[0].paidTry) || 0;
+      if (lastPaid > 0) {
+        estDailyTempoTry = lastPaid / 30;
+        sourceLabel = 'sıradaki kalemler + önceki dönem temposu';
+      }
+    }
+
+    // Fiili serbest bakiyeden kalan günlerin tahmini harcama temposunu düş (sadece tahmini gösterim için)
+    const estimatedPeriodEndTry = payments.freeCashAfterUpcomingTry - estDailyTempoTry * daysLeft;
+
+    let noteText = '';
+    if (daysSinceLastEntry === null) {
+      noteText = 'Bugün henüz harcama girilmedi';
+    } else if (daysSinceLastEntry === 1) {
+      noteText = 'Bugün henüz yeni kayıt yok';
+    } else if (daysSinceLastEntry >= 2) {
+      noteText = `${daysSinceLastEntry} gündür yeni harcama girilmedi`;
+    }
+
+    return {
+      daysSinceLastEntry,
+      hasNoEntryToday,
+      estimatedPeriodEndTry,
+      estDailyTempoTry,
+      sourceLabel,
+      noteText,
+    };
+  }
+
+  function normalizeTitleKey(str) {
+    return String(str || '')
+      .toLocaleLowerCase('tr-TR')
+      .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  // Faz 11: Kategori Bazlı Esnek Limitler (Dijital Zarf) durum hesabı
+  function computeCategoryLimitStatuses(state, breakdown) {
+    const limits = (state && state.categoryLimits) || {};
+    const now = new Date();
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const monthDaysLeft = Math.max(0, lastDay - now.getDate());
+
+    const spentByCat = {};
+    ((breakdown && breakdown.categoryFlows) || []).forEach((cf) => {
+      if (cf && cf.id) spentByCat[cf.id] = Number(cf.amountTry) || 0;
+    });
+
+    const items = [];
+    const byId = {};
+
+    (state.categories || []).forEach((cat) => {
+      const limitTry = Number(limits[cat.id]) || 0;
+      if (!(limitTry > 0)) return;
+      const spentTry = spentByCat[cat.id] || 0;
+      const pct = Math.round((spentTry / limitTry) * 100);
+      const barPct = Math.min(100, Math.max(0, pct));
+      const remainingTry = Math.max(0, limitTry - spentTry);
+      const overTry = Math.max(0, spentTry - limitTry);
+      const status = pct >= 100 ? 'exceeded' : pct >= 80 ? 'warning' : 'ok';
+
+      const entry = {
+        categoryId: cat.id,
+        name: cat.name,
+        color: cat.color,
+        icon: cat.icon,
+        limitTry,
+        spentTry,
+        pct,
+        barPct,
+        remainingTry,
+        overTry,
+        monthDaysLeft,
+        status,
+      };
+      items.push(entry);
+      byId[cat.id] = entry;
+    });
+
+    items.sort((a, b) => b.pct - a.pct);
+
+    return {
+      items,
+      byId,
+      count: items.length,
+      monthDaysLeft,
+      exceededCount: items.filter((i) => i.status === 'exceeded').length,
+      warningCount: items.filter((i) => i.status === 'warning').length,
+    };
+  }
+
+  // Faz 11: Fatura & Abonelik Zam Dedektörü (abonelik düzenleme + arşiv kıyas)
+  function computePriceHikes(state) {
+    const items = [];
+    const bySubId = {};
+    const byExpId = {};
+
+    // 1. Abonelik düzenleme takibinden gelen zamlar (%5 ve üzeri)
+    (state.subscriptions || []).forEach((sub) => {
+      if (!sub || !sub.active) return;
+      const cur = Number(sub.amountTry) || 0;
+      const prev = Number(sub.previousAmountTry) || 0;
+      if (prev > 0 && cur > prev) {
+        const pct = Math.round(((cur - prev) / prev) * 100);
+        if (pct >= 5) {
+          const diffTry = cur - prev;
+          const monthlyImpactTry = sub.billingCycle === 'yearly' ? diffTry / 12 : diffTry;
+          const hike = {
+            kind: 'subscription',
+            id: sub.id,
+            title: sub.name,
+            previousAmountTry: prev,
+            currentAmountTry: cur,
+            diffTry,
+            monthlyImpactTry,
+            pct,
+            source: 'edit',
+            changedAt: sub.lastAmountChangeAt || null,
+          };
+          items.push(hike);
+          bySubId[sub.id] = hike;
+        }
+      }
+    });
+
+    // 2. Arşivdeki son dönem(ler)le normalize edilmiş başlık kıyaslaması (%5 ve üzeri)
+    const archivedBaselines = {};
+    const recentHistory = (Array.isArray(state.periodHistory) ? state.periodHistory : []).slice(0, 3);
+    recentHistory.forEach((rep) => {
+      if (!rep || !rep.itemBaselinesTry || typeof rep.itemBaselinesTry !== 'object') return;
+      Object.keys(rep.itemBaselinesTry).forEach((rawKey) => {
+        const k = normalizeTitleKey(rawKey);
+        const val = Number(rep.itemBaselinesTry[rawKey]) || 0;
+        if (k && val > 0 && !archivedBaselines[k]) {
+          archivedBaselines[k] = { amountTry: val, label: rep.label || 'Önceki dönem' };
+        }
+      });
+    });
+
+    // Abonelikleri arşivle kıyasla (henüz edit zammı yoksa)
+    (state.subscriptions || []).forEach((sub) => {
+      if (!sub || !sub.active || bySubId[sub.id]) return;
+      const k = normalizeTitleKey(sub.name);
+      const base = k ? archivedBaselines[k] : null;
+      const cur = Number(sub.amountTry) || 0;
+      if (base && cur > base.amountTry) {
+        const pct = Math.round(((cur - base.amountTry) / base.amountTry) * 100);
+        if (pct >= 5) {
+          const diffTry = cur - base.amountTry;
+          const monthlyImpactTry = sub.billingCycle === 'yearly' ? diffTry / 12 : diffTry;
+          const hike = {
+            kind: 'subscription',
+            id: sub.id,
+            title: sub.name,
+            previousAmountTry: base.amountTry,
+            currentAmountTry: cur,
+            diffTry,
+            monthlyImpactTry,
+            pct,
+            source: 'archive',
+            comparedLabel: base.label,
+          };
+          items.push(hike);
+          bySubId[sub.id] = hike;
+        }
+      }
+    });
+
+    // Güncel dönem giderlerini arşivle kıyasla (aynı başlıkta en son kayıt)
+    const seenExpKeys = new Set();
+    (state.expenses || []).forEach((exp) => {
+      const k = normalizeTitleKey(exp.title);
+      if (!k || seenExpKeys.has(k)) return;
+      const base = archivedBaselines[k];
+      const cur = Number(exp.amountTry) || 0;
+      if (base && cur > base.amountTry) {
+        const pct = Math.round(((cur - base.amountTry) / base.amountTry) * 100);
+        if (pct >= 5) {
+          seenExpKeys.add(k);
+          const diffTry = cur - base.amountTry;
+          const hike = {
+            kind: 'expense',
+            id: exp.id,
+            title: exp.title,
+            previousAmountTry: base.amountTry,
+            currentAmountTry: cur,
+            diffTry,
+            monthlyImpactTry: diffTry,
+            pct,
+            source: 'archive',
+            comparedLabel: base.label,
+          };
+          items.push(hike);
+          byExpId[exp.id] = hike;
+        }
+      }
+    });
+
+    items.sort((a, b) => b.pct - a.pct);
+    const totalMonthlyImpactTry = items.reduce((s, h) => s + (Number(h.monthlyImpactTry) || 0), 0);
+
+    return {
+      items,
+      count: items.length,
+      totalMonthlyImpactTry,
+      bySubId,
+      byExpId,
+    };
+  }
+
+  // Tüm ekranların ve AI özetinin tek merkezden okuduğu önbellekli (memoized) canlı anlık görüntü
+  function getSnapshot() {
+    const state = App.Store.getState();
+    if (cachedStateRef === state && cachedSnapshot) {
+      return cachedSnapshot;
+    }
+    const incomeTotals = App.Store.getIncomeStatusTotals();
+    const payments = App.Store.getPaymentBreakdown();
+    const breakdown = App.Store.getBudgetBreakdown();
+    const health = App.Store.getBudgetHealth();
+    const nextIncoming = App.Cashflow ? App.Cashflow.getNextIncomingPayment(state) : null;
+    const dueIncomes = App.Cashflow ? App.Cashflow.getDueExpectedIncomes(state) : [];
+    const timeline = App.Cashflow
+      ? App.Cashflow.buildCashflowTimeline(state)
+      : { events: [], cashGapWarning: null };
+
+    const projection =
+      App.Features && App.Features.ProjectionModule
+        ? App.Features.ProjectionModule.computeProjection(state, 0)
+        : null;
+
+    const daysLeftSafe = Math.max(1, health.cycle.daysLeft === 0 ? 30 : health.cycle.daysLeft);
+    const dailySafeLimitTry = Math.max(0, payments.freeCashAfterUpcomingTry) / daysLeftSafe;
+
+    const bufferBalanceTry = App.Store.getBufferLiveValueTry
+      ? App.Store.getBufferLiveValueTry(state.buffer, state.rates)
+      : Number(state.buffer && state.buffer.balanceTry) || 0;
+    const bufferPeriodNetTry = Number(state.buffer && state.buffer.periodNetTry) || 0;
+
+    // Hedef Kavanozları özeti (varlık kurlarından canlı değer; günlük harcama esnekliğini etkilemez)
+    const goalsList = Array.isArray(state.goals) ? state.goals : [];
+    const goalsSavedTry = goalsList.reduce(
+      (s, g) => s + (App.Store.getGoalLiveSavedTry ? App.Store.getGoalLiveSavedTry(g, state.rates) : Number(g.savedTry) || 0),
+      0
+    );
+    const goalsTargetTry = goalsList.reduce((s, g) => s + (Number(g.targetTry) || 0), 0);
+    const goalsSummary = {
+      count: goalsList.length,
+      totalSavedTry: goalsSavedTry,
+      totalTargetTry: goalsTargetTry,
+      overallPct: goalsTargetTry > 0 ? Math.min(100, Math.round((goalsSavedTry / goalsTargetTry) * 100)) : 0,
+    };
+
+    // Aktif Borçlar özeti (borç yoksa 0)
+    const debtsList = Array.isArray(state.debts) ? state.debts : [];
+    const activeDebts = debtsList.filter((d) => (Number(d.remainingTry) || 0) > 0);
+    const debtsRemainingTry = activeDebts.reduce((s, d) => s + (Number(d.remainingTry) || 0), 0);
+    const debtsMonthlyTry = activeDebts.reduce((s, d) => s + (Number(d.monthlyPlannedTry) || 0), 0);
+    const debtStrategy =
+      activeDebts.length > 0 && App.Features && App.Features.DebtsModule && App.Features.DebtsModule.computeDebtStrategies
+        ? App.Features.DebtsModule.computeDebtStrategies(activeDebts, 0)
+        : null;
+    const debtsSummary = {
+      count: debtsList.length,
+      activeCount: activeDebts.length,
+      totalRemainingTry: debtsRemainingTry,
+      monthlyPlannedTry: debtsMonthlyTry,
+      estimatedMonths: debtsMonthlyTry > 0 ? Math.ceil(debtsRemainingTry / debtsMonthlyTry) : null,
+      strategy: debtStrategy,
+    };
+
+    // Faz 10: 4 Türlü Hesap & Kartlar + Gerçek Kredi Kartı Taksitleri + Alacaklarım + Net Servet
+    const rawAccounts = Array.isArray(state.accounts) ? state.accounts : [];
+    const rawCardInst = Array.isArray(state.cardInstallments) ? state.cardInstallments : [];
+    const enrichedCardInst = rawCardInst.map((ci) => {
+      const futureBlockedTry = App.Store.getCardInstallmentFutureBlockedTry
+        ? App.Store.getCardInstallmentFutureBlockedTry(ci, state.expenses)
+        : Math.max(
+            0,
+            Math.round(((Number(ci.totalAmountTry) || 0) - (Number(ci.currentInstallment) || 1) * (Number(ci.monthlyAmountTry) || 0)) * 100) / 100
+          );
+      return { ...ci, futureBlockedTry };
+    });
+
+    const enrichedAccounts = rawAccounts.map((acc) => {
+      const liveValueTry = App.Store.getAccountLiveValueTry
+        ? App.Store.getAccountLiveValueTry(acc, state.rates)
+        : acc.type === 'credit_card'
+        ? 0
+        : Number(acc.balanceTry) || 0;
+      if (acc.type === 'credit_card') {
+        const limitTry = Number(acc.limitTry) || 0;
+        const debtTry = Number(acc.debtTry) || 0;
+        const billedDebtTry = Math.min(debtTry, Math.max(0, Number(acc.billedDebtTry) || 0));
+        const unbilledDebtTry = Math.max(0, debtTry - billedDebtTry);
+        const dueAmountTry = billedDebtTry > 0 ? billedDebtTry : debtTry;
+        const cardInstList = enrichedCardInst.filter((ci) => ci.accountId === acc.id);
+        const futureInstallmentsTry = cardInstList.reduce((s, ci) => s + (Number(ci.futureBlockedTry) || 0), 0);
+        const totalUsedLimitTry = debtTry + futureInstallmentsTry;
+        const remainingLimitTry = Math.max(0, limitTry - totalUsedLimitTry);
+        const usagePct = limitTry > 0 ? Math.min(100, Math.round((totalUsedLimitTry / limitTry) * 100)) : 0;
+        const cycleInfo =
+          App.Cashflow && App.Cashflow.getCreditCardCycleInfo
+            ? App.Cashflow.getCreditCardCycleInfo(acc)
+            : null;
+        return {
+          ...acc,
+          liveValueTry: 0,
+          billedDebtTry,
+          unbilledDebtTry,
+          dueAmountTry,
+          cardInstallments: cardInstList,
+          futureInstallmentsTry,
+          totalUsedLimitTry,
+          remainingLimitTry,
+          usagePct,
+          cycleInfo,
+        };
+      }
+      if (acc.type === 'investment' && acc.assetType && acc.assetType !== 'TRY') {
+        const costBasisTry = Math.max(0, Number(acc.costBasisTry) || 0);
+        const gainTry = costBasisTry > 0 ? liveValueTry - costBasisTry : null;
+        const gainPct = costBasisTry > 0 ? Math.round((gainTry / costBasisTry) * 100) : null;
+        return { ...acc, liveValueTry, costBasisTry, gainTry, gainPct };
+      }
+      return { ...acc, liveValueTry };
+    });
+
+    const bankAccounts = enrichedAccounts.filter((a) => a.type === 'bank');
+    const cashAccounts = enrichedAccounts.filter((a) => a.type === 'cash');
+    const investmentAccounts = enrichedAccounts.filter((a) => a.type === 'investment');
+    const creditCardAccounts = enrichedAccounts.filter((a) => a.type === 'credit_card');
+
+    const bankTotalTry = bankAccounts.reduce((s, a) => s + a.liveValueTry, 0);
+    const cashTotalTry = cashAccounts.reduce((s, a) => s + a.liveValueTry, 0);
+    const investmentTotalTry = investmentAccounts.reduce((s, a) => s + a.liveValueTry, 0);
+    const accountsTotalTry = bankTotalTry + cashTotalTry + investmentTotalTry;
+    const creditCardCurrentDebtsTry = creditCardAccounts.reduce((s, a) => s + (Number(a.debtTry) || 0), 0);
+    const creditCardFutureInstallmentsTry = creditCardAccounts.reduce(
+      (s, a) => s + (Number(a.futureInstallmentsTry) || 0),
+      0
+    );
+    const creditCardDebtsTry = creditCardCurrentDebtsTry + creditCardFutureInstallmentsTry;
+    const creditCardLimitTotalTry = creditCardAccounts.reduce((s, a) => s + (Number(a.limitTry) || 0), 0);
+
+    const accountsSummary = {
+      count: enrichedAccounts.length,
+      items: enrichedAccounts,
+      bankAccounts,
+      cashAccounts,
+      investmentAccounts,
+      creditCardAccounts,
+      bankTotalTry,
+      cashTotalTry,
+      investmentTotalTry,
+      accountsTotalTry,
+      creditCardCurrentDebtsTry,
+      creditCardFutureInstallmentsTry,
+      creditCardInstallmentsCount: enrichedCardInst.length,
+      creditCardDebtsTry,
+      creditCardLimitTotalTry,
+    };
+
+    const rawReceivables = Array.isArray(state.receivables) ? state.receivables : [];
+    const openReceivables = rawReceivables.filter((r) => r.status !== 'collected');
+    const collectedReceivables = rawReceivables.filter((r) => r.status === 'collected');
+    const receivablesTotalTry = openReceivables.reduce((s, r) => s + (Number(r.amountTry) || 0), 0);
+    const receivablesSummary = {
+      count: rawReceivables.length,
+      openCount: openReceivables.length,
+      collectedCount: collectedReceivables.length,
+      openItems: openReceivables,
+      collectedItems: collectedReceivables,
+      openTotalTry: receivablesTotalTry,
+    };
+
+    const includeJars = state.netWorthIncludeJars !== false;
+    const jarsTotalTry = bufferBalanceTry + goalsSavedTry;
+    // Gerçek Net Servet yalnızca elde olan varlıklardan hesaplanır; bekleyen alacaklar ayrı döner
+    const totalAssetsTry = accountsTotalTry + (includeJars ? jarsTotalTry : 0);
+    const activeDebtsTry = debtsRemainingTry;
+    const totalLiabilitiesTry = activeDebtsTry + creditCardDebtsTry;
+    const netWorthTry = totalAssetsTry - totalLiabilitiesTry;
+
+    // Varlık dağılımı (TL / Döviz / Gram Altın — yalnızca eldeki varlıklar)
+    let allocTry = Math.max(0, bankTotalTry) + Math.max(0, cashTotalTry);
+    let allocFx = 0;
+    let allocGold = 0;
+
+    investmentAccounts.forEach((acc) => {
+      const val = Math.max(0, acc.liveValueTry);
+      if (acc.assetType === 'GOLD') allocGold += val;
+      else if (acc.assetType === 'USD' || acc.assetType === 'EUR') allocFx += val;
+      else allocTry += val;
+    });
+
+    if (includeJars) {
+      const bufAsset = (state.buffer && state.buffer.assetType) || 'TRY';
+      if (bufAsset === 'GOLD') allocGold += Math.max(0, bufferBalanceTry);
+      else if (bufAsset === 'USD' || bufAsset === 'EUR') allocFx += Math.max(0, bufferBalanceTry);
+      else allocTry += Math.max(0, bufferBalanceTry);
+
+      goalsList.forEach((g) => {
+        const gVal = Math.max(
+          0,
+          App.Store.getGoalLiveSavedTry ? App.Store.getGoalLiveSavedTry(g, state.rates) : Number(g.savedTry) || 0
+        );
+        if (g.assetType === 'GOLD') allocGold += gVal;
+        else if (g.assetType === 'USD' || g.assetType === 'EUR') allocFx += gVal;
+        else allocTry += gVal;
+      });
+    }
+
+    const allocTotal = allocTry + allocFx + allocGold;
+    let tryPct = 0;
+    let fxPct = 0;
+    let goldPct = 0;
+    if (allocTotal > 0) {
+      const buckets = [
+        { k: 'try', v: allocTry, exact: (allocTry / allocTotal) * 100 },
+        { k: 'fx', v: allocFx, exact: (allocFx / allocTotal) * 100 },
+        { k: 'gold', v: allocGold, exact: (allocGold / allocTotal) * 100 },
+      ];
+      buckets.forEach((b) => {
+        b.floor = Math.floor(b.exact);
+        b.rem = b.exact - b.floor;
+      });
+      let remPts = 100 - buckets.reduce((s, b) => s + b.floor, 0);
+      buckets
+        .slice()
+        .sort((a, b) => b.rem - a.rem || b.v - a.v)
+        .forEach((b) => {
+          if (remPts > 0 && b.v > 0) {
+            b.floor += 1;
+            remPts -= 1;
+          }
+        });
+      tryPct = buckets[0].floor;
+      fxPct = buckets[1].floor;
+      goldPct = buckets[2].floor;
+    }
+    const allocation = {
+      tryTotal: allocTry,
+      fxTotal: allocFx,
+      goldTotal: allocGold,
+      total: allocTotal,
+      tryPct,
+      fxPct,
+      goldPct,
+    };
+
+    // En az 2 kapatılan dönemde netWorthTry kaydı varsa aydan aya gidiş çizgisi
+    const archivedNetPoints = (Array.isArray(state.periodHistory) ? state.periodHistory : [])
+      .filter((p) => p && Number.isFinite(Number(p.netWorthTry)))
+      .slice(0, 12)
+      .reverse()
+      .map((p) => ({
+        label: p.label || 'Dönem',
+        netWorthTry: Number(p.netWorthTry),
+        isCurrent: false,
+      }));
+    const trendPoints =
+      archivedNetPoints.length >= 2
+        ? [...archivedNetPoints, { label: 'Şimdi', netWorthTry, isCurrent: true }]
+        : [];
+    const lastArchivedNetWorthTry =
+      archivedNetPoints.length > 0 ? archivedNetPoints[archivedNetPoints.length - 1].netWorthTry : null;
+
+    const netWorthSummary = {
+      accountsTotalTry,
+      jarsTotalTry,
+      includeJars,
+      pendingReceivablesTry: receivablesTotalTry,
+      totalAssetsTry,
+      activeDebtsTry,
+      creditCardDebtsTry,
+      totalLiabilitiesTry,
+      netWorthTry,
+      allocation,
+      trendPoints,
+      hasTrend: trendPoints.length >= 3,
+      deltaFromLastPeriodTry:
+        lastArchivedNetWorthTry != null ? netWorthTry - lastArchivedNetWorthTry : null,
+    };
+
+    // Kişisel Enflasyon Nabzı (yalnızca arşivde en az 2 dönem varsa)
+    const hist = Array.isArray(state.periodHistory) ? state.periodHistory : [];
+    let inflationPulse = null;
+    if (hist.length >= 2) {
+      const latest = hist[0];
+      const priors = hist.slice(1, 6);
+      const latestBasket = Number(latest.paidTry) || Number(latest.totalExpensesTry) || 0;
+      const priorAvgBasket =
+        priors.reduce((s, r) => s + (Number(r.paidTry) || Number(r.totalExpensesTry) || 0), 0) / priors.length;
+      const overallPct = priorAvgBasket > 0 ? Math.round(((latestBasket - priorAvgBasket) / priorAvgBasket) * 100) : 0;
+
+      const latestCats = latest.categoryTotalsTry || (latest.topCategoryName ? { [latest.topCategoryName]: Number(latest.topCategoryAmountTry) || 0 } : {});
+      const catChanges = [];
+      Object.keys(latestCats).forEach((catName) => {
+        const curVal = Number(latestCats[catName]) || 0;
+        if (curVal <= 0) return;
+        const priorVals = priors
+          .map((p) => {
+            if (p.categoryTotalsTry && p.categoryTotalsTry[catName] != null) return Number(p.categoryTotalsTry[catName]) || 0;
+            if (p.topCategoryName === catName) return Number(p.topCategoryAmountTry) || 0;
+            return 0;
+          })
+          .filter((v) => v > 0);
+        if (priorVals.length === 0) return;
+        const avgPrior = priorVals.reduce((a, b) => a + b, 0) / priorVals.length;
+        if (avgPrior > 0) {
+          const pct = Math.round(((curVal - avgPrior) / avgPrior) * 100);
+          if (pct > 0) catChanges.push({ name: catName, pct });
+        }
+      });
+      catChanges.sort((a, b) => b.pct - a.pct);
+      inflationPulse = {
+        overallPct,
+        topRisers: catChanges.slice(0, 2),
+        comparedCount: priors.length,
+        latestLabel: latest.label,
+      };
+    }
+
+    // Emek Saati Modu hesabı (gelir 0 veya mod kapalıysa aktif olmaz)
+    const wh = state.workHours || { enabled: false, monthlyHours: 180 };
+    const monthlyHours = Math.max(1, Number(wh.monthlyHours) || 180);
+    const hourlyNetTry = incomeTotals.totalTry > 0 ? incomeTotals.totalTry / monthlyHours : 0;
+    const laborInfo = {
+      enabled: Boolean(wh.enabled),
+      monthlyHours,
+      hourlyNetTry,
+      active: Boolean(wh.enabled) && hourlyNetTry > 0,
+    };
+
+    const memoryHints = buildPeriodMemoryHints(state);
+    const estimatedFlow = buildEstimatedFlow(state, payments, health, projection);
+    const categoryLimitsSummary = computeCategoryLimitStatuses(state, breakdown);
+    const priceHikes = computePriceHikes(state);
+
+    cachedStateRef = state;
+    cachedSnapshot = {
+      state,
+      incomeTotals,
+      payments,
+      breakdown,
+      health,
+      nextIncoming,
+      dueIncomes,
+      timeline,
+      projection,
+      dailySafeLimitTry,
+      bufferBalanceTry,
+      bufferPeriodNetTry,
+      goalsSummary,
+      debtsSummary,
+      accountsSummary,
+      receivablesSummary,
+      netWorthSummary,
+      categoryLimitsSummary,
+      priceHikes,
+      inflationPulse,
+      laborInfo,
+      memoryHints,
+      estimatedFlow,
+    };
+    return cachedSnapshot;
+  }
+
+  function getCategoryLimitStatuses() {
+    return getSnapshot().categoryLimitsSummary;
+  }
+
+  function formatLaborShort(amountTry) {
+    const snap = getSnapshot();
+    if (!snap.laborInfo || !snap.laborInfo.active) return '';
+    const hrs = (Number(amountTry) || 0) / snap.laborInfo.hourlyNetTry;
+    if (!(hrs > 0)) return '';
+    if (hrs < 1) {
+      const mins = Math.max(1, Math.round(hrs * 60));
+      return `⏱ ${mins} dk`;
+    }
+    const rounded = Math.round(hrs * 10) / 10;
+    return `⏱ ${rounded.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sa`;
+  }
+
+  function formatLaborSentence(amountTry) {
+    const snap = getSnapshot();
+    if (!snap.laborInfo || !snap.laborInfo.active) return '';
+    const hrs = (Number(amountTry) || 0) / snap.laborInfo.hourlyNetTry;
+    if (!(hrs > 0)) return '';
+    const totalMins = Math.max(1, Math.round(hrs * 60));
+    const h = Math.floor(totalMins / 60);
+    const m = totalMins % 60;
+    const workDays = hrs / 8;
+    const timePart = h > 0 ? (m > 0 ? `${h} saat ${m} dk` : `${h} saat`) : `${m} dk`;
+    const dayPart =
+      workDays >= 1
+        ? ` (yaklaşık ${workDays.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} iş günü)`
+        : '';
+    return `Bu harcama yaklaşık ${timePart}${dayPart} emeğine denk geliyor.`;
+  }
+
+  function convertTry(amountTry) {
+    const s = App.Store.getState();
+    return App.Utils.fromTry(amountTry, s.currency, s.rates);
+  }
+
+  function formatTry(amountTry) {
+    return App.Utils.formatMoney(amountTry, App.Store.getState());
+  }
+
+  // Opsiyonel AI için seçili para biriminde zengin ama kompakt özet metni üretir
+  function buildAiContextSummary() {
+    const snap = getSnapshot();
+    const { state, incomeTotals, payments, breakdown, health, dailySafeLimitTry, bufferBalanceTry, timeline } = snap;
+    const { formatMoney } = App.Utils;
+    const curr = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
+
+    const topCats = breakdown.categoryFlows
+      .slice(0, 5)
+      .map((c) => `${c.name}: ${formatMoney(c.amountTry, state)} (%${Math.round(c.percentOfIncome || c.percentOfExpenses)})`)
+      .join(', ');
+
+    const upcomingOut = timeline.events
+      .filter((e) => e.type !== 'income')
+      .slice(0, 5)
+      .map((e) => `${e.dateLabel} ${e.title}: ${formatMoney(e.amountTry, state)}`)
+      .join(' | ');
+
+    const keyfiTry = state.expenses
+      .filter((e) => e.tagId === 'tag_keyfi')
+      .reduce((s, e) => s + (Number(e.amountTry) || 0), 0);
+
+    const leakThreshold = Number(state.leakThresholdTry) || 250;
+    const smallExps = state.expenses.filter(
+      (e) => (Number(e.amountTry) || 0) > 0 && (Number(e.amountTry) || 0) <= leakThreshold
+    );
+    const smallTotal = smallExps.reduce((s, e) => s + (Number(e.amountTry) || 0), 0);
+
+    const lastRep = (state.periodHistory && state.periodHistory[0]) || null;
+
+    const lines = [
+      `Para Birimi: ${curr.label}`,
+      `Alınan Gelir: ${formatMoney(incomeTotals.receivedTry, state)} | Beklenen Gelir: ${formatMoney(incomeTotals.expectedTry, state)}`,
+      `Ödenen Gider: ${formatMoney(payments.paidTry, state)} | Sıradaki Ödemeler: ${formatMoney(payments.upcomingTry, state)}`,
+      `Eldeki Fiili Nakit: ${formatMoney(payments.cashOnHandTry, state)} | Kalan Esneklik (Serbest): ${formatMoney(payments.freeCashAfterUpcomingTry, state)}`,
+      `Tampon Kavanozu: ${formatMoney(bufferBalanceTry, state)} | Günlük Güvenli Limit: ${formatMoney(dailySafeLimitTry, state)} (Dönem bitimine ${health.cycle.daysLeft} gün)`,
+      `Durum: ${health.badge} (Dönem %${health.cycleProgressPct}, Harcama %${health.rawSpendPct || 0}) | Plan: ${state.budgetModel}`,
+    ];
+
+    if (topCats) lines.push(`Öne Çıkan Kategoriler: ${topCats}`);
+    if (upcomingOut) lines.push(`Yaklaşan Ödemeler: ${upcomingOut}`);
+    if (timeline.cashDipPoint) {
+      lines.push(
+        `Nakit Dip Noktası: ${timeline.cashDipPoint.dateLabel} tarihinde ${formatMoney(timeline.cashDipPoint.minBalanceTry, state)} (${timeline.cashDipPoint.triggerTitle})`
+      );
+    }
+    if (keyfiTry > 0 || smallTotal > 0) {
+      lines.push(
+        `Keyfi Etiketli Harcamalar: ${formatMoney(keyfiTry, state)} | Eşik Altı Küçük Harcamalar (${smallExps.length} kayıt): ${formatMoney(smallTotal, state)}`
+      );
+    }
+    if (snap.goalsSummary && snap.goalsSummary.count > 0) {
+      lines.push(
+        `Hedef Kavanozları (${snap.goalsSummary.count} hedef): Biriken ${formatMoney(snap.goalsSummary.totalSavedTry, state)} / ${formatMoney(snap.goalsSummary.totalTargetTry, state)} (%${snap.goalsSummary.overallPct})`
+      );
+    }
+    if (snap.debtsSummary && snap.debtsSummary.activeCount > 0) {
+      const mText = snap.debtsSummary.estimatedMonths ? ` (~${snap.debtsSummary.estimatedMonths} ay)` : '';
+      lines.push(
+        `Aktif Borçlar (${snap.debtsSummary.activeCount} kayıt): Toplam Kalan ${formatMoney(snap.debtsSummary.totalRemainingTry, state)} | Aylık Planlanan Borç Ödemesi: ${formatMoney(snap.debtsSummary.monthlyPlannedTry, state)}${mText}`
+      );
+      const st = snap.debtsSummary.strategy;
+      if (st && (st.snowball.solvable || st.avalanche.solvable)) {
+        const snowFirst = st.snowball.payoffOrder[0] ? st.snowball.payoffOrder[0].title : '-';
+        const avFirst = st.avalanche.payoffOrder[0] ? st.avalanche.payoffOrder[0].title : '-';
+        lines.push(
+          `Borç Kırma Stratejisi: Kartopu ${st.snowball.months} ay (ilk: ${snowFirst}) | Çığ ${st.avalanche.months} ay (ilk: ${avFirst}) | Bitince aylık +${formatMoney(st.freedMonthlyTry, state)} nakit açılır.`
+        );
+      }
+    }
+    if (snap.inflationPulse) {
+      const risers = snap.inflationPulse.topRisers.map((r) => `${r.name} +%${r.pct}`).join(', ');
+      lines.push(
+        `Kişisel Enflasyon Nabzı (${snap.inflationPulse.latestLabel}): Harcama sepeti önceki ${snap.inflationPulse.comparedCount} dönem ortalamasına göre ${snap.inflationPulse.overallPct >= 0 ? '+' : ''}%${snap.inflationPulse.overallPct}${risers ? ` (En çok artan: ${risers})` : ''}.`
+      );
+    }
+    if (Array.isArray(state.lifeEvents) && state.lifeEvents.length > 0) {
+      const evTxt = state.lifeEvents
+        .slice(0, 4)
+        .map((e) => `${e.monthKey} ${e.title}`)
+        .join(', ');
+      lines.push(`12 Aylık Planlı Hayat Olayları (${state.lifeEvents.length}): ${evTxt}`);
+    }
+    if (snap.netWorthSummary && (snap.accountsSummary.count > 0 || snap.receivablesSummary.openCount > 0 || snap.netWorthSummary.totalAssetsTry > 0)) {
+      const nw = snap.netWorthSummary;
+      const ccCount = snap.accountsSummary.creditCardAccounts.length;
+      const alloc = nw.allocation;
+      const allocStr =
+        alloc.total > 0
+          ? ` | Dağılım: TL %${alloc.tryPct}, Döviz %${alloc.fxPct}, Altın %${alloc.goldPct}`
+          : '';
+      const pendingRecPart =
+        nw.pendingReceivablesTry > 0
+          ? `; ayrıca tahsil edilmeyi bekleyen ${formatMoney(nw.pendingReceivablesTry, state)} alacak var (${snap.receivablesSummary.openCount} kayıt, eldeki varlıklara dahil değil)`
+          : '';
+      lines.push(
+        `Net Servet: ${formatMoney(nw.netWorthTry, state)} (Eldeki Varlıklar ${formatMoney(nw.totalAssetsTry, state)} − Borçlar ${formatMoney(nw.totalLiabilitiesTry, state)}${nw.includeJars ? ', kavanozlar dahil' : ', kavanozlar hariç'}${allocStr})${pendingRecPart}`
+      );
+      if (ccCount > 0) {
+        const totalBilled = snap.accountsSummary.creditCardAccounts.reduce((s, c) => s + (c.billedDebtTry || 0), 0);
+        const futTry = snap.accountsSummary.creditCardFutureInstallmentsTry || 0;
+        const billedPart = totalBilled > 0 ? ` (Kesilmiş ekstre: ${formatMoney(totalBilled, state)})` : '';
+        const futPart =
+          futTry > 0
+            ? `, gelecek taksit blokesi ${formatMoney(futTry, state)} (${snap.accountsSummary.creditCardInstallmentsCount} plan)`
+            : '';
+        lines.push(
+          `Kredi Kartları (${ccCount} kart): Dönem borcu ${formatMoney(snap.accountsSummary.creditCardCurrentDebtsTry, state)}${billedPart}${futPart} / Toplam limit ${formatMoney(snap.accountsSummary.creditCardLimitTotalTry, state)}`
+        );
+      }
+      const trackedInv = snap.accountsSummary.investmentAccounts.filter((a) => a.costBasisTry > 0 && a.gainTry !== null);
+      if (trackedInv.length > 0) {
+        const invStr = trackedInv
+          .slice(0, 3)
+          .map((a) => `${a.name} ${a.gainPct >= 0 ? '+' : ''}%${a.gainPct} (${a.gainTry >= 0 ? '+' : ''}${formatMoney(a.gainTry, state)})`)
+          .join(', ');
+        lines.push(`Yatırım Getirisi (Maliyet Bazlı): ${invStr}`);
+      }
+    }
+    if (snap.categoryLimitsSummary && snap.categoryLimitsSummary.count > 0) {
+      const limParts = snap.categoryLimitsSummary.items
+        .slice(0, 5)
+        .map((l) => {
+          const stTxt =
+            l.status === 'exceeded'
+              ? `AŞILDI +${formatMoney(l.overTry, state)}`
+              : l.status === 'warning'
+              ? `%${l.pct} (${l.monthDaysLeft}g kaldı)`
+              : `%${l.pct}`;
+          return `${l.name}: ${formatMoney(l.spentTry, state)}/${formatMoney(l.limitTry, state)} [${stTxt}]`;
+        })
+        .join(', ');
+      lines.push(`Kategori Limitleri (${snap.categoryLimitsSummary.count} zarf): ${limParts}`);
+    }
+    if (snap.priceHikes && snap.priceHikes.count > 0) {
+      const hikeParts = snap.priceHikes.items
+        .slice(0, 4)
+        .map((h) => `${h.title} +%${h.pct} (${formatMoney(h.previousAmountTry, state)} → ${formatMoney(h.currentAmountTry, state)})`)
+        .join(', ');
+      lines.push(
+        `Zam Dedektörü (${snap.priceHikes.count} kalem, aylık +${formatMoney(snap.priceHikes.totalMonthlyImpactTry, state)} etki): ${hikeParts}`
+      );
+    }
+    if (snap.laborInfo && snap.laborInfo.active) {
+      lines.push(
+        `Emek Saati Modu: Aylık ${snap.laborInfo.monthlyHours} saat çalışma · Saatlik net emek değeri ${formatMoney(snap.laborInfo.hourlyNetTry, state)}/sa.`
+      );
+    }
+    if (lastRep) {
+      lines.push(
+        `Son Kapatılan Dönem (${lastRep.label}): Alınan ${formatMoney(lastRep.receivedIncomeTry, state)}, Ödenen ${formatMoney(lastRep.paidTry, state)}, Keyfi %${lastRep.discretionaryPct || 0}, En Yüksek: ${lastRep.topCategoryName || '-'}`
+      );
+    }
+
+    return lines.join('\n');
+  }
+
+  App.Hub = {
+    getSnapshot,
+    getCategoryLimitStatuses,
+    convertTry,
+    formatTry,
+    formatLaborShort,
+    formatLaborSentence,
+    buildPeriodMemoryHints,
+    buildAiContextSummary,
+  };
+})(window);

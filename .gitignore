@@ -1,0 +1,15 @@
+# İşletim sistemi ve editör dosyaları
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Geçici test, denetim ve log dosyaları
+_audit_shots/
+_audit_shots.zip
+*.log
+*.tmp
+node_modules/

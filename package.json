@@ -1,0 +1,18 @@
+{
+  "name": "maas-akisi",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Denkva v2 — sunucusuz, cihaz içi kişisel bütçe, nakit akışı ve varlık uygulaması. Derleme adımı yoktur; index.html doğrudan açılır.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "exceljs": "4.4.0"
+  },
+  "vendored": {
+    "exceljs": {
+      "version": "4.4.0",
+      "file": "src/vendor/exceljs.min.js",
+      "source": "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js",
+      "sha256": "7E49DA68588E250DBB8BBA190D2CAA8AB3787CC0284BDA1D8B2F805C4DF742C9"
+    }
+  }
+}
