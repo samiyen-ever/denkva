@@ -9,23 +9,108 @@
       id: '50_30_20',
       title: '50 / 30 / 20 Kuralı',
       shortDesc: '%50 ihtiyaç, %30 istek, %20 birikim dengesi',
+      summary: 'Gelirini %50 temel ihtiyaçlar, %30 keyfi istekler ve %20 birikim olarak üç net parçaya bölen dengeli başlangıç modeli.',
+      videoSrc: './assets/videos/model-50-30-20.mp4',
+      posterSrc: './assets/videos/model-50-30-20-poster.jpg',
     },
     {
       id: 'pay_yourself_first',
       title: 'Önce Kendine Öde',
       shortDesc: 'Gelir gelir gelmez önce birikimi ayır',
+      summary: 'Maaş yattığı gün daha harcama yapmadan hedeflediğin birikimi ayrı bir hesaba aktarıp kalanı rahatça harcama yöntemi.',
+      videoSrc: './assets/videos/model-pay-yourself-first.mp4',
+      posterSrc: './assets/videos/model-pay-yourself-first-poster.jpg',
     },
     {
       id: 'zero_based',
       title: 'Sıfır Tabanlı Bütçe',
       shortDesc: 'Gelirin her kuruşuna bir görev ata',
+      summary: 'Ay başında gelirinin her kuruşuna önceden bir görev vererek atanmamış bakiyeyi tam sıfıra indiren tam kontrol sistemi.',
+      videoSrc: './assets/videos/model-zero-based.mp4',
+      posterSrc: './assets/videos/model-zero-based-poster.jpg',
     },
     {
       id: 'daily_limit',
       title: 'Günlük Harcama Limiti',
       shortDesc: 'Maaş gününe kalan güne göre günlük bütçe',
+      summary: 'Sabit giderler ve birikim çıktıktan sonra kalan tutarı maaş gününe bölerek tek bir günlük limite odaklanan pratik yöntem.',
+      videoSrc: './assets/videos/model-daily-limit.mp4',
+      posterSrc: './assets/videos/model-daily-limit-poster.jpg',
     },
   ];
+
+  function openModelVideoModal(model) {
+    if (!model) return;
+    const state = App.Store.getState();
+    const isSelected = (state.budgetModel || '50_30_20') === model.id;
+    const { escapeHtml } = App.Utils;
+
+    const html = `
+      <div class="model-video-modal-body">
+        <div class="model-video-shell">
+          <video
+            id="model-explainer-video"
+            class="model-video-player"
+            controls
+            playsinline
+            preload="none"
+            poster="${escapeHtml(model.posterSrc)}"
+          >
+            <source src="${escapeHtml(model.videoSrc)}" type="video/mp4" />
+            Tarayıcınız video oynatmayı desteklemiyor.
+          </video>
+        </div>
+        <p class="model-video-summary">${escapeHtml(model.summary)}</p>
+        <div class="modal-actions" style="justify-content:space-between; margin-top:12px;">
+          <button type="button" id="mv-close-btn" class="btn btn-secondary">Kapat</button>
+          <button type="button" id="mv-select-btn" class="btn btn-primary" ${isSelected ? 'disabled' : ''}>
+            ${isSelected ? '✓ Şu An Seçili Model' : '✓ Bu Modeli Seç'}
+          </button>
+        </div>
+      </div>
+    `;
+
+    let mountedVideo = null;
+    function stopAndResetVideo() {
+      if (mountedVideo) {
+        try {
+          mountedVideo.pause();
+          mountedVideo.currentTime = 0;
+        } catch (e) {
+          // ignore
+        }
+      }
+    }
+
+    App.UI.openModal(
+      `▶ ${model.title} — 30 sn Anlatım`,
+      html,
+      (root, close) => {
+        mountedVideo = root.querySelector('#model-explainer-video');
+        const closeBtn = root.querySelector('#mv-close-btn');
+        const selectBtn = root.querySelector('#mv-select-btn');
+
+        if (closeBtn) {
+          closeBtn.addEventListener('click', () => {
+            stopAndResetVideo();
+            close();
+          });
+        }
+        if (selectBtn && !isSelected) {
+          selectBtn.addEventListener('click', () => {
+            stopAndResetVideo();
+            App.Store.setBudgetModel(model.id);
+            close();
+            App.UI.showToast(`${model.title} aktif plan modeli olarak seçildi.`);
+          });
+        }
+      },
+      {
+        wide: true,
+        onClose: stopAndResetVideo,
+      }
+    );
+  }
 
   function renderPlanRow(label, actualTry, targetTry, color, state, invertGood) {
     const { escapeHtml, formatMoney } = App.Utils;
@@ -443,13 +528,29 @@
 
     const cardsHtml = MODELS.map(
       (m) => `
-        <button type="button" class="model-select-card ${activeModel === m.id ? 'active' : ''}" data-model-id="${m.id}">
+        <div
+          class="model-select-card ${activeModel === m.id ? 'active' : ''}"
+          role="button"
+          tabindex="0"
+          data-model-id="${m.id}"
+          aria-pressed="${activeModel === m.id ? 'true' : 'false'}"
+        >
           <div class="model-card-title">
             <span>${escapeHtml(m.title)}</span>
             ${activeModel === m.id ? '<span class="model-active-dot">Seçili</span>' : ''}
           </div>
           <div class="model-card-desc">${escapeHtml(m.shortDesc)}</div>
-        </button>
+          <div class="model-card-foot">
+            <button
+              type="button"
+              class="model-watch-btn"
+              data-watch-model="${m.id}"
+              aria-label="${escapeHtml(m.title)} 30 saniyelik anlatım videosunu izle"
+            >
+              ▶ İzle (30 sn)
+            </button>
+          </div>
+        </div>
       `
     ).join('');
 
@@ -481,10 +582,26 @@
       </section>
     `;
 
-    container.querySelectorAll('[data-model-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        App.Store.setBudgetModel(btn.dataset.modelId);
+    container.querySelectorAll('[data-watch-model]').forEach((watchBtn) => {
+      watchBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const model = MODELS.find((m) => m.id === watchBtn.dataset.watchModel);
+        if (model) openModelVideoModal(model);
+      });
+    });
+
+    container.querySelectorAll('[data-model-id]').forEach((card) => {
+      card.addEventListener('click', () => {
+        App.Store.setBudgetModel(card.dataset.modelId);
         App.UI.showToast('Plan modeli güncellendi.');
+      });
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (e.target && e.target.closest && e.target.closest('[data-watch-model]')) return;
+          e.preventDefault();
+          App.Store.setBudgetModel(card.dataset.modelId);
+          App.UI.showToast('Plan modeli güncellendi.');
+        }
       });
     });
 
