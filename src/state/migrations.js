@@ -84,30 +84,90 @@
 
   function sanitizeSubscriptions(list) {
     if (!Array.isArray(list)) return [];
+    const allowedCycles = ['monthly', 'quarterly', 'yearly'];
+    const allowedStatuses = ['active', 'trial', 'paused'];
+    const allowedCurr = ['TRY', 'USD', 'EUR'];
     return list
       .filter((s) => s && typeof s === 'object')
-      .map((s) => ({
-        id: String(s.id || App.Utils.createId('sub')),
-        templateId: s.templateId || null,
-        name: String(s.name || 'Abonelik').trim() || 'Abonelik',
-        amountTry: safePosNumber(s.amountTry, 0),
-        previousAmountTry:
-          s.previousAmountTry != null && Number(s.previousAmountTry) > 0
-            ? safePosNumber(s.previousAmountTry, 0)
-            : null,
-        lastAmountChangeAt:
-          typeof s.lastAmountChangeAt === 'string' && s.lastAmountChangeAt
-            ? s.lastAmountChangeAt
-            : null,
-        billingCycle: s.billingCycle === 'yearly' ? 'yearly' : 'monthly',
-        renewalMonth: Math.min(12, Math.max(1, parseInt(s.renewalMonth, 10) || new Date().getMonth() + 1)),
-        renewalDay: clampDay(s.renewalDay, 1),
-        active: s.active !== false,
-        color: typeof s.color === 'string' && s.color ? s.color : '#6366f1',
-        short: typeof s.short === 'string' && s.short ? s.short : 'AB',
-        paymentStatus: s.paymentStatus === 'paid' ? 'paid' : 'upcoming',
-        priority: s.priority === 'critical' ? 'critical' : 'flexible',
-      }));
+      .map((s) => {
+        const status = allowedStatuses.includes(s.status)
+          ? s.status
+          : s.active === false
+          ? 'paused'
+          : 'active';
+        const billingCycle = allowedCycles.includes(s.billingCycle) ? s.billingCycle : 'monthly';
+        const nativeCurrency = allowedCurr.includes(s.nativeCurrency) ? s.nativeCurrency : 'TRY';
+        const amountTry = safePosNumber(s.amountTry, 0);
+        const nativeAmount =
+          s.nativeAmount != null && Number(s.nativeAmount) >= 0
+            ? safePosNumber(s.nativeAmount, amountTry)
+            : amountTry;
+        const rawShared = s.shared && typeof s.shared === 'object' ? s.shared : null;
+        const shared = rawShared && rawShared.enabled
+          ? {
+              enabled: true,
+              peopleCount: Math.max(2, Math.min(20, parseInt(rawShared.peopleCount, 10) || 2)),
+              myShareTry:
+                rawShared.myShareTry != null && Number(rawShared.myShareTry) >= 0
+                  ? safePosNumber(rawShared.myShareTry, 0)
+                  : null,
+            }
+          : { enabled: false, peopleCount: 2, myShareTry: null };
+        const priceHistory = Array.isArray(s.priceHistory)
+          ? s.priceHistory
+              .filter((h) => h && typeof h === 'object' && Number(h.amountTry) >= 0)
+              .slice(-12)
+              .map((h) => ({
+                amountTry: safePosNumber(h.amountTry, 0),
+                nativeAmount: safePosNumber(h.nativeAmount, h.amountTry),
+                nativeCurrency: allowedCurr.includes(h.nativeCurrency) ? h.nativeCurrency : 'TRY',
+                changedAt: typeof h.changedAt === 'string' ? h.changedAt : new Date().toISOString(),
+              }))
+          : [];
+
+        return {
+          id: String(s.id || App.Utils.createId('sub')),
+          templateId: s.templateId || null,
+          name: String(s.name || 'Abonelik').trim() || 'Abonelik',
+          planName: typeof s.planName === 'string' ? s.planName.trim() : '',
+          serviceCategory:
+            typeof s.serviceCategory === 'string' && s.serviceCategory.trim()
+              ? s.serviceCategory.trim()
+              : 'Diğer',
+          amountTry,
+          nativeCurrency,
+          nativeAmount,
+          previousAmountTry:
+            s.previousAmountTry != null && Number(s.previousAmountTry) > 0
+              ? safePosNumber(s.previousAmountTry, 0)
+              : null,
+          lastAmountChangeAt:
+            typeof s.lastAmountChangeAt === 'string' && s.lastAmountChangeAt
+              ? s.lastAmountChangeAt
+              : null,
+          priceHistory,
+          billingCycle,
+          renewalMonth: Math.min(12, Math.max(1, parseInt(s.renewalMonth, 10) || new Date().getMonth() + 1)),
+          renewalDay: clampDay(s.renewalDay, 1),
+          status,
+          active: status !== 'paused',
+          trialEndDate:
+            typeof s.trialEndDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.trialEndDate)
+              ? s.trialEndDate
+              : null,
+          accountId: typeof s.accountId === 'string' && s.accountId ? s.accountId : null,
+          paymentLabel: typeof s.paymentLabel === 'string' ? s.paymentLabel.trim() : '',
+          shared,
+          lastPaidPeriodKey:
+            typeof s.lastPaidPeriodKey === 'string' && s.lastPaidPeriodKey
+              ? s.lastPaidPeriodKey
+              : null,
+          color: typeof s.color === 'string' && s.color ? s.color : '#6366f1',
+          short: typeof s.short === 'string' && s.short ? s.short : 'AB',
+          paymentStatus: s.paymentStatus === 'paid' ? 'paid' : 'upcoming',
+          priority: s.priority === 'critical' ? 'critical' : 'flexible',
+        };
+      });
   }
 
   function sanitizeInstallments(list) {

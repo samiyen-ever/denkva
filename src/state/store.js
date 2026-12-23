@@ -109,15 +109,54 @@
     return getIncomeStatusTotals().expectedTry;
   }
 
-  function getSubscriptionMonthlyTry(sub) {
-    const amt = Number(sub && sub.amountTry) || 0;
-    return sub && sub.billingCycle === 'yearly' ? amt / 12 : amt;
+  function getCurrentSubPeriodKey() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function getSubscriptionCycleTotalTry(sub, st) {
+    if (!sub) return 0;
+    const refState = st || state;
+    const cur = sub.nativeCurrency || 'TRY';
+    if ((cur === 'USD' || cur === 'EUR') && Number(sub.nativeAmount) > 0 && App.Utils && App.Utils.toTry) {
+      return App.Utils.toTry(Number(sub.nativeAmount), cur, refState.rates);
+    }
+    return Math.max(0, Number(sub.amountTry) || 0);
+  }
+
+  function getSubscriptionMyCycleTry(sub, st) {
+    const totalTry = getSubscriptionCycleTotalTry(sub, st);
+    if (sub && sub.shared && sub.shared.enabled) {
+      if (sub.shared.myShareTry != null && Number(sub.shared.myShareTry) >= 0) {
+        return Math.min(totalTry, Number(sub.shared.myShareTry));
+      }
+      const people = Math.max(2, parseInt(sub.shared.peopleCount, 10) || 2);
+      return totalTry / people;
+    }
+    return totalTry;
+  }
+
+  function getSubscriptionMonthlyTry(sub, st) {
+    if (!sub) return 0;
+    const status = sub.status || (sub.active === false ? 'paused' : 'active');
+    if (status === 'paused' || status === 'trial') return 0;
+    const myCycle = getSubscriptionMyCycleTry(sub, st);
+    if (sub.billingCycle === 'yearly') return myCycle / 12;
+    if (sub.billingCycle === 'quarterly') return myCycle / 3;
+    return myCycle;
   }
 
   function getActiveSubscriptionsTry() {
+    const curKey = getCurrentSubPeriodKey();
     return (state.subscriptions || [])
-      .filter((s) => s.active)
-      .reduce((sum, s) => sum + getSubscriptionMonthlyTry(s), 0);
+      .filter((s) => {
+        const status = s.status || (s.active === false ? 'paused' : 'active');
+        if (status !== 'active') return false;
+        // Bu dönem zaten "Ödendi / Gidere İşle" ile harcamaya aktarıldıysa çift sayma
+        if (s.lastPaidPeriodKey && s.lastPaidPeriodKey === curKey) return false;
+        return true;
+      })
+      .reduce((sum, s) => sum + getSubscriptionMonthlyTry(s, state), 0);
   }
 
   function getActiveInstallmentsTry() {
@@ -597,17 +636,66 @@
         .slice(0, 2)
         .toUpperCase();
 
+    const allowedCycles = ['monthly', 'quarterly', 'yearly'];
+    const billingCycle = allowedCycles.includes(payload.billingCycle) ? payload.billingCycle : 'monthly';
+    const allowedStatuses = ['active', 'trial', 'paused'];
+    const status = allowedStatuses.includes(payload.status)
+      ? payload.status
+      : payload.active === false
+      ? 'paused'
+      : 'active';
+    const allowedCurr = ['TRY', 'USD', 'EUR'];
+    const nativeCurrency = allowedCurr.includes(payload.nativeCurrency) ? payload.nativeCurrency : 'TRY';
+    const nativeAmount =
+      payload.nativeAmount != null && Number(payload.nativeAmount) >= 0
+        ? Math.max(0, Number(payload.nativeAmount) || 0)
+        : Math.max(0, Number(payload.amountTry) || 0);
+    const amountTry =
+      (nativeCurrency === 'USD' || nativeCurrency === 'EUR') && nativeAmount > 0
+        ? App.Utils.toTry(nativeAmount, nativeCurrency, state.rates)
+        : Math.max(0, Number(payload.amountTry) || nativeAmount);
+
+    const rawShared = payload.shared && typeof payload.shared === 'object' ? payload.shared : null;
+    const shared =
+      rawShared && rawShared.enabled
+        ? {
+            enabled: true,
+            peopleCount: Math.max(2, Math.min(20, parseInt(rawShared.peopleCount, 10) || 2)),
+            myShareTry:
+              rawShared.myShareTry != null && Number(rawShared.myShareTry) >= 0
+                ? Number(rawShared.myShareTry)
+                : null,
+          }
+        : { enabled: false, peopleCount: 2, myShareTry: null };
+
     const newSub = {
       id: App.Utils.createId('sub'),
       templateId: payload.templateId || null,
       name,
-      amountTry: Math.max(0, Number(payload.amountTry) || 0),
+      planName: typeof payload.planName === 'string' ? payload.planName.trim() : '',
+      serviceCategory:
+        typeof payload.serviceCategory === 'string' && payload.serviceCategory.trim()
+          ? payload.serviceCategory.trim()
+          : 'Diğer',
+      amountTry,
+      nativeCurrency,
+      nativeAmount,
       previousAmountTry: null,
       lastAmountChangeAt: null,
-      billingCycle: payload.billingCycle === 'yearly' ? 'yearly' : 'monthly',
+      priceHistory: [],
+      billingCycle,
       renewalMonth: Math.min(12, Math.max(1, parseInt(payload.renewalMonth, 10) || new Date().getMonth() + 1)),
       renewalDay: Math.min(31, Math.max(1, parseInt(payload.renewalDay, 10) || 1)),
-      active: payload.active !== false,
+      status,
+      active: status !== 'paused',
+      trialEndDate:
+        typeof payload.trialEndDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.trialEndDate)
+          ? payload.trialEndDate
+          : null,
+      accountId: typeof payload.accountId === 'string' && payload.accountId ? payload.accountId : null,
+      paymentLabel: typeof payload.paymentLabel === 'string' ? payload.paymentLabel.trim() : '',
+      shared,
+      lastPaidPeriodKey: null,
       color: payload.color || '#6366f1',
       short,
       paymentStatus: payload.paymentStatus === 'paid' ? 'paid' : 'upcoming',
@@ -615,20 +703,52 @@
     };
     state = { ...state, subscriptions: [...(state.subscriptions || []), newSub] };
     notify();
+    return newSub;
   }
 
   function updateSubscription(id, updates) {
+    const allowedCycles = ['monthly', 'quarterly', 'yearly'];
+    const allowedStatuses = ['active', 'trial', 'paused'];
+    const allowedCurr = ['TRY', 'USD', 'EUR'];
+
     state = {
       ...state,
       subscriptions: (state.subscriptions || []).map((sub) => {
         if (sub.id !== id) return sub;
-        const oldAmt = Number(sub.amountTry) || 0;
-        const newAmt = Math.max(0, Number(updates.amountTry) || 0);
+        const oldAmt = getSubscriptionCycleTotalTry(sub, state);
+        const nativeCurrency = allowedCurr.includes(updates.nativeCurrency)
+          ? updates.nativeCurrency
+          : sub.nativeCurrency || 'TRY';
+        const nativeAmount =
+          updates.nativeAmount != null
+            ? Math.max(0, Number(updates.nativeAmount) || 0)
+            : updates.amountTry != null && nativeCurrency === 'TRY'
+            ? Math.max(0, Number(updates.amountTry) || 0)
+            : sub.nativeAmount != null
+            ? Number(sub.nativeAmount)
+            : oldAmt;
+        const newAmt =
+          (nativeCurrency === 'USD' || nativeCurrency === 'EUR') && nativeAmount > 0
+            ? App.Utils.toTry(nativeAmount, nativeCurrency, state.rates)
+            : updates.amountTry != null
+            ? Math.max(0, Number(updates.amountTry) || 0)
+            : nativeAmount;
+
         let previousAmountTry =
           sub.previousAmountTry != null && Number(sub.previousAmountTry) > 0
             ? Number(sub.previousAmountTry)
             : null;
         let lastAmountChangeAt = sub.lastAmountChangeAt || null;
+        const priceHistory = Array.isArray(sub.priceHistory) ? sub.priceHistory.slice(-11) : [];
+
+        if (oldAmt > 0 && Math.abs(newAmt - oldAmt) > 0.01) {
+          priceHistory.push({
+            amountTry: oldAmt,
+            nativeAmount: sub.nativeAmount != null ? Number(sub.nativeAmount) : oldAmt,
+            nativeCurrency: sub.nativeCurrency || 'TRY',
+            changedAt: new Date().toISOString(),
+          });
+        }
 
         if (oldAmt > 0 && newAmt > oldAmt) {
           previousAmountTry = oldAmt;
@@ -638,23 +758,62 @@
           lastAmountChangeAt = null;
         }
 
+        const nextStatus = allowedStatuses.includes(updates.status)
+          ? updates.status
+          : sub.status || (sub.active === false ? 'paused' : 'active');
+        const nextShared =
+          updates.shared && typeof updates.shared === 'object'
+            ? updates.shared.enabled
+              ? {
+                  enabled: true,
+                  peopleCount: Math.max(2, Math.min(20, parseInt(updates.shared.peopleCount, 10) || 2)),
+                  myShareTry:
+                    updates.shared.myShareTry != null && Number(updates.shared.myShareTry) >= 0
+                      ? Number(updates.shared.myShareTry)
+                      : null,
+                }
+              : { enabled: false, peopleCount: 2, myShareTry: null }
+            : sub.shared || { enabled: false, peopleCount: 2, myShareTry: null };
+
         return {
           ...sub,
-          name: (updates.name || '').trim() || sub.name,
+          name: updates.name != null ? (String(updates.name).trim() || sub.name) : sub.name,
+          planName: updates.planName != null ? String(updates.planName).trim() : sub.planName || '',
+          serviceCategory:
+            updates.serviceCategory != null && String(updates.serviceCategory).trim()
+              ? String(updates.serviceCategory).trim()
+              : sub.serviceCategory || 'Diğer',
           amountTry: newAmt,
+          nativeCurrency,
+          nativeAmount,
           previousAmountTry,
           lastAmountChangeAt,
-          billingCycle:
-            updates.billingCycle === 'yearly'
-              ? 'yearly'
-              : updates.billingCycle === 'monthly'
-              ? 'monthly'
-              : sub.billingCycle || 'monthly',
+          priceHistory,
+          billingCycle: allowedCycles.includes(updates.billingCycle)
+            ? updates.billingCycle
+            : sub.billingCycle || 'monthly',
           renewalMonth:
             updates.renewalMonth != null
               ? Math.min(12, Math.max(1, parseInt(updates.renewalMonth, 10) || 1))
               : sub.renewalMonth || 1,
-          renewalDay: Math.min(31, Math.max(1, parseInt(updates.renewalDay, 10) || sub.renewalDay)),
+          renewalDay:
+            updates.renewalDay != null
+              ? Math.min(31, Math.max(1, parseInt(updates.renewalDay, 10) || sub.renewalDay))
+              : sub.renewalDay,
+          status: nextStatus,
+          active: nextStatus !== 'paused',
+          trialEndDate:
+            updates.trialEndDate !== undefined
+              ? typeof updates.trialEndDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(updates.trialEndDate)
+                ? updates.trialEndDate
+                : null
+              : sub.trialEndDate || null,
+          accountId: updates.accountId !== undefined ? updates.accountId || null : sub.accountId || null,
+          paymentLabel:
+            updates.paymentLabel !== undefined
+              ? String(updates.paymentLabel || '').trim()
+              : sub.paymentLabel || '',
+          shared: nextShared,
           color: updates.color || sub.color,
         };
       }),
@@ -662,12 +821,68 @@
     notify();
   }
 
+  function markSubscriptionPaidToExpense(id) {
+    const sub = (state.subscriptions || []).find((s) => s.id === id);
+    if (!sub) return { ok: false, error: 'Abonelik bulunamadı.' };
+    const curKey = getCurrentSubPeriodKey();
+    if (sub.lastPaidPeriodKey === curKey) {
+      return { ok: false, duplicate: true, error: 'Bu dönem için zaten gidere işlendi.' };
+    }
+
+    const myCycleTry = getSubscriptionMyCycleTry(sub, state);
+    const cats = state.categories || [];
+    const subCat =
+      cats.find((c) => c.id === 'cat_abonelik') ||
+      cats.find((c) => /abonelik|fatura/i.test(c.name || '')) ||
+      cats[0];
+
+    const title = sub.planName ? `${sub.name} (${sub.planName})` : sub.name;
+    const createdExpense = addExpense({
+      title,
+      amountTry: myCycleTry,
+      categoryId: subCat ? subCat.id : 'cat_diger',
+      tagId: 'tag_planli',
+      date: App.Utils.getTodayIso(),
+      note: 'Abonelik ödemesinden işlendi',
+      status: 'paid',
+      priority: sub.priority || 'flexible',
+      accountId: sub.accountId || null,
+      isRecurring: false,
+    });
+
+    // Sonraki yenileme ayını döngüye göre ilerlet (yıllık/3 aylıkta ay güncellenir)
+    const curMonth = sub.renewalMonth || new Date().getMonth() + 1;
+    const nextMonth =
+      sub.billingCycle === 'quarterly'
+        ? ((curMonth - 1 + 3) % 12) + 1
+        : curMonth;
+
+    state = {
+      ...state,
+      subscriptions: (state.subscriptions || []).map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              paymentStatus: 'paid',
+              lastPaidPeriodKey: curKey,
+              renewalMonth: nextMonth,
+            }
+          : s
+      ),
+    };
+    notify();
+    return { ok: true, amountTry: myCycleTry, expense: createdExpense };
+  }
+
   function toggleSubscriptionActive(id) {
     state = {
       ...state,
-      subscriptions: (state.subscriptions || []).map((sub) =>
-        sub.id === id ? { ...sub, active: !sub.active } : sub
-      ),
+      subscriptions: (state.subscriptions || []).map((sub) => {
+        if (sub.id !== id) return sub;
+        const curStatus = sub.status || (sub.active === false ? 'paused' : 'active');
+        const nextStatus = curStatus === 'paused' ? 'active' : 'paused';
+        return { ...sub, status: nextStatus, active: nextStatus !== 'paused' };
+      }),
     };
     notify();
   }
@@ -3208,6 +3423,9 @@
     getReceivedIncomeTry,
     getExpectedIncomeTry,
     getNormalExpensesTry,
+    getSubscriptionCycleTotalTry,
+    getSubscriptionMyCycleTry,
+    getSubscriptionMonthlyTry,
     getActiveSubscriptionsTry,
     getActiveInstallmentsTry,
     getTotalExpensesTry,
@@ -3252,6 +3470,7 @@
     toggleExpenseStatus,
     addSubscription,
     updateSubscription,
+    markSubscriptionPaidToExpense,
     toggleSubscriptionActive,
     toggleSubscriptionPaymentStatus,
     deleteSubscription,

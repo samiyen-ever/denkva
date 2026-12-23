@@ -1,12 +1,13 @@
 /* ==========================================================================
    Denkva v2 - Çevrimdışı PWA Service Worker (Sıfır Sunucu, Cache-First Kabuk)
    ========================================================================== */
-const CACHE_NAME = 'denkva-shell-v2-2026-12-i';
+const CACHE_NAME = 'denkva-shell-v2-2026-12-j';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './data/subscription-catalog.json',
   './assets/icons/icon.svg',
   './assets/icons/favicon.png',
   './assets/icons/apple-touch-icon.png',
@@ -112,6 +113,22 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   // Harici API çağrıları (canlı kurlar, BYOK AI) doğrudan ağa gider, önbelleğe alınmaz
   if (url.origin !== self.location.origin) return;
+
+  // Abonelik kataloğu: Network-First (GitHub'da güncellenince tüm cihazlarda anında tazelenir)
+  if (url.pathname.endsWith('/data/subscription-catalog.json')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
 
   // Sayfa açılışı: ağ öncelikli, çevrimdışında önbellekten index.html
   if (req.mode === 'navigate') {

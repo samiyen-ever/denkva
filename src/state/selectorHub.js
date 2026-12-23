@@ -623,6 +623,118 @@
     const categoryLimitsSummary = computeCategoryLimitStatuses(state, breakdown);
     const priceHikes = computePriceHikes(state);
 
+    // Gelişmiş Abonelik Özet Panosu (Gerçek Aylık Yük, Yıllık Maliyet, Bu Ay Kalan Çekim, Kategori Dağılımı)
+    const SUB_CAT_COLORS = {
+      'Eğlence': '#ef4444',
+      'Yapay Zeka': '#6366f1',
+      'Müzik': '#10b981',
+      'Bulut': '#0ea5e9',
+      'Oyun': '#22c55e',
+      'Yaşam': '#f59e0b',
+      'Diğer': '#94a3b8',
+    };
+    const nowDt = new Date();
+    const todayIso = App.Utils.getTodayIso();
+    const curPeriodKey = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, '0')}`;
+    let monthlyLoadTry = 0;
+    let remainingThisMonthTry = 0;
+    let activeCount = 0;
+    let trialCount = 0;
+    let pausedCount = 0;
+    const catTotals = {};
+    const nextCandidates = [];
+
+    (state.subscriptions || []).forEach((s) => {
+      const st = s.status || (s.active === false ? 'paused' : 'active');
+      const totalCycleTry = App.Store.getSubscriptionCycleTotalTry
+        ? App.Store.getSubscriptionCycleTotalTry(s, state)
+        : Number(s.amountTry) || 0;
+      const myCycleTry = App.Store.getSubscriptionMyCycleTry
+        ? App.Store.getSubscriptionMyCycleTry(s, state)
+        : totalCycleTry;
+      const monthlyTry = App.Store.getSubscriptionMonthlyTry
+        ? App.Store.getSubscriptionMonthlyTry(s, state)
+        : s.billingCycle === 'yearly'
+        ? myCycleTry / 12
+        : s.billingCycle === 'quarterly'
+        ? myCycleTry / 3
+        : myCycleTry;
+
+      if (st === 'paused') {
+        pausedCount++;
+        return;
+      }
+      if (st === 'trial') {
+        trialCount++;
+        if (s.trialEndDate) {
+          const tParts = s.trialEndDate.split('-');
+          const tDt = new Date(Number(tParts[0]), Number(tParts[1]) - 1, Number(tParts[2]));
+          const diffDays = Math.ceil((tDt - new Date(nowDt.getFullYear(), nowDt.getMonth(), nowDt.getDate())) / 86400000);
+          nextCandidates.push({
+            id: s.id,
+            name: s.name,
+            planName: s.planName || '',
+            daysLeft: Math.max(0, diffDays),
+            dateLabel: s.trialEndDate,
+            amountTry: myCycleTry,
+            isTrial: true,
+          });
+        }
+        return;
+      }
+
+      activeCount++;
+      monthlyLoadTry += monthlyTry;
+
+      const catKey = s.serviceCategory || 'Diğer';
+      catTotals[catKey] = (catTotals[catKey] || 0) + monthlyTry;
+
+      const isPaidThisMonth = s.paymentStatus === 'paid' || s.lastPaidPeriodKey === curPeriodKey;
+      if (!isPaidThisMonth) {
+        const isDueThisMonth =
+          s.billingCycle === 'monthly' ||
+          (s.billingCycle === 'yearly' && (s.renewalMonth || 1) === nowDt.getMonth() + 1) ||
+          (s.billingCycle === 'quarterly' && ((nowDt.getMonth() + 1 - (s.renewalMonth || 1) + 12) % 3 === 0));
+        if (isDueThisMonth) {
+          remainingThisMonthTry += myCycleTry;
+        }
+      }
+
+      const cd = App.Utils.getPaydayCountdown(s.renewalDay || 1);
+      nextCandidates.push({
+        id: s.id,
+        name: s.name,
+        planName: s.planName || '',
+        daysLeft: cd.daysLeft,
+        dateLabel: cd.dateLabel,
+        amountTry: myCycleTry,
+        isTrial: false,
+      });
+    });
+
+    nextCandidates.sort((a, b) => a.daysLeft - b.daysLeft);
+    const categoryBreakdown = Object.keys(catTotals)
+      .map((name) => ({
+        name,
+        amountTry: catTotals[name],
+        pct: monthlyLoadTry > 0 ? Math.round((catTotals[name] / monthlyLoadTry) * 100) : 0,
+        color: SUB_CAT_COLORS[name] || '#6366f1',
+      }))
+      .sort((a, b) => b.amountTry - a.amountTry);
+
+    const subscriptionsSummary = {
+      monthlyLoadTry,
+      yearlyTotalTry: monthlyLoadTry * 12,
+      remainingThisMonthTry,
+      nextRenewal: nextCandidates[0] || null,
+      activeCount,
+      trialCount,
+      pausedCount,
+      totalCount: (state.subscriptions || []).length,
+      categoryBreakdown,
+      todayIso,
+    };
+
     cachedStateRef = state;
     cachedSnapshot = {
       state,
@@ -644,6 +756,7 @@
       netWorthSummary,
       categoryLimitsSummary,
       priceHikes,
+      subscriptionsSummary,
       inflationPulse,
       laborInfo,
       memoryHints,

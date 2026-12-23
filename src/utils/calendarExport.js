@@ -142,9 +142,111 @@
     return { ok: true, count: events.length, filename, content };
   }
 
+  function exportSubscriptionsIcs() {
+    const state = App.Store.getState();
+    const { formatMoney, getPaydayCountdown } = App.Utils;
+    const isPriv = App.Utils.isPrivacyMode && App.Utils.isPrivacyMode();
+    const todayIso = App.Utils.getTodayIso();
+    const nowStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const subs = (state.subscriptions || []).filter((s) => {
+      const st = s.status || (s.active === false ? 'paused' : 'active');
+      return st === 'active' || st === 'trial';
+    });
+
+    if (subs.length === 0) {
+      return { ok: false, count: 0, error: 'Takvime aktarılacak aktif veya deneme aboneliği bulunamadı.' };
+    }
+
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Denkva//v2 Subscriptions Calendar//TR',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:Denkva Abonelik Takvimi',
+    ];
+
+    let count = 0;
+    subs.forEach((sub) => {
+      const st = sub.status || (sub.active === false ? 'paused' : 'active');
+      const myCycleTry = App.Store.getSubscriptionMyCycleTry
+        ? App.Store.getSubscriptionMyCycleTry(sub, state)
+        : Number(sub.amountTry) || 0;
+      const amtStr = isPriv ? '' : ` — ${formatMoney(myCycleTry, state)}`;
+      const titleBase = sub.planName ? `${sub.name} (${sub.planName})` : sub.name;
+
+      if (st === 'trial' && sub.trialEndDate && sub.trialEndDate >= todayIso) {
+        const dt = parseIsoLocal(sub.trialEndDate);
+        if (dt) {
+          const summary = `Denkva Deneme Bitişi: ${titleBase}${amtStr}`;
+          lines.push('BEGIN:VEVENT');
+          lines.push(`UID:denkva-trial-${sub.id}@denkva.local`);
+          lines.push(`DTSTAMP:${nowStamp}`);
+          lines.push(`DTSTART;VALUE=DATE:${toYmdBasic(dt)}`);
+          lines.push(`DTEND;VALUE=DATE:${nextDayYmdBasic(dt)}`);
+          lines.push(`SUMMARY:${escapeIcsText(summary)}`);
+          lines.push(`DESCRIPTION:${escapeIcsText('Deneme süresi bitmeden önce iptal veya devam kararı ver.')}`);
+          lines.push('BEGIN:VALARM');
+          lines.push('ACTION:DISPLAY');
+          lines.push(`DESCRIPTION:${escapeIcsText(summary)}`);
+          lines.push('TRIGGER:-P1D');
+          lines.push('END:VALARM');
+          lines.push('END:VEVENT');
+          count++;
+        }
+        return;
+      }
+
+      // Aktif abonelik yenileme tarihi + RRULE
+      const cd = getPaydayCountdown(sub.renewalDay || 1);
+      const dt = cd && cd.targetDate ? cd.targetDate : new Date();
+      let rrule = 'FREQ=MONTHLY';
+      if (sub.billingCycle === 'yearly') {
+        rrule = 'FREQ=YEARLY';
+      } else if (sub.billingCycle === 'quarterly') {
+        rrule = 'FREQ=MONTHLY;INTERVAL=3';
+      }
+      const summary = `Denkva Abonelik: ${titleBase}${amtStr}`;
+      lines.push('BEGIN:VEVENT');
+      lines.push(`UID:denkva-sub-${sub.id}@denkva.local`);
+      lines.push(`DTSTAMP:${nowStamp}`);
+      lines.push(`DTSTART;VALUE=DATE:${toYmdBasic(dt)}`);
+      lines.push(`DTEND;VALUE=DATE:${nextDayYmdBasic(dt)}`);
+      lines.push(`RRULE:${rrule}`);
+      lines.push(`SUMMARY:${escapeIcsText(summary)}`);
+      lines.push(`DESCRIPTION:${escapeIcsText(`${titleBase} abonelik yenileme hatırlatması.`)}`);
+      lines.push('BEGIN:VALARM');
+      lines.push('ACTION:DISPLAY');
+      lines.push(`DESCRIPTION:${escapeIcsText(summary)}`);
+      lines.push('TRIGGER:-P1D');
+      lines.push('END:VALARM');
+      lines.push('END:VEVENT');
+      count++;
+    });
+
+    if (count === 0) {
+      return { ok: false, count: 0, error: 'Takvime aktarılacak geçerli abonelik tarihi bulunamadı.' };
+    }
+
+    lines.push('END:VCALENDAR');
+    const content = lines.join('\r\n') + '\r\n';
+    const filename = `denkva-abonelikler-${todayIso}.ics`;
+    const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { ok: true, count, filename, content };
+  }
+
   App.CalendarExport = {
     buildUpcomingCalendarEvents,
     buildIcsContent,
     exportUpcomingPaymentsIcs,
+    exportSubscriptionsIcs,
   };
 })(window);
