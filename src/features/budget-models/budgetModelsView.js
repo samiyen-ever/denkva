@@ -343,9 +343,44 @@
     `;
   }
 
+  function renderGuideVideoSlot(modelId) {
+    const { escapeHtml } = App.Utils;
+    const model = MODELS.find((m) => m.id === modelId) || MODELS[0];
+    return `
+      <div class="guide-video-card" aria-label="${escapeHtml(model.title)} video anlatımı">
+        <div class="guide-video-head">
+          <span class="guide-video-badge">🎬 ${escapeHtml(model.title)} · Türkçe Sesli Video Anlatım (30 sn)</span>
+          <button
+            type="button"
+            class="guide-video-modal-btn"
+            data-watch-model="${escapeHtml(model.id)}"
+            title="Büyük pencerede izle"
+          >
+            ⤢ Büyük İzle
+          </button>
+        </div>
+        <div class="guide-video-frame">
+          <video
+            id="plan-guide-inline-video"
+            class="guide-inline-video"
+            controls
+            playsinline
+            preload="none"
+            poster="${escapeHtml(model.posterSrc)}"
+          >
+            <source src="${escapeHtml(model.videoSrc)}" type="video/mp4" />
+            Tarayıcınız video oynatmayı desteklemiyor.
+          </video>
+        </div>
+        <p class="guide-video-caption">${escapeHtml(model.summary)}</p>
+      </div>
+    `;
+  }
+
   function renderPlanGuide(modelId, state, breakdown) {
     const { escapeHtml, formatMoney } = App.Utils;
     const totalIncomeTry = breakdown.receivedIncomeTry;
+    const videoSlotHtml = renderGuideVideoSlot(modelId);
 
     // Kategori bazlı İhtiyaç / Birikim / İstek tutarları
     let needsTry = 0;
@@ -363,31 +398,15 @@
       const nT = totalIncomeTry * 0.5;
       const wT = totalIncomeTry * 0.3;
       const sT = totalIncomeTry * 0.2;
-      const nPct = totalIncomeTry > 0 ? Math.min(100, Math.round((needsTry / totalIncomeTry) * 100)) : 50;
-      const wPct = totalIncomeTry > 0 ? Math.min(100, Math.round((wantsTry / totalIncomeTry) * 100)) : 30;
-      const sPct = totalIncomeTry > 0 ? Math.min(100, Math.round((totalSavingsPowerTry / totalIncomeTry) * 100)) : 20;
 
       return `
-        <details class="plan-guide-card">
+        <details class="plan-guide-card" open>
           <summary class="plan-guide-summary">
-            <span>📘 50 / 30 / 20 Görsel Rehberi (3 Adımlı Kişisel Özet)</span>
+            <span>📘 50 / 30 / 20 Görsel Rehberi & Video Anlatım</span>
             <span class="plan-guide-chevron">Aç / Kapat ▾</span>
           </summary>
           <div class="plan-guide-body">
-            <div class="guide-media-slot" aria-label="50/30/20 görsel animasyon önizlemesi">
-              <div class="guide-media-badge">Görsel Özet · Animasyon Yuvası</div>
-              <svg class="guide-svg" viewBox="0 0 360 72" role="img" aria-label="50 30 20 dağılım şeması">
-                <rect x="6" y="14" width="170" height="22" rx="6" fill="#4f46e5" opacity="0.88" class="guide-bar-anim" />
-                <rect x="180" y="14" width="102" height="22" rx="6" fill="#f59e0b" opacity="0.88" class="guide-bar-anim d1" />
-                <rect x="286" y="14" width="68" height="22" rx="6" fill="#10b981" opacity="0.88" class="guide-bar-anim d2" />
-                <text x="91" y="29" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">%50 İhtiyaç</text>
-                <text x="231" y="29" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">%30 İstek</text>
-                <text x="320" y="29" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">%20 Birikim</text>
-                <text x="91" y="54" text-anchor="middle" class="guide-svg-sub">Sende: %${nPct}</text>
-                <text x="231" y="54" text-anchor="middle" class="guide-svg-sub">Sende: %${wPct}</text>
-                <text x="320" y="54" text-anchor="middle" class="guide-svg-sub">Sende: %${sPct}</text>
-              </svg>
-            </div>
+            ${videoSlotHtml}
             <div class="guide-steps-grid">
               <div class="guide-step">
                 <span class="guide-step-num">1</span>
@@ -422,26 +441,13 @@
       const assignedPct = totalIncomeTry > 0 ? Math.min(100, Math.round((assignedTry / totalIncomeTry) * 100)) : 0;
 
       return `
-        <details class="plan-guide-card">
+        <details class="plan-guide-card" open>
           <summary class="plan-guide-summary">
-            <span>📘 Sıfır Tabanlı Bütçe Rehberi (3 Adımlı Kişisel Özet)</span>
+            <span>📘 Sıfır Tabanlı Bütçe Görsel Rehberi & Video Anlatım</span>
             <span class="plan-guide-chevron">Aç / Kapat ▾</span>
           </summary>
           <div class="plan-guide-body">
-            <div class="guide-media-slot" aria-label="Sıfır tabanlı bütçe görsel önizlemesi">
-              <div class="guide-media-badge">Görsel Özet · Animasyon Yuvası</div>
-              <svg class="guide-svg" viewBox="0 0 360 72" role="img" aria-label="Sıfır tabanlı denge şeması">
-                <rect x="6" y="16" width="110" height="24" rx="7" fill="#2563eb" opacity="0.88" class="guide-bar-anim" />
-                <text x="61" y="32" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">Gelir</text>
-                <text x="128" y="32" text-anchor="middle" class="guide-svg-op">−</text>
-                <rect x="140" y="16" width="116" height="24" rx="7" fill="#0891b2" opacity="0.88" class="guide-bar-anim d1" />
-                <text x="198" y="32" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">Atanan (%${assignedPct})</text>
-                <text x="268" y="32" text-anchor="middle" class="guide-svg-op">=</text>
-                <rect x="280" y="16" width="74" height="24" rx="7" fill="${unassignedTry === 0 ? '#10b981' : unassignedTry < 0 ? '#ef4444' : '#f59e0b'}" opacity="0.9" class="guide-bar-anim d2" />
-                <text x="317" y="32" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">${unassignedTry === 0 ? '0 ✓' : 'Hedef 0'}</text>
-                <text x="180" y="58" text-anchor="middle" class="guide-svg-sub">Her kuruşa (gider, abonelik veya birikim) görev ver</text>
-              </svg>
-            </div>
+            ${videoSlotHtml}
             <div class="guide-steps-grid">
               <div class="guide-step">
                 <span class="guide-step-num">1</span>
@@ -476,9 +482,9 @@
       `;
     }
 
-    // Diğer 2 model için de sade 3 adımlı rehber
+    // Diğer 2 model için de video + 3 adımlı rehber
     const isDaily = modelId === 'daily_limit';
-    const guideTitle = isDaily ? 'Günlük Limit Rehberi' : 'Önce Kendine Öde Rehberi';
+    const guideTitle = isDaily ? 'Günlük Limit Görsel Rehberi & Video Anlatım' : 'Önce Kendine Öde Görsel Rehberi & Video Anlatım';
     const pct = state.savingsTargetPct || 20;
     const stepText = isDaily
       ? [
@@ -493,12 +499,13 @@
         ];
 
     return `
-      <details class="plan-guide-card">
+      <details class="plan-guide-card" open>
         <summary class="plan-guide-summary">
-          <span>📘 ${escapeHtml(guideTitle)} (3 Adımlı Özet)</span>
+          <span>📘 ${escapeHtml(guideTitle)}</span>
           <span class="plan-guide-chevron">Aç / Kapat ▾</span>
         </summary>
         <div class="plan-guide-body">
+          ${videoSlotHtml}
           <div class="guide-steps-grid">
             ${stepText
               .map(

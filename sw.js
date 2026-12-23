@@ -1,7 +1,7 @@
 /* ==========================================================================
    Denkva v2 - Çevrimdışı PWA Service Worker (Sıfır Sunucu, Cache-First Kabuk)
    ========================================================================== */
-const CACHE_NAME = 'denkva-shell-v2-2026-12-k';
+const CACHE_NAME = 'denkva-shell-v2-2026-12-l';
 
 const APP_SHELL_ASSETS = [
   './',
