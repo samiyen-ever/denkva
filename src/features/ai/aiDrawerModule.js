@@ -12,6 +12,9 @@
   let drawerDraft = '';
   let drawerShowKey = false;
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const tCat = (c) => (c ? (App.I18n ? App.I18n.translateCategoryName(c) : c.name) : '');
+
   const DRAWER_DEFAULT_MODELS = {
     gemini: 'gemini-2.5-flash',
     openai: 'gpt-4o-mini',
@@ -51,7 +54,7 @@
       // En sık küçük harcama
       const freqMap = {};
       smallExps.forEach((e) => {
-        const k = (e.title || 'Harcama').trim();
+        const k = (e.title || tt('ai.defaultExpenseTitle')).trim();
         freqMap[k] = (freqMap[k] || 0) + (Number(e.amountTry) || 0);
       });
       const topSmall = Object.entries(freqMap).sort((a, b) => b[1] - a[1])[0];
@@ -60,49 +63,85 @@
       if (keyfiTry > 0) {
         const cut25 = Math.round(keyfiTry * 0.25);
         tips.push(
-          `• Keyfi Hamlesi: Bu dönem "Keyfi" etiketli harcamalar ${formatMoney(keyfiTry, state)}. Sadece %25 azaltırsan ${formatMoney(cut25, state)} doğrudan Tampon Kavanozuna kalır.`
+          tt('ai.fbDiscretionaryTip', {
+            amount: formatMoney(keyfiTry, state),
+            cut: formatMoney(cut25, state),
+          })
         );
       }
       if (smallTry > 0) {
+        const topPart = topSmall
+          ? tt('ai.fbLeakTopPart', { title: topSmall[0], amount: formatMoney(topSmall[1], state) })
+          : '';
         tips.push(
-          `• Sızıntı Odağı: Eşik altındaki ${smallExps.length} küçük harcama toplam ${formatMoney(smallTry, state)} etti${topSmall ? ` (en yüksek: ${topSmall[0]} — ${formatMoney(topSmall[1], state)})` : ''}. Haftada 1-2 tekrar kısarak hızlı nefes alabilirsin.`
+          tt('ai.fbLeakTip', {
+            count: smallExps.length,
+            amount: formatMoney(smallTry, state),
+            topPart,
+          })
         );
       }
       if (lastRep) {
         tips.push(
-          `• Arşiv Kıyas (${lastRep.label}): Geçen dönem keyfi oranı %${lastRep.discretionaryPct || 0}, en baskın kategori "${lastRep.topCategoryName || 'Belirtilmedi'}" idi. Bu dönem aynı kalemi baştan sınırlamak en yüksek etkiyi verir.`
+          tt('ai.fbArchiveTip', {
+            label: lastRep.label,
+            pct: lastRep.discretionaryPct || 0,
+            cat: lastRep.topCategoryName || tt('ai.unspecified'),
+          })
         );
       }
       if (debtsSummary && debtsSummary.activeCount > 0) {
-        const estTxt = debtsSummary.estimatedMonths ? ` (~${debtsSummary.estimatedMonths} ay)` : '';
+        const estTxt = debtsSummary.estimatedMonths
+          ? tt('ai.fbEstMonths', { months: debtsSummary.estimatedMonths })
+          : '';
         const st = debtsSummary.strategy;
         const stratTxt =
           st && st.snowball.solvable && st.avalanche.solvable
-            ? ` Kartopu ile ${st.snowball.months} ay, Çığ ile ${st.avalanche.months} ay; tüm borçlar bitince aylık +${formatMoney(st.freedMonthlyTry, state)} nakit açılır.`
+            ? tt('ai.fbDebtStrat', {
+                snow: st.snowball.months,
+                aval: st.avalanche.months,
+                freed: formatMoney(st.freedMonthlyTry, state),
+              })
             : '';
         tips.push(
-          `• Borç Önceliği (${debtsSummary.activeCount} aktif borç): Toplam kalan ${formatMoney(debtsSummary.totalRemainingTry, state)}, aylık planlanan ${formatMoney(debtsSummary.monthlyPlannedTry, state)}${estTxt}.${stratTxt}`
+          tt('ai.fbDebtPriorityTip', {
+            count: debtsSummary.activeCount,
+            remaining: formatMoney(debtsSummary.totalRemainingTry, state),
+            monthly: formatMoney(debtsSummary.monthlyPlannedTry, state),
+            est: estTxt,
+            strat: stratTxt,
+          })
         );
       }
       if (priceHikes && priceHikes.count > 0) {
         const topHike = priceHikes.items[0];
         tips.push(
-          `• Zam Dedektörü (${priceHikes.count} kalem): Aylık toplam +${formatMoney(priceHikes.totalMonthlyImpactTry, state)} ek yük oluştu (en yüksek: ${topHike.title} +%${topHike.pct}). Kullanmadığın abonelikleri gözden geçirebilirsin.`
+          tt('ai.fbHikeTip', {
+            count: priceHikes.count,
+            impact: formatMoney(priceHikes.totalMonthlyImpactTry, state),
+            title: topHike.title,
+            pct: topHike.pct,
+          })
         );
       }
       if (categoryLimitsSummary && (categoryLimitsSummary.exceededCount > 0 || categoryLimitsSummary.warningCount > 0)) {
         const risky = categoryLimitsSummary.items
           .filter((l) => l.status !== 'ok')
           .slice(0, 2)
-          .map((l) => `${l.name} (%${l.pct})`)
+          .map((l) => tt('ai.fbEnvelopeItem', { name: l.name, pct: l.pct }))
           .join(', ');
         tips.push(
-          `• Dijital Zarf Uyarısı: ${risky} kategorilerinde aylık limit sınırındasın veya aştın; kalan ${categoryLimitsSummary.monthDaysLeft} günde bu kalemleri yavaşlatmak bütçeyi korur.`
+          tt('ai.fbEnvelopeTip', {
+            list: risky,
+            days: categoryLimitsSummary.monthDaysLeft,
+          })
         );
       }
       if (tips.length === 0) {
         tips.push(
-          `• Temiz Görünüm: Belirgin bir sızıntı veya yüksek keyfi harcama tespit edilmedi. Serbest bakiyenden (${formatMoney(Math.max(0, payments.freeCashAfterUpcomingTry), state)}) küçük bir payı Tampon'a ayırabilirsin.`
+          tt('ai.fbCleanTip', {
+            free: formatMoney(Math.max(0, payments.freeCashAfterUpcomingTry), state),
+          })
         );
       }
       return tips.join('\n');
@@ -110,62 +149,112 @@
 
     // Genel bütçe sohbeti / dönem değerlendirmesi yerel özeti
     const lines = [
-      `• Anlık Durum (${health.badge}): Eldeki fiili nakit ${formatMoney(payments.cashOnHandTry, state)}, sıradaki ödemeler (-${formatMoney(payments.upcomingTry, state)}) sonrası kalan esneklik ${formatMoney(payments.freeCashAfterUpcomingTry, state)}.`,
-      `• Günlük Tempo: Dönemin bitmesine ${health.cycle.daysLeft} gün var; günlük güvenli limitin ${formatMoney(dailySafeLimitTry, state)}.`,
+      tt('ai.fbStatusLine', {
+        badge: health.badge,
+        cash: formatMoney(payments.cashOnHandTry, state),
+        upcoming: formatMoney(payments.upcomingTry, state),
+        free: formatMoney(payments.freeCashAfterUpcomingTry, state),
+      }),
+      tt('ai.fbDailyPaceLine', {
+        days: health.cycle.daysLeft,
+        daily: formatMoney(dailySafeLimitTry, state),
+      }),
     ];
 
     if (nextOut) {
       lines.push(
-        `• Yaklaşan Ödeme: ${nextOut.dateLabel} tarihinde ${nextOut.title} (${formatMoney(nextOut.amountTry, state)}).`
+        tt('ai.fbNextBillLine', {
+          date: nextOut.dateLabel,
+          title: nextOut.title,
+          amount: formatMoney(nextOut.amountTry, state),
+        })
       );
     }
     if (dip) {
       lines.push(
-        `• Nakit Dip Noktası: ${dip.dateLabel} tarihinde en düşük ${formatMoney(dip.minBalanceTry, state)} seviyesi bekleniyor. ${dip.adviceText}`
+        tt('ai.fbDipLine', {
+          date: dip.dateLabel,
+          min: formatMoney(dip.minBalanceTry, state),
+          advice: dip.adviceText,
+        })
       );
     }
     if (incomeTotals.expectedTry > 0) {
-      lines.push(
-        `• Beklenen Gelir: Henüz alınmamış +${formatMoney(incomeTotals.expectedTry, state)} mevcut (fiili cüzdana dahil değil).`
-      );
+      lines.push(tt('ai.fbExpectedIncLine', { amount: formatMoney(incomeTotals.expectedTry, state) }));
     }
     if (bufferBalanceTry > 0) {
-      lines.push(`• Tampon Güvencesi: Kıt günler kavanozunda ${formatMoney(bufferBalanceTry, state)} hazır bekliyor.`);
+      lines.push(tt('ai.fbBufferLine', { amount: formatMoney(bufferBalanceTry, state) }));
     }
     if (debtsSummary && debtsSummary.activeCount > 0) {
-      const estTxt = debtsSummary.estimatedMonths ? ` (tahmini ~${debtsSummary.estimatedMonths} ay)` : '';
+      const estTxt = debtsSummary.estimatedMonths
+        ? tt('ai.fbEstMonthsLong', { months: debtsSummary.estimatedMonths })
+        : '';
       const st = debtsSummary.strategy;
       const stratPart =
         st && st.snowball.solvable && st.avalanche.solvable
-          ? ` Strateji: Kartopu ${st.snowball.months} ay, Çığ ${st.avalanche.months} ay (+${formatMoney(st.freedMonthlyTry, state)}/ay açılır).`
+          ? tt('ai.fbDebtStratShort', {
+              snow: st.snowball.months,
+              aval: st.avalanche.months,
+              freed: formatMoney(st.freedMonthlyTry, state),
+            })
           : '';
       lines.push(
-        `• Aktif Borçlar (${debtsSummary.activeCount} kayıt): Toplam kalan ${formatMoney(debtsSummary.totalRemainingTry, state)} · Aylık planlanan ödeme ${formatMoney(debtsSummary.monthlyPlannedTry, state)}${estTxt}.${stratPart}`
+        tt('ai.fbActiveDebtsLine', {
+          count: debtsSummary.activeCount,
+          remaining: formatMoney(debtsSummary.totalRemainingTry, state),
+          monthly: formatMoney(debtsSummary.monthlyPlannedTry, state),
+          est: estTxt,
+          strat: stratPart,
+        })
       );
     }
     if (goalsSummary && goalsSummary.count > 0) {
       lines.push(
-        `• Hedef Kavanozları (${goalsSummary.count} hedef): ${formatMoney(goalsSummary.totalSavedTry, state)} / ${formatMoney(goalsSummary.totalTargetTry, state)} (%${goalsSummary.overallPct}).`
+        tt('ai.fbGoalsLine', {
+          count: goalsSummary.count,
+          saved: formatMoney(goalsSummary.totalSavedTry, state),
+          target: formatMoney(goalsSummary.totalTargetTry, state),
+          pct: goalsSummary.overallPct,
+        })
       );
     }
     if (netWorthSummary && (accountsSummary.count > 0 || receivablesSummary.openCount > 0)) {
       const alloc = netWorthSummary.allocation;
-      const allocTxt = alloc.total > 0 ? ` (TL %${alloc.tryPct}, Döviz %${alloc.fxPct}, Altın %${alloc.goldPct})` : '';
+      const allocTxt =
+        alloc.total > 0
+          ? tt('ai.fbAllocPart', { tryPct: alloc.tryPct, fxPct: alloc.fxPct, goldPct: alloc.goldPct })
+          : '';
       const pendingPart =
         netWorthSummary.pendingReceivablesTry > 0
-          ? `; ayrıca tahsil edilmeyi bekleyen ${formatMoney(netWorthSummary.pendingReceivablesTry, state)} alacak var (${receivablesSummary.openCount} kayıt, eldeki varlıklara dahil değil)`
+          ? tt('ai.fbPendingRecPart', {
+              amount: formatMoney(netWorthSummary.pendingReceivablesTry, state),
+              count: receivablesSummary.openCount,
+            })
           : '';
       lines.push(
-        `• Net Servet: ${formatMoney(netWorthSummary.netWorthTry, state)} (Eldeki Varlıklar ${formatMoney(netWorthSummary.totalAssetsTry, state)} − Borçlar ${formatMoney(netWorthSummary.totalLiabilitiesTry, state)})${allocTxt}${pendingPart}.`
+        tt('ai.fbNetWorthLine', {
+          net: formatMoney(netWorthSummary.netWorthTry, state),
+          assets: formatMoney(netWorthSummary.totalAssetsTry, state),
+          liab: formatMoney(netWorthSummary.totalLiabilitiesTry, state),
+          alloc: allocTxt,
+          pending: pendingPart,
+        })
       );
       if (accountsSummary.creditCardAccounts.length > 0 && netWorthSummary.creditCardDebtsTry > 0) {
         const futTry = accountsSummary.creditCardFutureInstallmentsTry || 0;
         const futTxt =
           futTry > 0
-            ? ` (Dönem borcu ${formatMoney(accountsSummary.creditCardCurrentDebtsTry || 0, state)} + gelecek taksit blokesi ${formatMoney(futTry, state)})`
+            ? tt('ai.fbCardFutPart', {
+                current: formatMoney(accountsSummary.creditCardCurrentDebtsTry || 0, state),
+                future: formatMoney(futTry, state),
+              })
             : '';
         lines.push(
-          `• Kredi Kartı Yükümlülüğü (${accountsSummary.creditCardAccounts.length} kart): ${formatMoney(netWorthSummary.creditCardDebtsTry, state)}${futTxt} · Son ödeme günleri yalnızca dönem borcuyla Bugün & Yaklaşanlar radarına yansıtıldı.`
+          tt('ai.fbCardLiabLine', {
+            count: accountsSummary.creditCardAccounts.length,
+            total: formatMoney(netWorthSummary.creditCardDebtsTry, state),
+            fut: futTxt,
+          })
         );
       }
     }
@@ -173,27 +262,47 @@
       const risky = categoryLimitsSummary.items.filter((l) => l.status !== 'ok');
       if (risky.length > 0) {
         lines.push(
-          `• Kategori Limitleri: ${risky
-            .slice(0, 3)
-            .map((l) => `${l.name} %${l.pct}${l.status === 'exceeded' ? ' (aşıldı)' : ''}`)
-            .join(', ')}.`
+          tt('ai.fbCatLimitsLine', {
+            list: risky
+              .slice(0, 3)
+              .map((l) =>
+                tt('ai.fbCatLimitItem', {
+                  name: l.name,
+                  pct: l.pct,
+                  exceeded: l.status === 'exceeded' ? tt('ai.fbExceededTag') : '',
+                })
+              )
+              .join(', '),
+          })
         );
       }
     }
     if (priceHikes && priceHikes.count > 0) {
       lines.push(
-        `• Zam Dedektörü: ${priceHikes.count} kalemde zam yakalandı (aylık toplam +${formatMoney(priceHikes.totalMonthlyImpactTry, state)} etki).`
+        tt('ai.fbHikesShortLine', {
+          count: priceHikes.count,
+          impact: formatMoney(priceHikes.totalMonthlyImpactTry, state),
+        })
       );
     }
     if (snap.inflationPulse) {
-      const risers = snap.inflationPulse.topRisers.map((r) => `${r.name} +%${r.pct}`).join(', ');
+      const risers = snap.inflationPulse.topRisers
+        .map((r) => tt('ai.fbRiserItem', { name: r.name, pct: r.pct }))
+        .join(', ');
       lines.push(
-        `• Kişisel Enflasyon Nabzı: Harcama sepetin önceki dönemlere göre ${snap.inflationPulse.overallPct >= 0 ? '+' : ''}%${snap.inflationPulse.overallPct}${risers ? ` (${risers})` : ''}.`
+        tt('ai.fbInflationLine', {
+          sign: snap.inflationPulse.overallPct >= 0 ? '+' : '',
+          pct: snap.inflationPulse.overallPct,
+          risers: risers ? ` (${risers})` : '',
+        })
       );
     }
     if (snap.laborInfo && snap.laborInfo.active) {
       lines.push(
-        `• Emek Saati Değeri: Saatlik net emeğin ${formatMoney(snap.laborInfo.hourlyNetTry, state)}/sa (${snap.laborInfo.monthlyHours} saat/ay).`
+        tt('ai.fbLaborLine', {
+          hourly: formatMoney(snap.laborInfo.hourlyNetTry, state),
+          hours: snap.laborInfo.monthlyHours,
+        })
       );
     }
 
@@ -268,8 +377,8 @@
       const title = titleCleaned
         ? titleCleaned.charAt(0).toUpperCase() + titleCleaned.slice(1, 38)
         : isIncome
-        ? 'Ayıklanan Gelir'
-        : 'Ayıklanan Harcama';
+        ? tt('ai.extractedIncome')
+        : tt('ai.extractedExpense');
 
       const lower = line.toLowerCase();
       let tagId = '';
@@ -309,61 +418,61 @@
     const currencyMeta = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
 
     if (statusSlot) {
-      statusSlot.innerHTML = `<span class="health-pill ${hasKey ? 'good' : 'empty'}">${
-        hasKey ? 'BYOK Bağlı' : 'Yerel Mod'
-      }</span>`;
+      statusSlot.innerHTML = `<span class="health-pill ${hasKey ? 'good' : 'empty'}">${escapeHtml(
+        hasKey ? tt('ai.statusByok') : tt('ai.statusLocal')
+      )}</span>`;
     }
 
     const snapForDrawer = App.Hub.getSnapshot();
     const hasActiveDebts = Boolean(snapForDrawer.debtsSummary && snapForDrawer.debtsSummary.activeCount > 0);
     const quickPrompts = [
-      'Kalan esnekliğim ve dip noktam ne durumda?',
-      'Yaklaşan ödemeler için risk var mı?',
-      `Bu ay 2.000 ${currencyMeta.symbol} ekstra harcasam ne olur?`,
+      tt('ai.qp1'),
+      tt('ai.qp2'),
+      tt('ai.qp3', { sym: currencyMeta.symbol }),
     ];
     if (hasActiveDebts) {
-      quickPrompts.push('Borçlarım bütçemi nasıl etkiliyor?');
+      quickPrompts.push(tt('ai.qp4'));
     }
 
     const configAccordionHtml = `
       <details class="plan-guide-card" style="margin-top:0;">
         <summary class="plan-guide-summary" style="padding:10px 12px; font-size:0.82rem;">
-          <span>🔑 API Anahtarı & Gizlilik (${hasKey ? 'Bağlı' : 'Yerel Mod'})</span>
-          <span class="plan-guide-chevron">Ayarla ▾</span>
+          <span>${escapeHtml(tt('ai.cfgSummary', { status: hasKey ? tt('ai.cfgConnected') : tt('ai.cfgLocal') }))}</span>
+          <span class="plan-guide-chevron">${escapeHtml(tt('ai.cfgAdjust'))} ▾</span>
         </summary>
         <div class="plan-guide-body" style="padding:0 12px 12px;">
           <div class="ai-privacy-box" style="font-size:0.75rem;">
-            <strong>Gizlilik & Güvenlik:</strong> API anahtarınız <strong>yalnızca yerel tarayıcınızda (localStorage)</strong> tutulur; hiçbir aracı sunucuya kaydedilmez. Anahtar girilmemişse tüm özet, toplu ayıklama ve tasarruf önerileri <strong>%100 yerel</strong> çalışır. API anahtarı ekleyince Hızlı Giriş'te <strong>📷 Fiş/Dekont Okuyucu</strong> da otomatik açılır.
+            ${tt('ai.cfgPrivacyHtml')}
           </div>
           <form id="dr-ai-cfg-form" class="form-grid" style="gap:8px;">
             <div class="form-grid cols-2">
               <div class="field">
-                <label for="dr-ai-prov">Servis</label>
+                <label for="dr-ai-prov">${escapeHtml(tt('ai.cfgProvider'))}</label>
                 <select id="dr-ai-prov" class="select" style="height:36px;">
-                  <option value="gemini" ${cfg.provider === 'gemini' ? 'selected' : ''}>Google Gemini</option>
-                  <option value="openai" ${cfg.provider === 'openai' ? 'selected' : ''}>OpenAI (ChatGPT)</option>
-                  <option value="custom" ${cfg.provider === 'custom' ? 'selected' : ''}>Özel Uç Nokta</option>
+                  <option value="gemini" ${cfg.provider === 'gemini' ? 'selected' : ''}>${escapeHtml(tt('ai.provGemini'))}</option>
+                  <option value="openai" ${cfg.provider === 'openai' ? 'selected' : ''}>${escapeHtml(tt('ai.provOpenai'))}</option>
+                  <option value="custom" ${cfg.provider === 'custom' ? 'selected' : ''}>${escapeHtml(tt('ai.provCustom'))}</option>
                 </select>
               </div>
               <div class="field">
-                <label for="dr-ai-model">Model</label>
+                <label for="dr-ai-model">${escapeHtml(tt('ai.cfgModel'))}</label>
                 <input id="dr-ai-model" class="input" style="height:36px;" type="text" value="${escapeHtml(cfg.model || DRAWER_DEFAULT_MODELS[cfg.provider] || '')}" />
               </div>
             </div>
             <div id="dr-ai-custom-wrap" class="field" style="${cfg.provider === 'custom' ? '' : 'display:none;'}">
-              <label for="dr-ai-url">Özel Endpoint URL</label>
+              <label for="dr-ai-url">${escapeHtml(tt('ai.cfgCustomUrl'))}</label>
               <input id="dr-ai-url" class="input" style="height:36px;" type="url" value="${escapeHtml(cfg.customEndpoint || '')}" placeholder="https://.../v1/chat/completions" />
             </div>
             <div class="field">
-              <label for="dr-ai-key">API Anahtarı</label>
+              <label for="dr-ai-key">${escapeHtml(tt('ai.cfgApiKey'))}</label>
               <div class="ai-key-row">
-                <input id="dr-ai-key" class="input" style="height:36px;" type="${drawerShowKey ? 'text' : 'password'}" value="${escapeHtml(cfg.apiKey || '')}" placeholder="Anahtarınızı yapıştırın" autocomplete="off" />
-                <button type="button" id="dr-toggle-vis" class="btn btn-secondary btn-sm">${drawerShowKey ? 'Gizle' : 'Göster'}</button>
+                <input id="dr-ai-key" class="input" style="height:36px;" type="${drawerShowKey ? 'text' : 'password'}" value="${escapeHtml(cfg.apiKey || '')}" placeholder="${escapeHtml(tt('ai.cfgApiKeyPh'))}" autocomplete="off" />
+                <button type="button" id="dr-toggle-vis" class="btn btn-secondary btn-sm">${escapeHtml(drawerShowKey ? tt('ai.btnHide') : tt('ai.btnShow'))}</button>
               </div>
             </div>
             <div style="display:flex; justify-content:space-between; gap:8px;">
-              <button type="button" id="dr-clear-key" class="btn btn-danger-soft btn-sm" ${hasKey ? '' : 'disabled style="opacity:0.5;"'}>Sil</button>
-              <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
+              <button type="button" id="dr-clear-key" class="btn btn-danger-soft btn-sm" ${hasKey ? '' : 'disabled style="opacity:0.5;"'}>${escapeHtml(tt('ai.btnDelete'))}</button>
+              <button type="submit" class="btn btn-primary btn-sm">${escapeHtml(tt('ai.btnSave'))}</button>
             </div>
           </form>
         </div>
@@ -376,8 +485,8 @@
       drawerBatchCandidates.length > 0
         ? `<div class="ai-batch-box">
             <div class="ai-response-head" style="margin-bottom:8px;">
-              <strong>Onay Listesi (${drawerBatchCandidates.length} aday)</strong>
-              <button type="button" id="dr-batch-cancel" class="tag-reset-btn">Vazgeç</button>
+              <strong>${escapeHtml(tt('ai.batchTitle', { count: drawerBatchCandidates.length }))}</strong>
+              <button type="button" id="dr-batch-cancel" class="tag-reset-btn">${escapeHtml(tt('ai.btnCancel'))}</button>
             </div>
             <div class="list-stack">
               ${drawerBatchCandidates
@@ -387,7 +496,7 @@
                   <div class="ai-batch-top">
                     <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
                       <input type="checkbox" class="b-chk" ${c.selected ? 'checked' : ''} />
-                      <span class="sub-badge ${c.kind === 'income' ? '' : 'soon'}">${c.kind === 'income' ? 'Gelir' : 'Gider'}</span>
+                      <span class="sub-badge ${c.kind === 'income' ? '' : 'soon'}">${escapeHtml(c.kind === 'income' ? tt('ai.kindIncome') : tt('ai.kindExpense'))}</span>
                     </label>
                     <input type="text" class="input b-title" style="height:30px; flex:1; min-width:110px; font-size:0.8rem;" value="${escapeHtml(c.title)}" />
                     <strong class="item-amount ${c.kind === 'income' ? 'income' : 'expense'}" style="font-size:0.84rem;">
@@ -399,10 +508,10 @@
                     <select class="select b-status" style="height:28px; font-size:0.74rem; width:auto;">
                       ${
                         c.kind === 'income'
-                          ? `<option value="received" ${c.status === 'received' ? 'selected' : ''}>Alındı</option>
-                             <option value="expected" ${c.status === 'expected' ? 'selected' : ''}>Bekleniyor</option>`
-                          : `<option value="paid" ${c.status === 'paid' ? 'selected' : ''}>Ödendi</option>
-                             <option value="upcoming" ${c.status === 'upcoming' ? 'selected' : ''}>Sıradaki</option>`
+                          ? `<option value="received" ${c.status === 'received' ? 'selected' : ''}>${escapeHtml(tt('ai.statusReceived'))}</option>
+                             <option value="expected" ${c.status === 'expected' ? 'selected' : ''}>${escapeHtml(tt('ai.statusExpected'))}</option>`
+                          : `<option value="paid" ${c.status === 'paid' ? 'selected' : ''}>${escapeHtml(tt('ai.statusPaid'))}</option>
+                             <option value="upcoming" ${c.status === 'upcoming' ? 'selected' : ''}>${escapeHtml(tt('ai.statusUpcoming'))}</option>`
                       }
                     </select>
                     ${
@@ -411,15 +520,15 @@
                             ${state.categories
                               .map(
                                 (cat) =>
-                                  `<option value="${cat.id}" ${c.categoryId === cat.id ? 'selected' : ''}>${escapeHtml(cat.name)}</option>`
+                                  `<option value="${cat.id}" ${c.categoryId === cat.id ? 'selected' : ''}>${escapeHtml(tCat(cat))}</option>`
                               )
                               .join('')}
                           </select>
                           <select class="select b-tag" style="height:28px; font-size:0.74rem; width:auto;">
-                            <option value="" ${!c.tagId ? 'selected' : ''}>Etiket yok</option>
-                            <option value="tag_planli" ${c.tagId === 'tag_planli' ? 'selected' : ''}>Planlı</option>
-                            <option value="tag_keyfi" ${c.tagId === 'tag_keyfi' ? 'selected' : ''}>Keyfi</option>
-                            <option value="tag_zorunlu" ${c.tagId === 'tag_zorunlu' ? 'selected' : ''}>Zorunlu</option>
+                            <option value="" ${!c.tagId ? 'selected' : ''}>${escapeHtml(tt('ai.noTag'))}</option>
+                            <option value="tag_planli" ${c.tagId === 'tag_planli' ? 'selected' : ''}>${escapeHtml(tt('ai.tagPlanned'))}</option>
+                            <option value="tag_keyfi" ${c.tagId === 'tag_keyfi' ? 'selected' : ''}>${escapeHtml(tt('ai.tagDiscretionary'))}</option>
+                            <option value="tag_zorunlu" ${c.tagId === 'tag_zorunlu' ? 'selected' : ''}>${escapeHtml(tt('ai.tagEssential'))}</option>
                           </select>`
                         : ''
                     }
@@ -430,7 +539,7 @@
                 .join('')}
             </div>
             <button type="button" id="dr-batch-save" class="btn btn-primary btn-sm" style="width:100%; margin-top:10px;" ${selectedCount === 0 ? 'disabled' : ''}>
-              Seçilenleri Kaydet (${selectedCount} kalem)
+              ${escapeHtml(tt('ai.batchSaveBtn', { count: selectedCount }))}
             </button>
           </div>`
         : '';
@@ -440,7 +549,7 @@
 
       <div>
         <div style="font-size:0.75rem; font-weight:700; color:var(--text-muted); margin-bottom:6px;">
-          Hızlı Sorular
+          ${escapeHtml(tt('ai.quickPromptsLabel'))}
         </div>
         <div class="ai-quick-prompts">
           ${quickPrompts
@@ -453,25 +562,25 @@
       </div>
 
       <div class="field">
-        <label for="drawer-prompt-input">Bütçe Sorusu veya Çok Satırlı SMS / Ekstre Metni</label>
+        <label for="drawer-prompt-input">${escapeHtml(tt('ai.promptLabel'))}</label>
         <textarea
           id="drawer-prompt-input"
           class="input"
           rows="4"
           style="height:auto; min-height:108px; padding:10px 12px; line-height:1.45; resize:vertical;"
-          placeholder="Soru sorun veya ekstre satırları yapıştırın:&#10;18.12 Migros 450 TL&#10;Kahve 95 TL&#10;+Ek iş 2500 TL"
+          placeholder="${escapeHtml(tt('ai.promptPlaceholder'))}"
         >${escapeHtml(drawerDraft)}</textarea>
       </div>
 
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
         <button type="button" id="dr-ask-btn" class="btn btn-primary btn-sm" ${drawerLoading ? 'disabled' : ''}>
-          ${drawerLoading ? 'Hazırlanıyor...' : 'Sor / Özetle'}
+          ${escapeHtml(drawerLoading ? tt('ai.btnLoading') : tt('ai.btnAsk'))}
         </button>
         <button type="button" id="dr-savings-btn" class="btn btn-secondary btn-sm" ${drawerLoading ? 'disabled' : ''}>
-          Tasarruf & Sızıntı
+          ${escapeHtml(tt('ai.btnSavings'))}
         </button>
         <button type="button" id="dr-extract-btn" class="btn btn-secondary btn-sm" ${drawerLoading ? 'disabled' : ''}>
-          Toplu Ayıkla
+          ${escapeHtml(tt('ai.btnExtract'))}
         </button>
       </div>
 
@@ -489,8 +598,8 @@
         drawerResponse
           ? `<div class="ai-response-box">
               <div class="ai-response-head">
-                <strong>${drawerResponseSource === 'ai' ? '✨ Yapay Zeka Yanıtı' : '⚡ Yerel Özet (Çevrimdışı)'}</strong>
-                <button type="button" id="dr-clear-resp" class="tag-reset-btn">Temizle</button>
+                <strong>${escapeHtml(drawerResponseSource === 'ai' ? tt('ai.respAiTitle') : tt('ai.respLocalTitle'))}</strong>
+                <button type="button" id="dr-clear-resp" class="tag-reset-btn">${escapeHtml(tt('ai.btnClear'))}</button>
               </div>
               <div class="ai-response-body">${escapeHtml(drawerResponse).replace(/\n/g, '<br />')}</div>
             </div>`
@@ -516,8 +625,8 @@
 
     body.querySelector('#dr-clear-key').addEventListener('click', () => {
       App.Store.clearAiKey();
-      drawerNotice = 'API anahtarı silindi; yerel modda devam ediliyor.';
-      App.UI.showToast('API anahtarı silindi.');
+      drawerNotice = tt('ai.noticeKeyCleared');
+      App.UI.showToast(tt('ai.toastKeyCleared'));
       renderAiDrawerBody(onGoSettings);
     });
 
@@ -530,7 +639,7 @@
         apiKey: body.querySelector('#dr-ai-key').value.trim(),
       });
       drawerNotice = '';
-      App.UI.showToast('AI bağlantısı kaydedildi.');
+      App.UI.showToast(tt('ai.toastConfigSaved'));
       renderAiDrawerBody(onGoSettings);
     });
 
@@ -554,7 +663,7 @@
       const textInput = promptInp.value.trim();
 
       if (mode === 'extract' && !textInput) {
-        App.UI.showToast('Önce ayıklanacak SMS veya ekstre satırlarını yapıştırın.');
+        App.UI.showToast(tt('ai.toastPasteFirst'));
         return;
       }
 
@@ -570,13 +679,13 @@
             drawerBatchCandidates = parseBatchTextLocally(textInput, latest);
             drawerNotice =
               drawerBatchCandidates.length > 0
-                ? 'Yerel ayıklayıcı ile kalemler çıkarıldı. Onaylayıp kaydedebilirsiniz.'
-                : 'Metinde geçerli tutar satırı bulunamadı (ör. "Migros 450 TL").';
+                ? tt('ai.noticeLocalExtracted')
+                : tt('ai.noticeNoValidRows');
             drawerResponse = '';
           } else {
             drawerResponse = buildLocalFallbackReply(mode, textInput, latest);
             drawerResponseSource = 'local';
-            drawerNotice = 'API anahtarı girilmediği için yerel bütçe özeti gösterildi.';
+            drawerNotice = tt('ai.noticeLocalSummary');
           }
           return;
         }
@@ -585,32 +694,29 @@
         const callAi = App.Features.AiAssistantModule.callAiProvider;
 
         if (mode === 'ask') {
-          const sys =
-            'Sen Denkva uygulamasının sade, net ve yardımcı kişisel bütçe asistanısın. Mevcut dönem özeti, kalan esneklik, yaklaşan ödemeler ve nakit dip noktasına göre kısa, net Türkçe yanıt ver.';
+          const sys = tt('ai.sysPromptAsk');
           drawerResponse = await callAi(
             activeCfg,
             sys,
-            `Güncel Bütçe Özeti:\n${summary}\n\nSoru:\n${textInput || 'Mevcut bütçe durumumu kısaca özetle.'}`
+            tt('ai.userPromptAsk', { summary, question: textInput || tt('ai.defaultQuestion') })
           );
           drawerResponseSource = 'ai';
         } else if (mode === 'savings') {
-          const sys =
-            'Sen Denkva uygulamasının pratik kişisel finans koçusun. Son dönem karnesi, keyfi harcamalar ve küçük sızıntılara bakarak en fazla 3 tek hamlelik, uygulanabilir Türkçe tasarruf önerisi ver.';
-          drawerResponse = await callAi(activeCfg, sys, `Verilerime göre tasarruf ve sızıntı önerisi ver:\n${summary}`);
+          const sys = tt('ai.sysPromptSavings');
+          drawerResponse = await callAi(activeCfg, sys, tt('ai.userPromptSavings', { summary }));
           drawerResponseSource = 'ai';
         } else if (mode === 'extract') {
-          const sys =
-            'Verilen metindeki tüm gelir ve gider kalemlerini ayıkla ve SADECE geçerli bir JSON dizisi döndür: [{"title":"Ad","amount":123.45,"kind":"expense"|"income","date":"YYYY-MM-DD","tag":"planli"|"keyfi"|"zorunlu"|""}]. Bugünün tarihi: ' +
-            App.Utils.getTodayIso();
+          const schema = '[{"title":"...","amount":123.45,"kind":"expense"|"income","date":"YYYY-MM-DD","tag":"planli"|"keyfi"|"zorunlu"|""}]';
+          const sys = tt('ai.sysPromptExtract', { today: App.Utils.getTodayIso(), schema });
           const raw = await callAi(activeCfg, sys, textInput);
           const m = raw.match(/\[[\s\S]*\]/);
-          if (!m) throw new Error('Yapısal liste okunamadı.');
+          if (!m) throw new Error(tt('ai.errListParse'));
           const arr = JSON.parse(m[0]);
           const tagMap = { planli: 'tag_planli', keyfi: 'tag_keyfi', zorunlu: 'tag_zorunlu' };
           drawerBatchCandidates = arr
             .filter((x) => x && Number(x.amount) > 0)
             .map((x) => {
-              const tName = String(x.title || 'Kalem').trim();
+              const tName = String(x.title || tt('ai.defaultItemTitle')).trim();
               const isInc = x.kind === 'income';
               const gCat =
                 !isInc && App.Features.QuickEntryBar && App.Features.QuickEntryBar.guessCategoryId
@@ -630,24 +736,19 @@
           drawerResponse = '';
           drawerNotice =
             drawerBatchCandidates.length > 0
-              ? 'Yapay zeka kalemleri ayıkladı. Kontrol edip tek tıkla kaydedebilirsiniz.'
-              : 'Metinde kalem bulunamadı.';
+              ? tt('ai.noticeAiExtracted')
+              : tt('ai.noticeNoItemsFound');
         }
       } catch (err) {
         // Bağlantı kesilirse veya API hata verirse yerel fallback'e düzgün düş
+        const errMsg = (err && err.message) || tt('ai.errConnection');
         if (mode === 'extract') {
           drawerBatchCandidates = parseBatchTextLocally(textInput, latest);
-          drawerNotice =
-            'AI servisine ulaşılamadı; yerel ayıklayıcı devreye alındı (' +
-            ((err && err.message) || 'Bağlantı hatası') +
-            ').';
+          drawerNotice = tt('ai.noticeFallbackExtract', { err: errMsg });
         } else {
           drawerResponse = buildLocalFallbackReply(mode, textInput, latest);
           drawerResponseSource = 'local';
-          drawerNotice =
-            'AI servisine ulaşılamadığı için yerel özet gösterildi (' +
-            ((err && err.message) || 'Bağlantı hatası') +
-            ').';
+          drawerNotice = tt('ai.noticeFallbackSummary', { err: errMsg });
         }
       } finally {
         drawerLoading = false;
@@ -742,7 +843,7 @@
               date: c.date,
               tagId: c.tagId || '',
               status: c.status === 'upcoming' ? 'upcoming' : 'paid',
-              note: 'Toplu ayıklama',
+              note: tt('ai.batchNote'),
             });
           }
         });
@@ -751,7 +852,7 @@
         drawerBatchCandidates = [];
         drawerDraft = '';
         drawerNotice = '';
-        App.UI.showToast(`${chosen.length} kalem başarıyla kaydedildi!`);
+        App.UI.showToast(tt('ai.toastBatchSaved', { count: chosen.length }));
         renderAiDrawerBody(onGoSettings);
       });
     }

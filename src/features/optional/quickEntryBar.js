@@ -7,14 +7,14 @@
   let selectedQuickAccountId = ''; // '' | accountId
 
   const CATEGORY_KEYWORDS = [
-    { catId: 'cat_market', words: ['market', 'migros', 'bim', 'a101', 'şok', 'sok', 'carrefour', 'manav', 'fırın', 'firin', 'ekmek', 'gıda', 'gida', 'süpermarket'] },
-    { catId: 'cat_yemek', words: ['kahve', 'yemek', 'kafe', 'cafe', 'restoran', 'lokanta', 'döner', 'pizza', 'burger', 'çay', 'cay', 'simit', 'starbucks', 'tatlı'] },
-    { catId: 'cat_kira', words: ['kira', 'aidat', 'ev', 'depozito'] },
-    { catId: 'cat_fatura', words: ['fatura', 'elektrik', 'doğalgaz', 'dogalgaz', 'internet', 'telefon', 'su faturası', 'turkcell', 'vodafone', 'ttnet'] },
-    { catId: 'cat_ulasim', words: ['ulaşım', 'ulasim', 'taksi', 'otobüs', 'metro', 'tramvay', 'marmaray', 'akbil', 'istanbulkart', 'yakıt', 'yakit', 'benzin', 'mazot', 'otopark'] },
-    { catId: 'cat_saglik', words: ['eczane', 'ilaç', 'ilac', 'doktor', 'hastane', 'sağlık', 'saglik', 'diş'] },
-    { catId: 'cat_eglence', words: ['sinema', 'konser', 'tiyatro', 'oyun', 'kitap', 'hobi', 'eğlence', 'eglence', 'spor'] },
-    { catId: 'cat_birikim', words: ['birikim', 'yatırım', 'yatirim', 'altın', 'altin', 'döviz', 'doviz', 'fon', 'bes'] },
+    { catId: 'cat_market', words: ['market', 'migros', 'bim', 'a101', 'şok', 'sok', 'carrefour', 'manav', 'fırın', 'firin', 'ekmek', 'gıda', 'gida', 'süpermarket', 'groceries', 'grocery', 'supermarket', 'продукты', 'супермаркет', 'магнит', 'пятерочка'] },
+    { catId: 'cat_yemek', words: ['kahve', 'yemek', 'kafe', 'cafe', 'restoran', 'lokanta', 'döner', 'pizza', 'burger', 'çay', 'cay', 'simit', 'starbucks', 'tatlı', 'coffee', 'lunch', 'dinner', 'restaurant', 'кофе', 'кафе', 'обед', 'ужин', 'ресторан'] },
+    { catId: 'cat_kira', words: ['kira', 'aidat', 'ev', 'depozito', 'rent', 'housing', 'аренда', 'квартира'] },
+    { catId: 'cat_fatura', words: ['fatura', 'elektrik', 'doğalgaz', 'dogalgaz', 'internet', 'telefon', 'su faturası', 'turkcell', 'vodafone', 'ttnet', 'bill', 'utility', 'electric', 'интернет', 'связь', 'коммуналка', 'жкх'] },
+    { catId: 'cat_ulasim', words: ['ulaşım', 'ulasim', 'taksi', 'otobüs', 'metro', 'tramvay', 'marmaray', 'akbil', 'istanbulkart', 'yakıt', 'yakit', 'benzin', 'mazot', 'otopark', 'taxi', 'uber', 'bus', 'fuel', 'gas', 'такси', 'метро', 'бензин', 'транспорт'] },
+    { catId: 'cat_saglik', words: ['eczane', 'ilaç', 'ilac', 'doktor', 'hastane', 'sağlık', 'saglik', 'diş', 'pharmacy', 'doctor', 'health', 'аптека', 'врач', 'здоровье'] },
+    { catId: 'cat_eglence', words: ['sinema', 'konser', 'tiyatro', 'oyun', 'kitap', 'hobi', 'eğlence', 'eglence', 'spor', 'cinema', 'movie', 'game', 'gym', 'кино', 'игры', 'спорт', 'книги'] },
+    { catId: 'cat_birikim', words: ['birikim', 'yatırım', 'yatirim', 'altın', 'altin', 'döviz', 'doviz', 'fon', 'bes', 'savings', 'invest', 'gold', 'накопления', 'вклад', 'золото'] },
   ];
 
   function parseShortNumber(raw) {
@@ -61,15 +61,16 @@
 
     const titleRaw = body
       .replace(exprMatch[0], ' ')
-      .replace(/\b(tl|try|₺|usd|\$|eur|€)\b/gi, ' ')
+      .replace(/\b(tl|try|₺|usd|\$|eur|€|rub|₽)\b/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const title = titleRaw
       ? titleRaw.charAt(0).toUpperCase() + titleRaw.slice(1)
       : isIncome
-      ? 'Hızlı Gelir'
-      : 'Hızlı Harcama';
+      ? tt('quickEntry.quickIncome')
+      : tt('quickEntry.quickExpense');
 
     const amountTry = App.Utils.toTry(numericVal, state.currency, state.rates);
     return {
@@ -117,34 +118,39 @@
       selectedQuickAccountId = '';
     }
     const accIcons = { bank: '🏦', cash: '💵', investment: '📈', credit_card: '💳' };
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const quickAccountSelectHtml =
       accountsList.length > 0
-        ? `<select id="quick-entry-account" class="select quick-account-select" title="İsteğe bağlı Hesap / Kart seçin">
-            <option value="">Hesap: Belirtilmedi</option>
+        ? `<select id="quick-entry-account" class="select quick-account-select" title="${escapeHtml(tt('quickEntry.accountNone'))}">
+            <option value="">${escapeHtml(tt('quickEntry.accountNone'))}</option>
             ${accountsList
               .map(
                 (a) =>
-                  `<option value="${a.id}" ${a.id === selectedQuickAccountId ? 'selected' : ''}>${accIcons[a.type] || '🏦'} ${escapeHtml(a.name)}</option>`
+                  `<option value="${a.id}" ${a.id === selectedQuickAccountId ? 'selected' : ''}>${escapeHtml(a.name)}</option>`
               )
               .join('')}
           </select>`
         : '';
 
+    const s1 = tt('quickEntry.sample1');
+    const s2 = tt('quickEntry.sample2');
+    const s3 = tt('quickEntry.sample3');
+    const sPref = tt('quickEntry.samplePrefix');
     const chipsHtml =
       frequent.length > 0
         ? frequent
             .map(
               (f, idx) => `
-            <button type="button" class="chip quick-repeat-chip" data-freq-idx="${idx}" title="Tek tıkla bugün ödendi olarak ekle">
+            <button type="button" class="chip quick-repeat-chip" data-freq-idx="${idx}">
               + ${escapeHtml(f.title)} · ${formatMoney(f.amountTry, state)}
             </button>
           `
             )
             .join('')
         : `
-          <button type="button" class="chip" data-quick-sample="market 240">Örn: market 240</button>
-          <button type="button" class="chip" data-quick-sample="kahve 95">Örn: kahve 95</button>
-          <button type="button" class="chip" data-quick-sample="+ek iş 1500">Örn: +ek iş 1500</button>
+          <button type="button" class="chip" data-quick-sample="${escapeHtml(s1)}">${escapeHtml(sPref + s1)}</button>
+          <button type="button" class="chip" data-quick-sample="${escapeHtml(s2)}">${escapeHtml(sPref + s2)}</button>
+          <button type="button" class="chip" data-quick-sample="${escapeHtml(s3)}">${escapeHtml(sPref + s3)}</button>
         `;
 
     const hasByokKey = Boolean(state.aiConfig && String(state.aiConfig.apiKey || '').trim());
@@ -154,11 +160,15 @@
           id="quick-receipt-scan-btn"
           class="btn btn-secondary btn-sm"
           style="height:40px;"
-          title="BYOK yapay zeka ile fiş veya dekont fotoğrafı oku"
+          title="${escapeHtml(tt('quickEntry.scanReceipt'))}"
         >
-          📷 Fiş Oku
+          ${renderIcon('upload', 14)} ${escapeHtml(tt('quickEntry.scanReceipt'))}
         </button>`
       : '';
+
+    const lblPlanli = tt('categories.tags.tag_planli');
+    const lblKeyfi = tt('categories.tags.tag_keyfi');
+    const lblZorunlu = tt('categories.tags.tag_zorunlu');
 
     container.innerHTML = `
       <form id="quick-entry-form" class="quick-entry-row">
@@ -167,7 +177,7 @@
           class="input quick-entry-input"
           type="text"
           autocomplete="off"
-          placeholder="Hızlı ekle (${currencyMeta.symbol}): market 240, migros 450+180 veya +gelir 1500"
+          placeholder="${escapeHtml(tt('quickEntry.placeholder', { sym: currencyMeta.symbol }))}"
         />
         <div class="quick-entry-controls">
           ${quickAccountSelectHtml}
@@ -175,37 +185,34 @@
             type="button"
             class="quick-tag-btn ${selectedQuickTag === 'tag_planli' ? 'active' : ''}"
             data-qtag="tag_planli"
-            title="Planlı etiketi (isteğe bağlı)"
-          >Planlı</button>
+          >${escapeHtml(lblPlanli)}</button>
           <button
             type="button"
             class="quick-tag-btn ${selectedQuickTag === 'tag_keyfi' ? 'active' : ''}"
             data-qtag="tag_keyfi"
-            title="Keyfi etiketi (isteğe bağlı)"
-          >Keyfi</button>
+          >${escapeHtml(lblKeyfi)}</button>
           <button
             type="button"
             class="quick-tag-btn ${selectedQuickTag === 'tag_zorunlu' ? 'active' : ''}"
             data-qtag="tag_zorunlu"
-            title="Zorunlu etiketi (isteğe bağlı)"
-          >Zorunlu</button>
+          >${escapeHtml(lblZorunlu)}</button>
           <button type="submit" class="btn btn-primary btn-sm" style="height:40px;">
-            ${renderIcon('plus', 15)} Ekle
+            ${renderIcon('plus', 15)} ${escapeHtml(tt('quickEntry.addBtn'))}
           </button>
           <button
             type="button"
             id="quick-statement-import-btn"
             class="btn btn-secondary btn-sm"
             style="height:40px;"
-            title="Banka ekstresi (.xlsx / .csv / metin) içe aktar"
+            title="${escapeHtml(tt('quickEntry.importStmt'))}"
           >
-            📄 Ekstre Yükle
+            ${renderIcon('upload', 14)} ${escapeHtml(tt('quickEntry.importStmt'))}
           </button>
           ${receiptBtnHtml}
         </div>
       </form>
       <div class="quick-chips-row">
-        <span class="quick-chips-label">${frequent.length > 0 ? 'Tek tıkla:' : 'Dene:'}</span>
+        <span class="quick-chips-label">${escapeHtml(frequent.length > 0 ? tt('quickEntry.oneTap') : tt('quickEntry.tryLabel'))}</span>
         ${chipsHtml}
       </div>
     `;
@@ -248,7 +255,7 @@
       e.preventDefault();
       const parsed = parseQuickLine(inputEl.value, state);
       if (!parsed) {
-        App.UI.showToast('Lütfen bir ad ve tutar yazın (ör. "market 240").');
+        App.UI.showToast(tt('quickEntry.invalidToast'));
         return;
       }
 
@@ -268,7 +275,7 @@
           accountId: selectedQuickAccountId,
         });
         if (App.ThemeFx) App.ThemeFx.triggerSparkle();
-        App.UI.showToast(`+${formatMoney(parsed.amountTry, state)} (${parsed.title}) alındı olarak eklendi!`);
+        App.UI.showToast(tt('quickEntry.incomeAdded', { amount: formatMoney(parsed.amountTry, state), title: parsed.title }));
       } else {
         App.Store.addExpense({
           title: parsed.title,
@@ -280,7 +287,8 @@
           accountId: selectedQuickAccountId,
         });
         if (App.ThemeFx) App.ThemeFx.triggerSparkle();
-        const catName = App.Store.getCategoryById(parsed.categoryId).name;
+        const catObj = App.Store.getCategoryById(parsed.categoryId);
+        const catName = App.I18n ? App.I18n.translateCategoryName(catObj) : catObj.name;
         App.UI.showToast(`${parsed.title} (${formatMoney(parsed.amountTry, state)}) → ${catName}`);
       }
       inputEl.value = '';
@@ -300,7 +308,7 @@
           accountId: selectedQuickAccountId,
         });
         if (App.ThemeFx) App.ThemeFx.triggerSparkle();
-        App.UI.showToast(`${item.title} (${formatMoney(item.amountTry, state)}) tek tıkla eklendi!`);
+        App.UI.showToast(tt('quickEntry.oneTapAdded', { title: item.title, amount: formatMoney(item.amountTry, state) }));
       });
     });
 

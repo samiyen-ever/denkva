@@ -3,6 +3,8 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getLoc = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
   const STORAGE_KEY = 'maas_akisi_v1';
 
   let state = loadState();
@@ -33,7 +35,7 @@
     } catch (err) {
       if (!storageWarningShown) {
         storageWarningShown = true;
-        const msg = 'Tarayıcı depolaması dolu veya kısıtlı; veri kaybı olmaması için JSON yedeği al.';
+        const msg = tt('storeMsg.storageFull');
         if (App.UI && typeof App.UI.showToast === 'function') {
           App.UI.showToast(msg);
         } else {
@@ -118,7 +120,7 @@
     if (!sub) return 0;
     const refState = st || state;
     const cur = sub.nativeCurrency || 'TRY';
-    if ((cur === 'USD' || cur === 'EUR') && Number(sub.nativeAmount) > 0 && App.Utils && App.Utils.toTry) {
+    if ((cur === 'USD' || cur === 'EUR' || cur === 'RUB') && Number(sub.nativeAmount) > 0 && App.Utils && App.Utils.toTry) {
       return App.Utils.toTry(Number(sub.nativeAmount), cur, refState.rates);
     }
     return Math.max(0, Number(sub.amountTry) || 0);
@@ -350,7 +352,7 @@
         incomeSources = [
           {
             id: 'single_income',
-            title: isPending ? 'Toplam Gelir (Bekl.)' : 'Toplam Gelir',
+            title: isPending ? tt('storeMsg.totalIncomePending') : tt('storeMsg.totalIncome'),
             amountTry: totalIncomeTry,
             isPrimary: true,
             isPending,
@@ -361,9 +363,11 @@
       incomeSources = state.incomeItems
         .map((i) => {
           const isPending = i.status === 'expected';
+          const displayTitle =
+            i.id === 'inc_ana' && i.title === 'Maaş' ? tt('income.defaultSalaryTitle') : i.title;
           return {
             id: i.id,
-            title: isPending ? i.title + ' (Bekl.)' : i.title,
+            title: isPending ? tt('storeMsg.pendingTitle', { title: displayTitle }) : displayTitle,
             amountTry: App.Cashflow ? App.Cashflow.getMonthlyNormalizedTry(i) : Number(i.amountTry) || 0,
             isPrimary: Boolean(i.isPrimary),
             isPending,
@@ -412,7 +416,7 @@
         const pendingAmt = catPendingTotals[cat.id] || 0;
         return {
           id: cat.id,
-          name: cat.name,
+          name: App.I18n ? App.I18n.translateCategoryName(cat) : cat.name,
           color: cat.color,
           icon: cat.icon,
           amountTry,
@@ -434,7 +438,7 @@
         .reduce((sum, s) => sum + getSubscriptionMonthlyTry(s), 0);
       categoryFlows.push({
         id: 'cat_abonelikler_auto',
-        name: 'Abonelikler',
+        name: tt('viz.subsNode'),
         color: '#6366f1',
         icon: 'repeat',
         amountTry: activeSubsTry,
@@ -455,7 +459,7 @@
         .reduce((sum, i) => sum + (Number(i.monthlyAmountTry) || 0), 0);
       categoryFlows.push({
         id: 'cat_taksitler_auto',
-        name: 'Sabit & Taksitler',
+        name: tt('viz.installmentsNode'),
         color: '#0891b2',
         icon: 'credit-card',
         amountTry: activeInstTry,
@@ -495,18 +499,17 @@
     const overspendTry = Math.max(0, -payBreak.freeCashAfterUpcomingTry);
     const cycle = App.Utils.getPaydayCountdown(state.payday);
 
+    const trSuf = App.I18n && App.I18n.trNumberSuffix ? App.I18n.trNumberSuffix : () => "'i";
+
     if (receivedIncomeTry <= 0) {
       return {
         level: expectedIncomeTry > 0 ? 'warning' : 'empty',
-        badge: expectedIncomeTry > 0 ? 'Gelir Bekleniyor' : 'Gelir Bekleniyor',
+        badge: tt('health.waitingIncome'),
         headline:
           expectedIncomeTry > 0
-            ? `Henüz elinize geçen gelir yok (Beklenen: ${App.Utils.formatMoney(expectedIncomeTry, state)})`
-            : 'Başlamak için gelirinizi girin',
-        detail:
-          expectedIncomeTry > 0
-            ? 'Geliriniz "Alındı" olarak işaretlendiğinde fiili cüzdan ve tempo otomatik güncellenir.'
-            : 'Gelir girdiğinizde maaş dönemi temponuz ve bütçe sağlığınız anlık izlenir.',
+            ? tt('storeMsg.healthWaitingExpected', { amount: App.Utils.formatMoney(expectedIncomeTry, state) })
+            : tt('health.waitingHeadline'),
+        detail: tt('health.waitingDetail'),
         spendPct: totalExpensesTry > 0 ? 100 : 0,
         rawSpendPct: totalExpensesTry > 0 ? 100 : 0,
         remainingPct: 0,
@@ -520,36 +523,61 @@
     const spendPct = Math.min(100, rawSpendPct);
     const remainingPct = Math.max(0, 100 - rawSpendPct);
     const paceDelta = rawSpendPct - cycle.cycleProgressPct;
+    const cPct = cycle.cycleProgressPct;
 
     let level = 'good';
-    let badge = 'Dengeli';
-    let headline = 'Harcama temponuz alınan gelirinizle uyumlu';
-    let detail = `Dönemin %${cycle.cycleProgressPct}'i geçti, alınan gelirin %${rawSpendPct}'i harcandı.`;
+    let badge = tt('health.goodBadge');
+    let headline = tt('health.balancedHeadline');
+    let detail = tt('health.balancedDetail', {
+      cycle: cPct,
+      cycleSuf: trSuf(cPct, 'acc'),
+      spend: rawSpendPct,
+      spendSuf: trSuf(rawSpendPct, 'acc'),
+    });
 
     if (overspendTry > 0) {
       level = 'danger';
-      badge = 'Bütçe Aşıldı';
-      headline = `Alınan geliriniz ${App.Utils.formatMoney(overspendTry, state)} aşıldı!`;
+      badge = tt('health.dangerBadge');
+      headline = tt('health.overspendHeadline', { amount: App.Utils.formatMoney(overspendTry, state) });
       detail =
         expectedIncomeTry > 0
-          ? `Beklenen ${App.Utils.formatMoney(expectedIncomeTry, state)} henüz elinize geçmedi.`
-          : `Dönemin %${cycle.cycleProgressPct}'inde harcamalar alınan gelirin %${rawSpendPct}'ine ulaştı.`;
+          ? tt('storeMsg.healthOverspendExpected', { amount: App.Utils.formatMoney(expectedIncomeTry, state) })
+          : tt('storeMsg.healthOverspendDetail', {
+              cycle: cPct,
+              cycleLoc: trSuf(cPct, 'loc'),
+              spend: rawSpendPct,
+              spendDat: trSuf(rawSpendPct, 'dat'),
+            });
     } else if (rawSpendPct >= 90) {
       level = 'danger';
-      badge = 'Kritik Sınır';
-      headline = `Alınan gelirin %${rawSpendPct}'i tükendi`;
-      detail = `Sonraki maaşa ${cycle.daysLeft} gün var; kalan oran sadece %${remainingPct}.`;
+      badge = tt('storeMsg.healthCriticalBadge');
+      headline = tt('storeMsg.healthCriticalHeadline', {
+        spend: rawSpendPct,
+        spendAcc: trSuf(rawSpendPct, 'acc'),
+      });
+      detail = tt('storeMsg.healthCriticalDetail', {
+        days: cycle.daysLeft,
+        rem: remainingPct,
+      });
     } else if (rawSpendPct >= 75 || paceDelta >= 15) {
       level = 'warning';
-      badge = paceDelta >= 15 ? 'Hızlı Tempo' : 'Dikkat';
+      badge = paceDelta >= 15 ? tt('health.fastBadge') : tt('health.warnBadge');
       headline =
         paceDelta >= 15
-          ? `Dönemin %${cycle.cycleProgressPct}'i geçti ama alınan gelirin %${rawSpendPct}'i harcandı`
-          : `Alınan gelirin %${rawSpendPct}'ine ulaştınız`;
+          ? tt('storeMsg.healthFastHeadline', {
+              cycle: cPct,
+              cycleAcc: trSuf(cPct, 'acc'),
+              spend: rawSpendPct,
+              spendAcc: trSuf(rawSpendPct, 'acc'),
+            })
+          : tt('storeMsg.healthNearLimitHeadline', {
+              spend: rawSpendPct,
+              spendDat: trSuf(rawSpendPct, 'dat'),
+            });
       detail =
         paceDelta >= 15
-          ? `Harcama hızınız dönemin +%${paceDelta} önünde gidiyor.`
-          : `Sonraki maaşa ${cycle.daysLeft} gün kaldı; temponuzu kontrol altında tutun.`;
+          ? tt('health.fastDeltaNote', { delta: paceDelta })
+          : tt('storeMsg.healthWarnDetail', { days: cycle.daysLeft });
     }
 
     return {
@@ -626,7 +654,7 @@
 
   // Abonelik Eylemleri
   function addSubscription(payload) {
-    const name = (payload.name || '').trim() || 'Abonelik';
+    const name = (payload.name || '').trim() || tt('storeMsg.defaultSubName');
     const short =
       (payload.short || '').trim() ||
       name
@@ -644,14 +672,14 @@
       : payload.active === false
       ? 'paused'
       : 'active';
-    const allowedCurr = ['TRY', 'USD', 'EUR'];
+    const allowedCurr = ['TRY', 'USD', 'EUR', 'RUB'];
     const nativeCurrency = allowedCurr.includes(payload.nativeCurrency) ? payload.nativeCurrency : 'TRY';
     const nativeAmount =
       payload.nativeAmount != null && Number(payload.nativeAmount) >= 0
         ? Math.max(0, Number(payload.nativeAmount) || 0)
         : Math.max(0, Number(payload.amountTry) || 0);
     const amountTry =
-      (nativeCurrency === 'USD' || nativeCurrency === 'EUR') && nativeAmount > 0
+      (nativeCurrency === 'USD' || nativeCurrency === 'EUR' || nativeCurrency === 'RUB') && nativeAmount > 0
         ? App.Utils.toTry(nativeAmount, nativeCurrency, state.rates)
         : Math.max(0, Number(payload.amountTry) || nativeAmount);
 
@@ -709,7 +737,7 @@
   function updateSubscription(id, updates) {
     const allowedCycles = ['monthly', 'quarterly', 'yearly'];
     const allowedStatuses = ['active', 'trial', 'paused'];
-    const allowedCurr = ['TRY', 'USD', 'EUR'];
+    const allowedCurr = ['TRY', 'USD', 'EUR', 'RUB'];
 
     state = {
       ...state,
@@ -728,7 +756,7 @@
             ? Number(sub.nativeAmount)
             : oldAmt;
         const newAmt =
-          (nativeCurrency === 'USD' || nativeCurrency === 'EUR') && nativeAmount > 0
+          (nativeCurrency === 'USD' || nativeCurrency === 'EUR' || nativeCurrency === 'RUB') && nativeAmount > 0
             ? App.Utils.toTry(nativeAmount, nativeCurrency, state.rates)
             : updates.amountTry != null
             ? Math.max(0, Number(updates.amountTry) || 0)
@@ -823,10 +851,10 @@
 
   function markSubscriptionPaidToExpense(id) {
     const sub = (state.subscriptions || []).find((s) => s.id === id);
-    if (!sub) return { ok: false, error: 'Abonelik bulunamadı.' };
+    if (!sub) return { ok: false, error: tt('storeMsg.subNotFound') };
     const curKey = getCurrentSubPeriodKey();
     if (sub.lastPaidPeriodKey === curKey) {
-      return { ok: false, duplicate: true, error: 'Bu dönem için zaten gidere işlendi.' };
+      return { ok: false, duplicate: true, error: tt('storeMsg.subAlreadyBooked') };
     }
 
     const myCycleTry = getSubscriptionMyCycleTry(sub, state);
@@ -843,7 +871,7 @@
       categoryId: subCat ? subCat.id : 'cat_diger',
       tagId: 'tag_planli',
       date: App.Utils.getTodayIso(),
-      note: 'Abonelik ödemesinden işlendi',
+      note: tt('storeMsg.subBookedNote'),
       status: 'paid',
       priority: sub.priority || 'flexible',
       accountId: sub.accountId || null,
@@ -962,7 +990,7 @@
 
     const item = {
       id: App.Utils.createId('inst'),
-      title: (payload.title || '').trim() || 'Sabit Gider',
+      title: (payload.title || '').trim() || tt('storeMsg.defaultFixedExpense'),
       monthlyAmountTry: Math.max(0, Number(payload.monthlyAmountTry) || 0),
       type,
       totalMonths,
@@ -1049,15 +1077,19 @@
     const usd = Number(usdRate);
     const eur = Number(eurRate);
     const gold = Number(goldRate) > 0 ? Number(goldRate) : Number(state.rates && state.rates.GOLD) || App.Defaults.DEFAULT_RATES.GOLD;
+    const opts = metaOpts && typeof metaOpts === 'object' ? metaOpts : {};
+    const rub =
+      Number(opts.rub) > 0
+        ? Number(opts.rub)
+        : Number(state.rates && state.rates.RUB) || App.Defaults.DEFAULT_RATES.RUB || 0.36;
     if (usd > 0 && eur > 0) {
       const curMeta = state.ratesMeta || { autoUpdate: true, lastUpdatedAt: null, source: 'live' };
-      const opts = metaOpts && typeof metaOpts === 'object' ? metaOpts : {};
       const nextSource = opts.source === 'live' ? 'live' : 'manual';
       const nextUpdatedAt =
         typeof opts.lastUpdatedAt === 'string' ? opts.lastUpdatedAt : new Date().toISOString();
       state = {
         ...state,
-        rates: { USD: usd, EUR: eur, GOLD: gold },
+        rates: { USD: usd, EUR: eur, RUB: rub, GOLD: gold },
         ratesMeta: {
           ...curMeta,
           source: nextSource,
@@ -1126,7 +1158,7 @@
     const dayOfMonth = Math.min(31, Math.max(1, parseInt(payload.dayOfMonth, 10) || state.payday || 15));
     const newItem = {
       id,
-      title: (payload.title || '').trim() || 'Gelir Kalemi',
+      title: (payload.title || '').trim() || tt('storeMsg.defaultIncomeItem'),
       amountType: payload.amountType === 'variable' ? 'variable' : 'fixed',
       amountTry: Math.max(0, Number(payload.amountTry) || 0),
       minAmountTry: Math.max(0, Number(payload.minAmountTry) || 0),
@@ -1310,7 +1342,7 @@
   function addCategory(name, color, icon) {
     const newCat = {
       id: App.Utils.createId('cat'),
-      name: name.trim() || 'Yeni Kategori',
+      name: name.trim() || tt('storeMsg.defaultCategoryName'),
       color: color || App.Defaults.CATEGORY_COLORS[0],
       icon: icon || 'tag',
     };
@@ -1389,7 +1421,7 @@
     const catId = payload.categoryId || state.categories[0].id;
     const newExpense = {
       id: App.Utils.createId('exp'),
-      title: (payload.title || '').trim() || 'Harcama',
+      title: (payload.title || '').trim() || tt('storeMsg.defaultExpenseName'),
       amountTry: Math.max(0, Number(payload.amountTry) || 0),
       categoryId: catId,
       date: payload.date || App.Utils.getTodayIso(),
@@ -1632,7 +1664,7 @@
       id: App.Utils.createId('buf'),
       type: 'deposit',
       amountTry: amt,
-      note: (note || '').trim() || 'Tampona aktarım',
+      note: (note || '').trim() || tt('storeMsg.bufferDepositNote'),
       date: App.Utils.getTodayIso(),
     };
     state = {
@@ -1663,7 +1695,7 @@
       id: App.Utils.createId('buf'),
       type: 'withdraw',
       amountTry: amt,
-      note: (note || '').trim() || 'Tampondan destek çekimi',
+      note: (note || '').trim() || tt('storeMsg.bufferWithdrawNote'),
       date: App.Utils.getTodayIso(),
     };
     state = {
@@ -1748,14 +1780,14 @@
     const smallTotalTry = smallExps.reduce((s, e) => s + (Number(e.amountTry) || 0), 0);
     const titleCounts = {};
     smallExps.forEach((e) => {
-      const k = (e.title || 'Harcama').trim();
+      const k = (e.title || tt('storeMsg.defaultExpenseName')).trim();
       titleCounts[k] = (titleCounts[k] || 0) + (Number(e.amountTry) || 0);
     });
     const topLeakEntry = Object.entries(titleCounts).sort((a, b) => b[1] - a[1])[0] || null;
 
     const label =
       (opts.label || '').trim() ||
-      new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(new Date());
+      new Intl.DateTimeFormat(getLoc(), { month: 'long', year: 'numeric' }).format(new Date());
 
     const report = {
       id: App.Utils.createId('per'),
@@ -1783,7 +1815,7 @@
         const map = {};
         const norm = (t) =>
           String(t || '')
-            .toLocaleLowerCase('tr-TR')
+            .toLocaleLowerCase(getLoc())
             .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
             .replace(/\s+/g, ' ')
             .trim();
@@ -1833,7 +1865,7 @@
           id: App.Utils.createId('buf'),
           type: 'deposit',
           amountTry: surplusTry,
-          note: label + ' dönem artanı',
+          note: tt('storeMsg.periodSurplusNote', { label }),
           date: todayIso,
         };
         nextBuffer = {
@@ -1935,7 +1967,7 @@
         amountTry: instAmt,
         categoryId: ci.categoryId || 'cat_diger',
         date: todayIso,
-        note: `${nextCurrent}/${totalCount} taksit`,
+        note: tt('storeMsg.cardInstNote', { cur: nextCurrent, total: totalCount }),
         tagId: ci.tagId || '',
         status: cardStatus,
         priority: ci.priority === 'critical' ? 'critical' : 'flexible',
@@ -2016,7 +2048,7 @@
           ...nextIncomes,
           {
             id: App.Utils.createId('inc'),
-            title: 'Önceki Dönemden Devir',
+            title: tt('storeMsg.carryOverTitle'),
             amountType: 'fixed',
             amountTry: surplusTry,
             minAmountTry: 0,
@@ -2146,7 +2178,7 @@
               balanceTry: bufAmt,
               periodNetTry: 0,
               history: [
-                { id: App.Utils.createId('buf'), type: 'deposit', amountTry: bufAmt, note: 'Profil başlangıç tamponu', date: today },
+                { id: App.Utils.createId('buf'), type: 'deposit', amountTry: bufAmt, note: tt('storeMsg.profileInitBufferNote'), date: today },
               ],
             }
           : state.buffer,
@@ -2191,7 +2223,7 @@
 
     const cleanIncomes = (Array.isArray(p.incomes) ? p.incomes : [])
       .map((item) => ({
-        title: String((item && item.title) || '').trim() || 'Gelir',
+        title: String((item && item.title) || '').trim() || tt('storeMsg.defaultIncomeShort'),
         amountTry: Math.max(0, Number(item && item.amountTry) || 0),
         dayOfMonth: Math.min(31, Math.max(1, parseInt(item && item.dayOfMonth, 10) || safePayday)),
       }))
@@ -2266,7 +2298,7 @@
       ) {
         existingNonZero.push({
           id: App.Utils.createId('inc'),
-          title: 'Mevcut Ana Gelir',
+          title: tt('storeMsg.existingPrimaryIncome'),
           amountType: 'fixed',
           amountTry: nextSingleIncomeTry,
           minAmountTry: 0,
@@ -2296,7 +2328,7 @@
         const catId = validCatIds.includes(rawCat) ? rawCat : defaultCatId;
         return {
           id: App.Utils.createId('exp'),
-          title: String((item && item.title) || '').trim() || 'Sabit Gider',
+          title: String((item && item.title) || '').trim() || tt('storeMsg.defaultFixedExpense'),
           amountTry: amt,
           categoryId: catId,
           date: todayIso,
@@ -2318,7 +2350,7 @@
         const mon = Math.max(0, Number(item && item.monthlyPlannedTry) || 0);
         return {
           id: App.Utils.createId('debt'),
-          title: String((item && item.title) || '').trim() || 'Aktif Borç',
+          title: String((item && item.title) || '').trim() || tt('storeMsg.defaultActiveDebt'),
           debtType: validDebtTypes.includes(item && item.debtType) ? item.debtType : 'credit_card',
           remainingTry: rem,
           monthlyPlannedTry: mon,
@@ -2331,7 +2363,7 @@
 
     const addedSubs = (Array.isArray(p.subscriptions) ? p.subscriptions : [])
       .map((item) => {
-        const name = String((item && item.name) || '').trim() || 'Abonelik';
+        const name = String((item && item.name) || '').trim() || tt('storeMsg.defaultSubName');
         const amt = Math.max(0, Number(item && item.amountTry) || 0);
         const short =
           String((item && item.short) || '').trim() ||
@@ -2369,7 +2401,7 @@
         type: accType,
         name:
           String(startAcc.name || '').trim() ||
-          (accType === 'cash' ? 'Nakit Cüzdan' : 'Ana Banka Hesabı'),
+          (accType === 'cash' ? tt('storeMsg.defaultCashWallet') : tt('storeMsg.defaultMainBank')),
         balanceTry: Math.max(0, Number(startAcc.balanceTry) || 0),
         assetType: 'TRY',
         assetAmount: 0,
@@ -2523,7 +2555,7 @@
 
     const newGoal = {
       id: App.Utils.createId('goal'),
-      title: String(payload.title || '').trim() || 'Yeni Hedef',
+      title: String(payload.title || '').trim() || tt('storeMsg.defaultGoalName'),
       targetTry,
       savedTry,
       assetType,
@@ -2642,7 +2674,7 @@
     const dueRaw = parseInt(payload.dueDay, 10);
     const newDebt = {
       id: App.Utils.createId('debt'),
-      title: String(payload.title || '').trim() || 'Borç',
+      title: String(payload.title || '').trim() || tt('storeMsg.defaultDebtName'),
       debtType: validTypes.includes(payload.debtType) ? payload.debtType : 'credit_card',
       remainingTry,
       monthlyPlannedTry: Math.max(0, Number(payload.monthlyPlannedTry) || 0),
@@ -2731,7 +2763,9 @@
       const amt = Number(entry.amountTry) || 0;
       if (!(amt > 0)) return;
       const dateIso = entry.date || today;
-      const title = String(entry.title || '').trim() || (entry.kind === 'income' ? 'Ekstre Geliri' : 'Ekstre Harcaması');
+      const title =
+        String(entry.title || '').trim() ||
+        (entry.kind === 'income' ? tt('storeMsg.stmtIncome') : tt('storeMsg.stmtExpense'));
       const accId = typeof entry.accountId === 'string' && entry.accountId ? entry.accountId : sharedAccountId;
 
       if (entry.kind === 'income') {
@@ -2766,7 +2800,7 @@
           amountTry: amt,
           categoryId: catId,
           date: dateIso,
-          note: 'Banka ekstresi',
+          note: tt('storeMsg.stmtNote'),
           tagId: entry.tagId || '',
           status: 'paid',
           priority: 'flexible',
@@ -2794,7 +2828,7 @@
         nextIncomeItems = [
           {
             id: synthesizedPrimaryId,
-            title: 'Ana Maaş',
+            title: tt('storeMsg.primarySalary'),
             amountType: 'fixed',
             amountTry: Number(state.singleIncomeTry) || 0,
             minAmountTry: 0,
@@ -2884,7 +2918,7 @@
     const validTypes = ['bank', 'cash', 'investment', 'credit_card'];
     const validAssets = ['TRY', 'USD', 'EUR', 'GOLD'];
     const type = validTypes.includes(payload.type) ? payload.type : 'bank';
-    const name = String(payload.name || '').trim() || 'Hesap';
+    const name = String(payload.name || '').trim() || tt('storeMsg.defaultAccountName');
     const assetType = type === 'investment' && validAssets.includes(payload.assetType) ? payload.assetType : 'TRY';
     let balanceTry = Number(payload.balanceTry);
     if (!Number.isFinite(balanceTry)) balanceTry = 0;
@@ -3067,16 +3101,16 @@
   function transferBetweenAccounts(fromId, toId, amountTry) {
     const amt = Math.max(0, Number(amountTry) || 0);
     if (!fromId || !toId || fromId === toId || !(amt > 0)) {
-      return { ok: false, error: 'Geçerli kaynak, hedef hesap ve tutar seçin.' };
+      return { ok: false, error: tt('storeMsg.transferInvalid') };
     }
     const list = state.accounts || [];
     const fromAcc = list.find((a) => a.id === fromId);
     const toAcc = list.find((a) => a.id === toId);
     if (!fromAcc || !toAcc) {
-      return { ok: false, error: 'Seçilen hesap bulunamadı.' };
+      return { ok: false, error: tt('storeMsg.transferNotFound') };
     }
     if (fromAcc.type === 'credit_card') {
-      return { ok: false, error: 'Kaynak hesap kredi kartı olamaz.' };
+      return { ok: false, error: tt('storeMsg.transferFromCardErr') };
     }
 
     const fromBefore = { ...fromAcc };
@@ -3166,7 +3200,7 @@
 
     const monthlyTry = Math.round((totalTry / count) * 100) / 100;
     const prevCard = { ...card };
-    const cleanTitle = (payload.title || '').trim() || 'Taksitli Alışveriş';
+    const cleanTitle = (payload.title || '').trim() || tt('storeMsg.defaultCardInstTitle');
     const dateIso = payload.date || App.Utils.getTodayIso();
     const status = payload.status === 'upcoming' ? 'upcoming' : 'paid';
     const needIds = App.Defaults.NEED_CATEGORY_IDS || [];
@@ -3319,7 +3353,7 @@
     if (!(amt > 0)) return null;
     const item = {
       id: App.Utils.createId('rcv'),
-      title: String(payload.title || '').trim() || 'Alacak',
+      title: String(payload.title || '').trim() || tt('storeMsg.defaultReceivableName'),
       amountTry: amt,
       expectedDate: typeof payload.expectedDate === 'string' ? payload.expectedDate : '',
       status: 'open',

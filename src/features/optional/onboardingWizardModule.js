@@ -11,87 +11,46 @@
   let navigateTabFn = null;
   let wizardState = null;
 
-  const PROFILE_CONFIG = {
-    salary: {
-      id: 'salary',
-      icon: '💼',
-      title: 'Çalışıyorum (Maaş)',
-      desc: 'Düzenli aylık maaş ve temel ev/fatura giderleri',
-      incomeTitle: 'Maaşın ve varsa ek gelirlerin',
-      primaryLabel: 'Aylık Net Maaş',
-      primaryDefaultName: 'Maaş',
-      primaryPlaceholder: 'Örn: 48000',
-      extraBtn: '+ Ek gelir ekle',
-      fixedHint: 'Her ay düzenli çıkan 1–2 sabit giderini işaretleyip tutarını yazabilirsin.',
-      fixedTemplates: [
-        { key: 'rent', title: 'Ev Kirası', categoryId: 'cat_kira', placeholder: 'Örn: 18000' },
-        { key: 'bills', title: 'Elektrik, Su & İnternet', categoryId: 'cat_fatura', placeholder: 'Örn: 2200' },
-        { key: 'transit', title: 'Aidat / Ulaşım', categoryId: 'cat_ulasim', placeholder: 'Örn: 1800' },
-      ],
-    },
-    student: {
-      id: 'student',
-      icon: '🎓',
-      title: 'Öğrenciyim (Harçlık / Burs)',
-      desc: 'Aylık harçlık, KYK/burs ve yurt/ulaşım giderleri',
-      incomeTitle: 'Aylık harçlık / bursun',
-      primaryLabel: 'Aylık Harçlık / Burs',
-      primaryDefaultName: 'Harçlık / Burs',
-      primaryPlaceholder: 'Örn: 12000',
-      extraBtn: '+ Ek harçlık / burs ekle',
-      fixedHint: 'Yurt, telefon veya ulaşım gibi düzenli ödemelerini seçip doldurabilirsin.',
-      fixedTemplates: [
-        { key: 'rent', title: 'Yurt / Ev Kirası', categoryId: 'cat_kira', placeholder: 'Örn: 6000' },
-        { key: 'bills', title: 'Telefon & İnternet', categoryId: 'cat_fatura', placeholder: 'Örn: 450' },
-        { key: 'transit', title: 'Ulaşım / Kart', categoryId: 'cat_ulasim', placeholder: 'Örn: 600' },
-      ],
-    },
-    freelance: {
-      id: 'freelance',
-      icon: '💻',
-      title: 'Serbest / Ek İş',
-      desc: 'Değişken proje kazançları ve düzenli iş/yaşam sabitleri',
-      incomeTitle: 'Ortalama aylık kazancın',
-      primaryLabel: 'Tahmini Aylık Ana Kazanç',
-      primaryDefaultName: 'Serbest / Proje Geliri',
-      primaryPlaceholder: 'Örn: 55000',
-      extraBtn: '+ Ek proje / müşteri ekle',
-      fixedHint: 'Aylık mutlaka ödemen gereken sabit giderlerini seçebilirsin.',
-      fixedTemplates: [
-        { key: 'rent', title: 'Kira / Ofis', categoryId: 'cat_kira', placeholder: 'Örn: 16000' },
-        { key: 'bills', title: 'Faturalar & İnternet', categoryId: 'cat_fatura', placeholder: 'Örn: 2500' },
-        { key: 'transit', title: 'Ulaşım / Çalışma Alanı', categoryId: 'cat_ulasim', placeholder: 'Örn: 2000' },
-      ],
-    },
-    mixed: {
-      id: 'mixed',
-      icon: '🔀',
-      title: 'Karışık',
-      desc: 'Maaş, burs veya ek gelirlerin bir arada olduğu esnek yapı',
-      incomeTitle: 'Gelirlerin',
-      primaryLabel: 'Ana Gelir Tutarı',
-      primaryDefaultName: 'Ana Gelir',
-      primaryPlaceholder: 'Örn: 35000',
-      extraBtn: '+ Ek gelir / harçlık ekle',
-      fixedHint: 'Düzenli sabit giderlerini seçip kabaca tutar girebilirsin.',
-      fixedTemplates: [
-        { key: 'rent', title: 'Kira / Yurt', categoryId: 'cat_kira', placeholder: 'Örn: 12000' },
-        { key: 'bills', title: 'Faturalar', categoryId: 'cat_fatura', placeholder: 'Örn: 1800' },
-        { key: 'transit', title: 'Ulaşım', categoryId: 'cat_ulasim', placeholder: 'Örn: 1200' },
-      ],
-    },
-  };
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getLocale = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
 
-  const SUB_PRESETS = [
-    { templateId: 'tpl_spotify', name: 'Spotify', defaultAmount: 60, color: '#1db954', short: 'SP' },
-    { templateId: 'tpl_netflix', name: 'Netflix', defaultAmount: 230, color: '#e50914', short: 'NF' },
-    { templateId: 'tpl_youtube', name: 'YouTube Premium', defaultAmount: 80, color: '#ff0000', short: 'YT' },
-    { templateId: 'tpl_icloud', name: 'iCloud+', defaultAmount: 40, color: '#0ea5e9', short: 'iC' },
-    { templateId: 'tpl_prime', name: 'Amazon Prime', defaultAmount: 39, color: '#00a8e1', short: 'AP' },
-    { templateId: 'tpl_chatgpt', name: 'ChatGPT Plus', defaultAmount: 720, color: '#10a37f', short: 'AI' },
-    { templateId: 'tpl_disney', name: 'Disney+', defaultAmount: 165, color: '#113ccf', short: 'D+' },
-    { templateId: 'tpl_gym', name: 'Spor Salonu', defaultAmount: 950, color: '#f97316', short: 'GY' },
-  ];
+  const PROFILE_KEYS = ['salary', 'student', 'freelance', 'mixed'];
+  const PROFILE_ICONS = { salary: '💼', student: '🎓', freelance: '💻', mixed: '🔀' };
+
+  function getProfileConfig(profileType) {
+    const id = PROFILE_KEYS.includes(profileType) ? profileType : 'salary';
+    const pfx = 'onb.profiles.' + id + '.';
+    return {
+      id,
+      icon: PROFILE_ICONS[id],
+      title: tt(pfx + 'title'),
+      desc: tt(pfx + 'desc'),
+      incomeTitle: tt(pfx + 'incomeTitle'),
+      primaryLabel: tt(pfx + 'primaryLabel'),
+      primaryDefaultName: tt(pfx + 'primaryDefaultName'),
+      primaryPlaceholder: tt(pfx + 'primaryPlaceholder'),
+      extraBtn: tt(pfx + 'extraBtn'),
+      fixedHint: tt(pfx + 'fixedHint'),
+      fixedTemplates: [
+        { key: 'rent', title: tt(pfx + 'fixedRent'), categoryId: 'cat_kira', placeholder: tt(pfx + 'fixedRentPh') },
+        { key: 'bills', title: tt(pfx + 'fixedBills'), categoryId: 'cat_fatura', placeholder: tt(pfx + 'fixedBillsPh') },
+        { key: 'transit', title: tt(pfx + 'fixedTransit'), categoryId: 'cat_ulasim', placeholder: tt(pfx + 'fixedTransitPh') },
+      ],
+    };
+  }
+
+  function getSubPresets() {
+    return [
+      { templateId: 'tpl_spotify', name: 'Spotify', defaultAmount: 60, color: '#1db954', short: 'SP' },
+      { templateId: 'tpl_netflix', name: 'Netflix', defaultAmount: 230, color: '#e50914', short: 'NF' },
+      { templateId: 'tpl_youtube', name: 'YouTube Premium', defaultAmount: 80, color: '#ff0000', short: 'YT' },
+      { templateId: 'tpl_icloud', name: 'iCloud+', defaultAmount: 40, color: '#0ea5e9', short: 'iC' },
+      { templateId: 'tpl_prime', name: 'Amazon Prime', defaultAmount: 39, color: '#00a8e1', short: 'AP' },
+      { templateId: 'tpl_chatgpt', name: 'ChatGPT Plus', defaultAmount: 720, color: '#10a37f', short: 'AI' },
+      { templateId: 'tpl_disney', name: 'Disney+', defaultAmount: 165, color: '#113ccf', short: 'D+' },
+      { templateId: 'tpl_gym', name: tt('onb.subGym'), defaultAmount: 950, color: '#f97316', short: 'GY' },
+    ];
+  }
 
   function getFlags() {
     let onboardingCompleted = false;
@@ -170,9 +129,9 @@
   function formatLiveCurrency(amount, currency) {
     const val = Math.round((Number(amount) || 0) * 100) / 100;
     if (!(val > 0)) return '';
-    const sym = currency === 'USD' ? '$' : currency === 'EUR' ? '€' : '₺';
-    const numStr = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(val);
-    return currency === 'TRY' ? `${numStr} ${sym}` : `${sym}${numStr}`;
+    const sym = (App.Defaults.CURRENCIES[currency] || App.Defaults.CURRENCIES.TRY).symbol;
+    const numStr = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 }).format(val);
+    return currency === 'TRY' || currency === 'RUB' ? `${numStr} ${sym}` : `${sym}${numStr}`;
   }
 
   function createDraft(defaultPayday) {
@@ -193,7 +152,7 @@
   }
 
   function ensureFixedForProfile(draft) {
-    const prof = PROFILE_CONFIG[draft.profileType] || PROFILE_CONFIG.salary;
+    const prof = getProfileConfig(draft.profileType);
     const next = {};
     prof.fixedTemplates.forEach((tpl) => {
       const existing = draft.fixedSelections[tpl.key];
@@ -212,7 +171,8 @@
     const state = App.Store.getState();
     const cur = state.currency || 'TRY';
     const rates = state.rates || App.Defaults.DEFAULT_RATES;
-    const prof = PROFILE_CONFIG[draft.profileType] || PROFILE_CONFIG.salary;
+    const prof = getProfileConfig(draft.profileType);
+    const subPresets = getSubPresets();
     const toTry = (raw) => {
       const v = parseFlexibleAmount(raw);
       return v > 0 ? Math.round(App.Utils.toTry(v, cur, rates) * 100) / 100 : 0;
@@ -231,7 +191,7 @@
       const amt = toTry(row.amountRaw);
       if (amt > 0) {
         incomes.push({
-          title: String(row.title || '').trim() || 'Ek Gelir',
+          title: String(row.title || '').trim() || tt('onb.defaultExtraIncome'),
           amountTry: amt,
           dayOfMonth: Math.min(31, Math.max(1, parseInt(row.day, 10) || draft.payday || 15)),
         });
@@ -254,7 +214,7 @@
 
     const debts = draft.debts
       .map((d) => ({
-        title: String(d.title || '').trim() || 'Aktif Borç',
+        title: String(d.title || '').trim() || tt('onb.defaultDebt'),
         debtType: d.debtType || 'credit_card',
         remainingTry: toTry(d.remainingRaw),
         monthlyPlannedTry: toTry(d.monthlyRaw),
@@ -262,7 +222,7 @@
       .filter((d) => d.remainingTry > 0);
 
     const subscriptions = [];
-    SUB_PRESETS.forEach((preset) => {
+    subPresets.forEach((preset) => {
       const sel = draft.selectedSubs[preset.templateId];
       if (!sel) return;
       const amt = toTry(sel.amountRaw);
@@ -282,7 +242,7 @@
       startBalTry > 0
         ? {
             type: draft.startingBalanceType === 'cash' ? 'cash' : 'bank',
-            name: draft.startingBalanceType === 'cash' ? 'Nakit Cüzdan' : 'Ana Banka Hesabı',
+            name: draft.startingBalanceType === 'cash' ? tt('onb.accountCash') : tt('onb.accountBank'),
             balanceTry: startBalTry,
           }
         : null;
@@ -303,15 +263,16 @@
     const state = App.Store.getState();
     const cur = state.currency || 'TRY';
     const d = wizardState;
-    const prof = PROFILE_CONFIG[d.profileType] || PROFILE_CONFIG.salary;
+    const prof = getProfileConfig(d.profileType);
+    const subPresets = getSubPresets();
     const progressPct = d.step > 0 ? Math.round((d.step / 5) * 100) : 0;
 
     const progressHtml =
       d.step > 0
-        ? `<div class="onb-progress-wrap" aria-label="Kurulum ilerlemesi">
+        ? `<div class="onb-progress-wrap" aria-label="${escapeHtml(tt('onb.progressAria'))}">
             <div class="onb-progress-head">
-              <span class="onb-step-pill">Adım ${d.step} / 5</span>
-              <span class="onb-progress-pct">%${progressPct}</span>
+              <span class="onb-step-pill">${escapeHtml(tt('onb.stepOf', { step: d.step, total: 5 }))}</span>
+              <span class="onb-progress-pct">${escapeHtml(tt('onb.pctFormat', { pct: progressPct }))}</span>
             </div>
             <div class="onb-progress-track">
               <span class="onb-progress-fill" style="width:${progressPct}%;"></span>
@@ -324,26 +285,26 @@
     if (d.step === 0) {
       bodyHtml = `
         <div class="onb-welcome">
-          <div class="onb-welcome-badge">🔒 %100 Cihaz İçi · Sıfır Sunucu</div>
-          <h3 class="onb-welcome-title">Hazırsan başlayalım</h3>
+          <div class="onb-welcome-badge">${escapeHtml(tt('onb.welcomeBadge'))}</div>
+          <h3 class="onb-welcome-title">${escapeHtml(tt('onb.welcomeTitle'))}</h3>
           <p class="onb-welcome-desc">
-            Verilerin yalnızca bu cihazda kalır, hiçbir sunucuya gitmez. Hazırsan 1 dakikada ekranını sana göre hazırlayalım mı?
+            ${escapeHtml(tt('onb.welcomeDesc'))}
           </p>
           <div class="onb-welcome-actions">
-            <button type="button" id="onb-w-start" class="btn btn-primary btn-lg">✨ Hazırım, Başlayalım</button>
-            <button type="button" id="onb-w-demo" class="btn btn-secondary">👀 Önce Demo ile Gez</button>
-            <button type="button" id="onb-w-skip" class="tag-reset-btn onb-skip-link">Atla, Kendim Dolduracağım</button>
+            <button type="button" id="onb-w-start" class="btn btn-primary btn-lg">${escapeHtml(tt('onb.welcomeStart'))}</button>
+            <button type="button" id="onb-w-demo" class="btn btn-secondary">${escapeHtml(tt('onb.welcomeDemo'))}</button>
+            <button type="button" id="onb-w-skip" class="tag-reset-btn onb-skip-link">${escapeHtml(tt('onb.welcomeSkip'))}</button>
           </div>
         </div>
       `;
     } else if (d.step === 1) {
-      const profiles = ['salary', 'student', 'freelance', 'mixed'].map((k) => PROFILE_CONFIG[k]);
+      const profiles = PROFILE_KEYS.map((k) => getProfileConfig(k));
       bodyHtml = `
         <div class="onb-step-head">
-          <h3 class="onb-step-title">Durumun ne?</h3>
-          <p class="onb-step-sub">Seçimine göre sonraki adımlardaki başlık ve önerileri sana göre uyarlayalım.</p>
+          <h3 class="onb-step-title">${escapeHtml(tt('onb.step1Title'))}</h3>
+          <p class="onb-step-sub">${escapeHtml(tt('onb.step1Sub'))}</p>
         </div>
-        <div class="onb-profile-grid" role="radiogroup" aria-label="Durum seçimi">
+        <div class="onb-profile-grid" role="radiogroup" aria-label="${escapeHtml(tt('onb.step1Aria'))}">
           ${profiles
             .map(
               (p) => `
@@ -369,7 +330,7 @@
       bodyHtml = `
         <div class="onb-step-head">
           <h3 class="onb-step-title">${escapeHtml(prof.incomeTitle)}</h3>
-          <p class="onb-step-sub">Hiçbir alan zorunlu değil; kabaca bir tutar yazabilir veya bu adımı geçebilirsin.</p>
+          <p class="onb-step-sub">${escapeHtml(tt('onb.step2Sub'))}</p>
         </div>
         <div class="onb-form-card">
           <div class="form-grid cols-2">
@@ -386,7 +347,7 @@
               <span id="onb-primary-preview" class="onb-live-preview">${escapeHtml(previewVal)}</span>
             </div>
             <div class="field">
-              <label for="onb-payday">Yatış Günü (1–31, isteğe bağlı)</label>
+              <label for="onb-payday">${escapeHtml(tt('onb.paydayLabel'))}</label>
               <input
                 id="onb-payday"
                 class="input"
@@ -402,10 +363,10 @@
               .map(
                 (row, idx) => `
               <div class="onb-extra-row" data-extra-inc-idx="${idx}">
-                <input class="input" type="text" data-extra-field="title" placeholder="Örn: Ek iş / Burs" value="${escapeHtml(row.title)}" />
-                <input class="input" type="text" inputmode="decimal" data-extra-field="amountRaw" placeholder="Tutar" value="${escapeHtml(row.amountRaw)}" />
-                <input class="input onb-day-input" type="number" min="1" max="31" data-extra-field="day" placeholder="Gün" value="${escapeHtml(row.day)}" />
-                <button type="button" class="btn-icon-sm onb-row-del" data-del-extra-inc="${idx}" aria-label="Satırı sil">×</button>
+                <input class="input" type="text" data-extra-field="title" placeholder="${escapeHtml(tt('onb.extraTitlePh'))}" value="${escapeHtml(row.title)}" />
+                <input class="input" type="text" inputmode="decimal" data-extra-field="amountRaw" placeholder="${escapeHtml(tt('onb.extraAmtPh'))}" value="${escapeHtml(row.amountRaw)}" />
+                <input class="input onb-day-input" type="number" min="1" max="31" data-extra-field="day" placeholder="${escapeHtml(tt('onb.extraDayPh'))}" value="${escapeHtml(row.day)}" />
+                <button type="button" class="btn-icon-sm onb-row-del" data-del-extra-inc="${idx}" aria-label="${escapeHtml(tt('onb.delRowAria'))}">×</button>
               </div>
             `
               )
@@ -421,7 +382,7 @@
       const fixedKeys = Object.keys(d.fixedSelections);
       bodyHtml = `
         <div class="onb-step-head">
-          <h3 class="onb-step-title">Temel sabitler & aktif borçlar</h3>
+          <h3 class="onb-step-title">${escapeHtml(tt('onb.step3Title'))}</h3>
           <p class="onb-step-sub">${escapeHtml(prof.fixedHint)}</p>
         </div>
         <div class="onb-fixed-list">
@@ -436,8 +397,8 @@
                   </label>
                   ${
                     row.checked
-                      ? `<input class="input onb-inline-amt" type="text" inputmode="decimal" data-fixed-amt="${key}" placeholder="${escapeHtml(row.placeholder || 'Tutar')}" value="${escapeHtml(row.amountRaw)}" />`
-                      : '<span class="onb-muted-tag">Tekrarlayan</span>'
+                      ? `<input class="input onb-inline-amt" type="text" inputmode="decimal" data-fixed-amt="${key}" placeholder="${escapeHtml(row.placeholder || tt('onb.amountPh'))}" value="${escapeHtml(row.amountRaw)}" />`
+                      : `<span class="onb-muted-tag">${escapeHtml(tt('onb.recurringTag'))}</span>`
                   }
                 </div>
               `;
@@ -447,29 +408,29 @@
 
         <details class="onb-debt-accordion" ${d.debtsOpen || d.debts.length > 0 ? 'open' : ''}>
           <summary class="onb-debt-summary">
-            <span>Aktif kredi veya kredi kartı borcun var mı?</span>
-            <span class="plan-guide-chevron">Opsiyonel ▾</span>
+            <span>${escapeHtml(tt('onb.debtSummary'))}</span>
+            <span class="plan-guide-chevron">${escapeHtml(tt('onb.optionalChevron'))}</span>
           </summary>
           <div class="onb-debt-body">
             ${d.debts
               .map(
                 (debt, idx) => `
               <div class="onb-debt-row" data-debt-idx="${idx}">
-                <input class="input" type="text" data-debt-field="title" placeholder="Borç adı (ör. Kredi Kartı)" value="${escapeHtml(debt.title)}" />
+                <input class="input" type="text" data-debt-field="title" placeholder="${escapeHtml(tt('onb.debtTitlePh'))}" value="${escapeHtml(debt.title)}" />
                 <select class="select" data-debt-field="debtType">
-                  <option value="credit_card" ${debt.debtType === 'credit_card' ? 'selected' : ''}>Kredi Kartı</option>
-                  <option value="loan" ${debt.debtType === 'loan' ? 'selected' : ''}>Kredi</option>
-                  <option value="personal" ${debt.debtType === 'personal' ? 'selected' : ''}>Kişisel</option>
+                  <option value="credit_card" ${debt.debtType === 'credit_card' ? 'selected' : ''}>${escapeHtml(tt('onb.debtTypeCard'))}</option>
+                  <option value="loan" ${debt.debtType === 'loan' ? 'selected' : ''}>${escapeHtml(tt('onb.debtTypeLoan'))}</option>
+                  <option value="personal" ${debt.debtType === 'personal' ? 'selected' : ''}>${escapeHtml(tt('onb.debtTypePersonal'))}</option>
                 </select>
-                <input class="input" type="text" inputmode="decimal" data-debt-field="remainingRaw" placeholder="Kalan tutar" value="${escapeHtml(debt.remainingRaw)}" />
-                <input class="input" type="text" inputmode="decimal" data-debt-field="monthlyRaw" placeholder="Aylık ödeme" value="${escapeHtml(debt.monthlyRaw)}" />
-                <button type="button" class="btn-icon-sm onb-row-del" data-del-debt="${idx}" aria-label="Borcu sil">×</button>
+                <input class="input" type="text" inputmode="decimal" data-debt-field="remainingRaw" placeholder="${escapeHtml(tt('onb.debtRemPh'))}" value="${escapeHtml(debt.remainingRaw)}" />
+                <input class="input" type="text" inputmode="decimal" data-debt-field="monthlyRaw" placeholder="${escapeHtml(tt('onb.debtMonthlyPh'))}" value="${escapeHtml(debt.monthlyRaw)}" />
+                <button type="button" class="btn-icon-sm onb-row-del" data-del-debt="${idx}" aria-label="${escapeHtml(tt('onb.delDebtAria'))}">×</button>
               </div>
             `
               )
               .join('')}
             <button type="button" id="onb-add-debt" class="btn btn-secondary btn-sm" style="align-self:flex-start;">
-              + Borç satırı ekle
+              ${escapeHtml(tt('onb.addDebtBtn'))}
             </button>
           </div>
         </details>
@@ -477,11 +438,11 @@
     } else if (d.step === 4) {
       bodyHtml = `
         <div class="onb-step-head">
-          <h3 class="onb-step-title">Düzenli aboneliklerin</h3>
-          <p class="onb-step-sub">Kullandıklarını seç; yanındaki tahmini aylık tutarı istediğin gibi düzenleyebilirsin.</p>
+          <h3 class="onb-step-title">${escapeHtml(tt('onb.step4Title'))}</h3>
+          <p class="onb-step-sub">${escapeHtml(tt('onb.step4Sub'))}</p>
         </div>
         <div class="onb-subs-grid">
-          ${SUB_PRESETS.map((sub) => {
+          ${subPresets.map((sub) => {
             const sel = d.selectedSubs[sub.templateId];
             return `
               <div class="onb-sub-tile ${sel ? 'selected' : ''}">
@@ -491,7 +452,7 @@
                 </button>
                 ${
                   sel
-                    ? `<input class="input onb-sub-amt" type="text" inputmode="decimal" data-onb-sub-amt="${sub.templateId}" aria-label="${escapeHtml(sub.name)} aylık tutar" value="${escapeHtml(sel.amountRaw)}" />`
+                    ? `<input class="input onb-sub-amt" type="text" inputmode="decimal" data-onb-sub-amt="${sub.templateId}" aria-label="${escapeHtml(tt('onb.subAmtAria', { name: sub.name }))}" value="${escapeHtml(sel.amountRaw)}" />`
                     : ''
                 }
               </div>
@@ -508,43 +469,43 @@
       const balPreview = formatLiveCurrency(parseFlexibleAmount(d.startingBalanceRaw), cur);
 
       const summaryParts = [];
-      if (payload.incomes.length > 0) summaryParts.push(`${payload.incomes.length} gelir (${formatMoney(totalIncTry, state)})`);
-      if (payload.fixedExpenses.length > 0) summaryParts.push(`${payload.fixedExpenses.length} sabit gider (${formatMoney(totalFixedTry, state)})`);
-      if (payload.debts.length > 0) summaryParts.push(`${payload.debts.length} borç (${formatMoney(totalDebtTry, state)})`);
-      if (payload.subscriptions.length > 0) summaryParts.push(`${payload.subscriptions.length} abonelik (${formatMoney(totalSubsTry, state)})`);
-      if (payload.startingAccount) summaryParts.push(`Başlangıç: ${formatMoney(payload.startingAccount.balanceTry, state)}`);
+      if (payload.incomes.length > 0) summaryParts.push(tt('onb.sumIncome', { count: payload.incomes.length, amount: formatMoney(totalIncTry, state) }));
+      if (payload.fixedExpenses.length > 0) summaryParts.push(tt('onb.sumFixed', { count: payload.fixedExpenses.length, amount: formatMoney(totalFixedTry, state) }));
+      if (payload.debts.length > 0) summaryParts.push(tt('onb.sumDebt', { count: payload.debts.length, amount: formatMoney(totalDebtTry, state) }));
+      if (payload.subscriptions.length > 0) summaryParts.push(tt('onb.sumSub', { count: payload.subscriptions.length, amount: formatMoney(totalSubsTry, state) }));
+      if (payload.startingAccount) summaryParts.push(tt('onb.sumStart', { amount: formatMoney(payload.startingAccount.balanceTry, state) }));
 
       bodyHtml = `
         <div class="onb-step-head">
-          <h3 class="onb-step-title">Mevcut nakit / banka bakiyen</h3>
-          <p class="onb-step-sub">Şu an banka veya cüzdanında kabaca ne kadar nakit var? (Doldurursan Varlık & Kartlar'a başlangıç hesabı olarak eklenir.)</p>
+          <h3 class="onb-step-title">${escapeHtml(tt('onb.step5Title'))}</h3>
+          <p class="onb-step-sub">${escapeHtml(tt('onb.step5Sub'))}</p>
         </div>
         <div class="onb-form-card">
           <div class="form-grid cols-2">
             <div class="field">
-              <label for="onb-start-bal">Başlangıç Bakiyesi (${cur}, opsiyonel)</label>
+              <label for="onb-start-bal">${escapeHtml(tt('onb.startBalLabel', { cur }))}</label>
               <input
                 id="onb-start-bal"
                 class="input"
                 type="text"
                 inputmode="decimal"
-                placeholder="Örn: 25000"
+                placeholder="${escapeHtml(tt('onb.startBalPh'))}"
                 value="${escapeHtml(d.startingBalanceRaw)}"
               />
               <span id="onb-bal-preview" class="onb-live-preview">${escapeHtml(balPreview)}</span>
             </div>
             <div class="field">
-              <label for="onb-start-type">Hesap Türü</label>
+              <label for="onb-start-type">${escapeHtml(tt('onb.startTypeLabel'))}</label>
               <select id="onb-start-type" class="select">
-                <option value="bank" ${d.startingBalanceType === 'bank' ? 'selected' : ''}>Vadesiz Banka Hesabı</option>
-                <option value="cash" ${d.startingBalanceType === 'cash' ? 'selected' : ''}>Nakit Cüzdan</option>
+                <option value="bank" ${d.startingBalanceType === 'bank' ? 'selected' : ''}>${escapeHtml(tt('onb.typeBank'))}</option>
+                <option value="cash" ${d.startingBalanceType === 'cash' ? 'selected' : ''}>${escapeHtml(tt('onb.typeCash'))}</option>
               </select>
             </div>
           </div>
         </div>
         <div class="onb-summary-strip">
-          <strong>Özet:</strong>
-          <span>${summaryParts.length > 0 ? summaryParts.join(' · ') : 'Henüz tutar girilmedi — boş da başlayabilir, istediğin zaman ekleyebilirsin.'}</span>
+          <strong>${escapeHtml(tt('onb.summaryLabel'))}</strong>
+          <span>${escapeHtml(summaryParts.length > 0 ? summaryParts.join(' · ') : tt('onb.summaryEmpty'))}</span>
         </div>
       `;
     }
@@ -552,13 +513,13 @@
     const footerHtml =
       d.step > 0
         ? `<div class="onb-footer">
-            <button type="button" id="onb-btn-back" class="btn btn-secondary">← Geri</button>
+            <button type="button" id="onb-btn-back" class="btn btn-secondary">${escapeHtml(tt('onb.btnBack'))}</button>
             <div class="onb-footer-right">
               ${
                 d.step < 5
-                  ? `<button type="button" id="onb-btn-skip-step" class="tag-reset-btn">Bu adımı geç</button>
-                     <button type="button" id="onb-btn-next" class="btn btn-primary">İleri →</button>`
-                  : `<button type="button" id="onb-btn-finish" class="btn btn-primary">🚀 Ekranımı Hazırla</button>`
+                  ? `<button type="button" id="onb-btn-skip-step" class="tag-reset-btn">${escapeHtml(tt('onb.btnSkipStep'))}</button>
+                     <button type="button" id="onb-btn-next" class="btn btn-primary">${escapeHtml(tt('onb.btnNext'))}</button>`
+                  : `<button type="button" id="onb-btn-finish" class="btn btn-primary">${escapeHtml(tt('onb.btnFinish'))}</button>`
               }
             </div>
           </div>`
@@ -694,7 +655,7 @@
           if (d.selectedSubs[tplId]) {
             delete d.selectedSubs[tplId];
           } else {
-            const preset = SUB_PRESETS.find((s) => s.templateId === tplId);
+            const preset = subPresets.find((s) => s.templateId === tplId);
             d.selectedSubs[tplId] = { amountRaw: preset ? String(preset.defaultAmount) : '' };
           }
           renderStepContent(root, close, opts);
@@ -718,16 +679,13 @@
         const tFix = curPayload.fixedExpenses.reduce((s, e) => s + e.amountTry, 0);
         const tSub = curPayload.subscriptions.reduce((s, x) => s + x.amountTry, 0);
         const tDebt = curPayload.debts.reduce((s, x) => s + x.remainingTry, 0);
-        if (curPayload.incomes.length > 0) parts.push(`${curPayload.incomes.length} gelir (${formatMoney(tInc, state)})`);
-        if (curPayload.fixedExpenses.length > 0) parts.push(`${curPayload.fixedExpenses.length} sabit gider (${formatMoney(tFix, state)})`);
-        if (curPayload.debts.length > 0) parts.push(`${curPayload.debts.length} borç (${formatMoney(tDebt, state)})`);
-        if (curPayload.subscriptions.length > 0) parts.push(`${curPayload.subscriptions.length} abonelik (${formatMoney(tSub, state)})`);
-        if (curPayload.startingAccount) parts.push(`Başlangıç: ${formatMoney(curPayload.startingAccount.balanceTry, state)}`);
+        if (curPayload.incomes.length > 0) parts.push(tt('onb.sumIncome', { count: curPayload.incomes.length, amount: formatMoney(tInc, state) }));
+        if (curPayload.fixedExpenses.length > 0) parts.push(tt('onb.sumFixed', { count: curPayload.fixedExpenses.length, amount: formatMoney(tFix, state) }));
+        if (curPayload.debts.length > 0) parts.push(tt('onb.sumDebt', { count: curPayload.debts.length, amount: formatMoney(tDebt, state) }));
+        if (curPayload.subscriptions.length > 0) parts.push(tt('onb.sumSub', { count: curPayload.subscriptions.length, amount: formatMoney(tSub, state) }));
+        if (curPayload.startingAccount) parts.push(tt('onb.sumStart', { amount: formatMoney(curPayload.startingAccount.balanceTry, state) }));
         if (sumStrip) {
-          sumStrip.textContent =
-            parts.length > 0
-              ? parts.join(' · ')
-              : 'Henüz tutar girilmedi — boş da başlayabilir, istediğin zaman ekleyebilirsin.';
+          sumStrip.textContent = parts.length > 0 ? parts.join(' · ') : tt('onb.summaryEmpty');
         }
       }
       if (balEl) {
@@ -791,7 +749,7 @@
           navigateTabFn('overview', 'overview');
         }
         App.UI.showToast(
-          hasAnyData ? 'Ekranın hazırlandı! Hoş geldin.' : 'Kurulum tamamlandı, hoş geldin!'
+          hasAnyData ? tt('onb.toastReadyData') : tt('onb.toastReadyEmpty')
         );
 
         const isDemo = Boolean(App.Features.DemoMode && App.Features.DemoMode.isDemoMode());
@@ -811,7 +769,7 @@
     ensureFixedForProfile(wizardState);
 
     App.UI.openModal(
-      'Denkva · Kurulum',
+      tt('onb.modalTitle'),
       '<div id="onboarding-wizard-mount"></div>',
       (root, close) => {
         const mount = root.querySelector('#onboarding-wizard-mount');

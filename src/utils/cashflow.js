@@ -3,19 +3,21 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getLoc = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
 
   const FREQUENCY_LABELS = {
-    monthly: 'Aylık',
-    biweekly: 'İki Haftada Bir',
-    weekly: 'Haftalık',
-    yearly: 'Yıllık',
-    once: 'Tek Seferlik',
+    get monthly() { return tt('cashflow.freqMonthly'); },
+    get biweekly() { return tt('cashflow.freqBiweekly'); },
+    get weekly() { return tt('cashflow.freqWeekly'); },
+    get yearly() { return tt('cashflow.freqYearly'); },
+    get once() { return tt('cashflow.freqOnce'); },
   };
 
   const WEEKEND_RULE_LABELS = {
-    none: 'Değiştirme',
-    prev_friday: 'Önceki Cuma',
-    next_monday: 'Sonraki Pazartesi',
+    get none() { return tt('cashflow.wkNone'); },
+    get prev_friday() { return tt('cashflow.wkPrevFriday'); },
+    get next_monday() { return tt('cashflow.wkNextMonday'); },
   };
 
   function startOfDay(d) {
@@ -48,14 +50,14 @@
   }
 
   function formatShortDateTr(date) {
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(getLoc(), {
       day: 'numeric',
       month: 'short',
     }).format(date);
   }
 
   function formatWeekdayShortTr(date) {
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(getLoc(), {
       weekday: 'short',
     }).format(date);
   }
@@ -149,7 +151,7 @@
       return [
         {
           id: 'single_income',
-          title: 'Ana Gelir / Maaş',
+          title: tt('cashflow.singleIncomeTitle'),
           amountType: 'fixed',
           amountTry: amt,
           minAmountTry: 0,
@@ -163,7 +165,13 @@
         },
       ];
     }
-    return (state.incomeItems || []).filter((i) => getEffectiveItemAmountTry(i) > 0);
+    return (state.incomeItems || [])
+      .filter((i) => getEffectiveItemAmountTry(i) > 0)
+      .map((i) =>
+        i.id === 'inc_ana' && i.title === 'Maaş'
+          ? { ...i, title: tt('income.defaultSalaryTitle') }
+          : i
+      );
   }
 
   // Alındı (Cebimde) ve Bekleniyor (Gelecek) toplamları
@@ -380,7 +388,10 @@
         if (dt.getTime() <= horizonEnd.getTime()) {
           events.push({
             type: 'subscription',
-            title: sub.name + (sub.billingCycle === 'yearly' ? ' (Yıllık Abonelik)' : ' (Abonelik)'),
+            title:
+              sub.billingCycle === 'yearly'
+                ? tt('cashflow.evYearlySub', { name: sub.name })
+                : tt('cashflow.evSub', { name: sub.name }),
             amountTry: Number(sub.amountTry) || 0,
             date: dt,
             dateLabel: formatShortDateTr(dt),
@@ -403,7 +414,10 @@
           if (dt.getTime() <= horizonEnd.getTime()) {
             events.push({
               type: 'installment',
-              title: inst.title + (inst.type === 'installment' ? ' (Taksit)' : ' (Sabit)'),
+              title:
+                inst.type === 'installment'
+                  ? tt('cashflow.evInstallment', { title: inst.title })
+                  : tt('cashflow.evFixed', { title: inst.title }),
               amountTry: Number(inst.monthlyAmountTry) || 0,
               date: dt,
               dateLabel: formatShortDateTr(dt),
@@ -428,7 +442,10 @@
         if (dt.getTime() <= horizonEnd.getTime()) {
           events.push({
             type: 'credit_card',
-            title: '💳 ' + card.name + (billed > 0 ? ' Ekstre Son Ödeme' : ' Son Ödeme'),
+            title:
+              billed > 0
+                ? tt('cashflow.evCardBilledDue', { name: card.name })
+                : tt('cashflow.evCardDue', { name: card.name }),
             amountTry: dueAmt,
             date: dt,
             dateLabel: formatShortDateTr(dt),
@@ -459,7 +476,7 @@
       dateLabel: formatShortDateTr(today),
       weekdayLabel: formatWeekdayShortTr(today),
       daysLeft: 0,
-      triggerTitle: 'Bugünkü mevcut bakiye',
+      triggerTitle: tt('cashflow.todayBalance'),
     };
 
     for (let i = 0; i < events.length; i++) {
@@ -506,11 +523,13 @@
     cashDipPoint.status = isDipNegative ? 'danger' : isDipLow ? 'warning' : 'good';
     cashDipPoint.adviceText = isDipNegative
       ? bufferBal > 0
-        ? `Tampon'dan ${App.Utils.formatMoney(Math.min(Math.abs(cashDipPoint.minBalanceTry), bufferBal), state)} destek çekebilir veya esnek bir ödemeyi erteleyebilirsin.`
-        : `Bu tarihten önce esnek bir ödemeyi erteleyerek dip noktayı artıda tutabilirsin.`
+        ? tt('cashflow.dipAdviceNegBuffer', {
+            amount: App.Utils.formatMoney(Math.min(Math.abs(cashDipPoint.minBalanceTry), bufferBal), state),
+          })
+        : tt('cashflow.dipAdviceNegNoBuffer')
       : isDipLow
-      ? `Bakiye bu gün daralıyor; büyük harcamaları sıradaki gelir sonrasına bırakmak rahatlatır.`
-      : `Dönem boyunca bakiyen bu dip noktada bile güvenli bölgede kalıyor.`;
+      ? tt('cashflow.dipAdviceLow')
+      : tt('cashflow.dipAdviceSafe');
 
     return {
       events,

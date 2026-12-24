@@ -5,20 +5,23 @@
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
-  const DEBT_TYPE_LABELS = {
-    credit_card: 'Kredi Kartı',
-    loan: 'Kredi',
-    personal: 'Kişisel',
-  };
+  function getDebtTypeLabel(type) {
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+    if (type === 'credit_card') return tt('debts.typeCard');
+    if (type === 'loan') return tt('debts.typeLoan');
+    if (type === 'personal') return tt('debts.typePersonal');
+    return tt('debts.typeDefault');
+  }
 
   let strategyStripOpen = false;
   let extraMonthlyDisplay = '';
 
   // Tek strateji için ay-ay borç kırma simülasyonu (tavan: 240 ay)
   function simulateStrategy(activeDebts, extraTry, mode) {
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const items = activeDebts.map((d) => ({
       id: d.id,
-      title: d.title || 'Borç',
+      title: d.title || tt('debts.typeDefault'),
       balance: Math.max(0, Number(d.remainingTry) || 0),
       minPay: Math.max(0, Number(d.monthlyPlannedTry) || 0),
       rate: Math.max(0, Number(d.monthlyInterestPct) || 0) / 100,
@@ -139,7 +142,9 @@
 
   function openDebtModal(state, existingDebt) {
     const { escapeHtml, fromTry, toTry } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const curr = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
+    const currDisp = curr.code === 'TRY' ? tt('appShell.currTRY') : curr.label;
     const isEdit = Boolean(existingDebt);
     const remDisp = isEdit ? Math.round(fromTry(existingDebt.remainingTry, state.currency, state.rates) * 100) / 100 : '';
     const monDisp = isEdit && existingDebt.monthlyPlannedTry > 0
@@ -151,49 +156,49 @@
       <form id="debt-modal-form" class="form-grid">
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="debt-title">Borç Adı</label>
-            <input id="debt-title" class="input" type="text" required value="${isEdit ? escapeHtml(existingDebt.title) : ''}" placeholder="Örn: Banka Kartı, İhtiyaç Kredisi" />
+            <label for="debt-title">${escapeHtml(tt('debts.nameLabel'))}</label>
+            <input id="debt-title" class="input" type="text" required value="${isEdit ? escapeHtml(existingDebt.title) : ''}" placeholder="${escapeHtml(tt('debts.namePlaceholder'))}" />
           </div>
           <div class="field">
-            <label for="debt-type">Türü</label>
+            <label for="debt-type">${escapeHtml(tt('debts.typeLabel'))}</label>
             <select id="debt-type" class="select">
-              <option value="credit_card" ${!isEdit || existingDebt.debtType === 'credit_card' ? 'selected' : ''}>Kredi Kartı</option>
-              <option value="loan" ${isEdit && existingDebt.debtType === 'loan' ? 'selected' : ''}>Kredi</option>
-              <option value="personal" ${isEdit && existingDebt.debtType === 'personal' ? 'selected' : ''}>Kişisel</option>
+              <option value="credit_card" ${!isEdit || existingDebt.debtType === 'credit_card' ? 'selected' : ''}>${escapeHtml(tt('debts.typeCard'))}</option>
+              <option value="loan" ${isEdit && existingDebt.debtType === 'loan' ? 'selected' : ''}>${escapeHtml(tt('debts.typeLoan'))}</option>
+              <option value="personal" ${isEdit && existingDebt.debtType === 'personal' ? 'selected' : ''}>${escapeHtml(tt('debts.typePersonal'))}</option>
             </select>
           </div>
         </div>
 
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="debt-remaining">Toplam Kalan Borç (${escapeHtml(curr.label)})</label>
-            <input id="debt-remaining" class="input" type="number" min="0" step="any" required value="${remDisp}" placeholder="Örn: 30000" />
+            <label for="debt-remaining">${escapeHtml(tt('debts.remainingLabel', { curr: currDisp }))}</label>
+            <input id="debt-remaining" class="input" type="number" min="0" step="any" required value="${remDisp}" placeholder="${escapeHtml(tt('debts.remainingPlaceholder'))}" />
           </div>
           <div class="field">
-            <label for="debt-monthly">Aylık Planlanan Ödeme (${escapeHtml(curr.label)})</label>
-            <input id="debt-monthly" class="input" type="number" min="0" step="any" value="${monDisp}" placeholder="Örn: 5000" />
+            <label for="debt-monthly">${escapeHtml(tt('debts.monthlyLabel', { curr: currDisp }))}</label>
+            <input id="debt-monthly" class="input" type="number" min="0" step="any" value="${monDisp}" placeholder="${escapeHtml(tt('debts.monthlyPlaceholder'))}" />
           </div>
         </div>
 
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="debt-interest">Aylık Faiz / Maliyet Oranı % (İsteğe bağlı)</label>
-            <input id="debt-interest" class="input" type="number" min="0" max="100" step="0.01" value="${rateVal}" placeholder="Örn: 4.25" />
+            <label for="debt-interest">${escapeHtml(tt('debts.interestLabel'))}</label>
+            <input id="debt-interest" class="input" type="number" min="0" max="100" step="0.01" value="${rateVal}" placeholder="${escapeHtml(tt('debts.interestPlaceholder'))}" />
           </div>
           <div class="field">
-            <label for="debt-due-day">Ödeme Günü (İsteğe bağlı, 1–31)</label>
-            <input id="debt-due-day" class="input" type="number" min="1" max="31" value="${isEdit && existingDebt.dueDay ? existingDebt.dueDay : ''}" placeholder="Örn: 15" />
+            <label for="debt-due-day">${escapeHtml(tt('debts.dueDayLabel'))}</label>
+            <input id="debt-due-day" class="input" type="number" min="1" max="31" value="${isEdit && existingDebt.dueDay ? existingDebt.dueDay : ''}" placeholder="${escapeHtml(tt('debts.dueDayPlaceholder'))}" />
           </div>
         </div>
 
         <div class="modal-actions">
-          <button type="button" id="debt-cancel-btn" class="btn btn-secondary">Vazgeç</button>
-          <button type="submit" class="btn btn-primary">${isEdit ? 'Güncelle' : 'Borcu Kaydet'}</button>
+          <button type="button" id="debt-cancel-btn" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(isEdit ? tt('common.update') : tt('debts.submitAdd'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal(isEdit ? 'Borcu Düzenle' : 'Aktif Borç Ekle', html, (root, close) => {
+    App.UI.openModal(isEdit ? tt('debts.modalEdit') : tt('debts.modalAdd'), html, (root, close) => {
       root.querySelector('#debt-cancel-btn').addEventListener('click', close);
       root.querySelector('#debt-modal-form').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -217,10 +222,10 @@
         };
         if (isEdit) {
           App.Store.updateDebt(existingDebt.id, payload);
-          App.UI.showToast('Borç kaydı güncellendi.');
+          App.UI.showToast(tt('debts.updatedToast'));
         } else {
           App.Store.addDebt(payload);
-          App.UI.showToast('Borç kaydı eklendi.');
+          App.UI.showToast(tt('debts.addedToast'));
         }
         close();
       });
@@ -229,7 +234,9 @@
 
   function openPayDebtModal(debt, state) {
     const { escapeHtml, formatMoney, fromTry, toTry } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const curr = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
+    const currDisp = curr.code === 'TRY' ? tt('appShell.currTRY') : curr.label;
     const suggestedTry =
       (Number(debt.monthlyPlannedTry) || 0) > 0
         ? Math.min(Number(debt.remainingTry) || 0, Number(debt.monthlyPlannedTry))
@@ -239,20 +246,20 @@
     const html = `
       <form id="debt-pay-form" class="form-grid">
         <div class="hint-text">
-          <strong>${escapeHtml(debt.title)}</strong> · Kalan Borç: <strong>${formatMoney(debt.remainingTry, state)}</strong>
+          <strong>${escapeHtml(debt.title)}</strong> · ${escapeHtml(tt('debts.payRemainingPrefix'))} <strong>${formatMoney(debt.remainingTry, state)}</strong>
         </div>
         <div class="field">
-          <label for="debt-pay-amount">Ödeme Tutarı (${escapeHtml(curr.label)})</label>
+          <label for="debt-pay-amount">${escapeHtml(tt('debts.payAmountLabel', { curr: currDisp }))}</label>
           <input id="debt-pay-amount" class="input" type="number" min="0.01" step="any" required value="${suggestedDisp > 0 ? suggestedDisp : ''}" />
         </div>
         <div class="modal-actions">
-          <button type="button" id="debt-pay-cancel" class="btn btn-secondary">Vazgeç</button>
-          <button type="submit" class="btn btn-primary">Ödemeyi Düş</button>
+          <button type="button" id="debt-pay-cancel" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(tt('debts.paySubmit'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal('Borç Ödemesi Yap', html, (root, close) => {
+    App.UI.openModal(tt('debts.payModalTitle'), html, (root, close) => {
       const inp = root.querySelector('#debt-pay-amount');
       if (inp) setTimeout(() => inp.select(), 50);
       root.querySelector('#debt-pay-cancel').addEventListener('click', close);
@@ -262,7 +269,7 @@
         if (!(val > 0)) return;
         const latest = App.Store.getState();
         App.Store.payDebt(debt.id, toTry(val, latest.currency, latest.rates));
-        App.UI.showToast('Borç ödemesi kalan tutardan düşüldü.');
+        App.UI.showToast(tt('debts.paidToast'));
         close();
       });
     });
@@ -270,28 +277,29 @@
 
   function buildStrategyCardsHtml(debts, state, extraTry) {
     const { escapeHtml, formatMoney } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const res = computeDebtStrategies(debts, extraTry);
     if (!res) return '';
 
     if (!res.snowball.solvable && !res.avalanche.solvable) {
       return `<div class="hint-text" style="padding:6px 0;">
-        Strateji hesabı için borçlara aylık planlanan ödeme veya yukarıdan aylık ekstra tutar girin.
+        ${escapeHtml(tt('debts.stratNeedInput'))}
       </div>`;
     }
 
     function renderCard(title, techTag, subtitle, roleBadge, data, earlyBadgeClass) {
-      const monthsText = data.solvable ? `${data.months} ay` : '240+ ay';
+      const monthsText = data.solvable ? tt('debts.monthsVal', { n: data.months }) : tt('debts.monthsCap');
       const earlyBadge =
         data.monthsSaved > 0
-          ? `<span class="sub-badge ${earlyBadgeClass}">${data.monthsSaved} ay erken</span>`
+          ? `<span class="sub-badge ${earlyBadgeClass}">${escapeHtml(tt('debts.monthsEarly', { n: data.monthsSaved }))}</span>`
           : '';
       const orderText = data.payoffOrder
         .slice(0, 4)
-        .map((p, idx) => `${idx + 1}. ${escapeHtml(p.title)} (${p.month}. ay)`)
+        .map((p, idx) => `${idx + 1}. ${escapeHtml(p.title)} (${escapeHtml(tt('debts.nthMonth', { n: p.month }))})`)
         .join(' → ');
       const interestLine =
         res.hasInterest && data.totalInterestTry > 0
-          ? `<div class="item-meta">Tahmini faiz yükü: <strong>${formatMoney(data.totalInterestTry, state)}</strong></div>`
+          ? `<div class="item-meta">${escapeHtml(tt('debts.estInterestLabel'))} <strong>${formatMoney(data.totalInterestTry, state)}</strong></div>`
           : '';
 
       return `
@@ -299,42 +307,42 @@
           <div class="debt-strat-head">
             <div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <strong>${title}</strong>
-                <span class="debt-tech-tag">${techTag}</span>
+                <strong>${escapeHtml(title)}</strong>
+                <span class="debt-tech-tag">${escapeHtml(techTag)}</span>
               </div>
-              <div class="item-meta" style="margin-top:2px;">${subtitle}</div>
+              <div class="item-meta" style="margin-top:2px;">${escapeHtml(subtitle)}</div>
             </div>
             <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end;">
-              <span class="sub-badge">${roleBadge}</span>
+              <span class="sub-badge">${escapeHtml(roleBadge)}</span>
               ${earlyBadge}
             </div>
           </div>
-          <div class="debt-strat-kpi">${monthsText}</div>
-          <div class="item-meta">Kapanış sırası: <strong>${orderText || '—'}</strong></div>
+          <div class="debt-strat-kpi">${escapeHtml(monthsText)}</div>
+          <div class="item-meta">${escapeHtml(tt('debts.payoffOrderLabel'))} <strong>${orderText || '—'}</strong></div>
           ${interestLine}
           <div class="debt-strat-freed">
-            Bitince açılacak nakit: <strong>+${formatMoney(data.freedMonthlyTry, state)}/ay</strong>
+            ${escapeHtml(tt('debts.freedCashLabel'))} <strong>+${formatMoney(data.freedMonthlyTry, state)}${escapeHtml(tt('common.perMonth'))}</strong>
           </div>
         </div>
       `;
     }
 
     return `
-      <div class="debt-strat-guide">Çabuk rahatlamak için sol, toplamda daha az ödemek için sağ.</div>
+      <div class="debt-strat-guide">${escapeHtml(tt('debts.stratGuide'))}</div>
       <div class="debt-strat-grid">
         ${renderCard(
-          'Önce En Küçüğü Bitir',
-          'Kartopu',
-          'Küçük borcu hemen sil, boşalan ödemeyi sıradakine ekle.',
-          '⚡ Hızlı moral',
+          tt('debts.snowballTitle'),
+          tt('debts.snowballTag'),
+          tt('debts.snowballSub'),
+          tt('debts.snowballRole'),
           res.snowball,
           'soon'
         )}
         ${renderCard(
-          'Önce En Pahalıyı Bitir',
-          'Çığ',
-          'Faizi veya yükü en ağır borca yüklen, toplamda daha az öde.',
-          '💰 En az maliyet',
+          tt('debts.avalancheTitle'),
+          tt('debts.avalancheTag'),
+          tt('debts.avalancheSub'),
+          tt('debts.avalancheRole'),
           res.avalanche,
           ''
         )}
@@ -350,16 +358,17 @@
     const debts = Array.isArray(state.debts) ? state.debts : [];
     const { escapeHtml, formatMoney, toTry } = App.Utils;
     const { renderIcon } = App.Icons;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const curr = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
 
     // Borcu olmayan kullanıcıyı yormayan kompakt cam boş durum kartı
     if (debts.length === 0) {
       container.innerHTML = App.UI.renderEmptyState({
         iconName: 'credit-card',
-        title: 'Aktif borç kaydı yok',
-        desc: 'Kredi kartı veya kredi takibi yapmak istersen isteğe bağlı olarak ekleyebilirsin.',
+        title: tt('debts.emptyTitle'),
+        desc: tt('debts.emptyDesc'),
         actionId: 'btn-add-debt',
-        actionLabel: '+ Borç Ekle',
+        actionLabel: tt('debts.emptyAction'),
         compact: true,
       });
       container.querySelector('#btn-add-debt').addEventListener('click', () => {
@@ -371,9 +380,9 @@
     const summaryBarHtml =
       summary.activeCount > 0
         ? `<div class="debts-summary-strip">
-            <span>Toplam Kalan: <strong>${formatMoney(summary.totalRemainingTry, state)}</strong></span>
-            <span>Aylık Planlanan: <strong>${formatMoney(summary.monthlyPlannedTry, state)}</strong></span>
-            ${summary.estimatedMonths ? `<span>Tahmini Bitiş: <strong>~${summary.estimatedMonths} ay</strong></span>` : ''}
+            <span>${escapeHtml(tt('debts.sumRemaining'))} <strong>${formatMoney(summary.totalRemainingTry, state)}</strong></span>
+            <span>${escapeHtml(tt('debts.sumMonthly'))} <strong>${formatMoney(summary.monthlyPlannedTry, state)}</strong></span>
+            ${summary.estimatedMonths ? `<span>${escapeHtml(tt('debts.sumEstEnd'))} <strong>~${escapeHtml(tt('debts.monthsVal', { n: summary.estimatedMonths }))}</strong></span>` : ''}
           </div>`
         : '';
 
@@ -384,10 +393,10 @@
         const rate = Number(d.monthlyInterestPct) || 0;
         const isPaidOff = rem <= 0;
         const estMonths = !isPaidOff && monthly > 0 ? Math.ceil(rem / monthly) : null;
-        const typeLabel = DEBT_TYPE_LABELS[d.debtType] || 'Borç';
-        const ratePart = rate > 0 ? ` · %${rate}/ay` : '';
-        const duePart = d.dueDay ? ` · Ayın ${d.dueDay}. günü` : '';
-        const estPart = isPaidOff ? ' · Tamamlandı ✓' : estMonths ? ` · ~${estMonths} ay` : '';
+        const typeLabel = getDebtTypeLabel(d.debtType);
+        const ratePart = rate > 0 ? ` · ${tt('debts.ratePart', { rate })}` : '';
+        const duePart = d.dueDay ? ` · ${tt('debts.duePart', { day: d.dueDay })}` : '';
+        const estPart = isPaidOff ? ` · ${tt('debts.clearedTag')}` : estMonths ? ` · ~${tt('debts.monthsVal', { n: estMonths })}` : '';
 
         return `
           <div class="list-item debt-item-row ${isPaidOff ? 'is-cleared' : ''}">
@@ -397,20 +406,20 @@
                 <span class="sub-badge">${escapeHtml(typeLabel)}</span>
               </div>
               <div class="item-meta">
-                ${monthly > 0 ? `Aylık: ${formatMoney(monthly, state)}` : 'Aylık plan girilmedi'}${ratePart}${duePart}${estPart}
+                ${escapeHtml(monthly > 0 ? tt('debts.monthlyItem', { amount: formatMoney(monthly, state) }) : tt('debts.noMonthlyPlan'))}${escapeHtml(ratePart)}${escapeHtml(duePart)}${escapeHtml(estPart)}
               </div>
             </div>
             <div class="list-item-right">
               <strong class="item-amount ${isPaidOff ? 'income' : 'expense'}">${formatMoney(rem, state)}</strong>
               ${
                 !isPaidOff
-                  ? `<button type="button" class="btn btn-primary btn-sm" data-debt-pay="${d.id}">Ödeme Yap</button>`
-                  : `<span class="sub-badge">Ödendi</span>`
+                  ? `<button type="button" class="btn btn-primary btn-sm" data-debt-pay="${d.id}">${escapeHtml(tt('debts.payBtn'))}</button>`
+                  : `<span class="sub-badge">${escapeHtml(tt('common.paid'))}</span>`
               }
-              <button type="button" class="btn-icon-sm" data-debt-edit="${d.id}" title="Düzenle" aria-label="Borcu düzenle">
+              <button type="button" class="btn-icon-sm" data-debt-edit="${d.id}" title="${escapeHtml(tt('common.edit'))}" aria-label="${escapeHtml(tt('debts.editAria'))}">
                 ${renderIcon('edit', 14)}
               </button>
-              <button type="button" class="btn-icon-sm" data-debt-del="${d.id}" title="Borcu sil" aria-label="Borcu sil">
+              <button type="button" class="btn-icon-sm" data-debt-del="${d.id}" title="${escapeHtml(tt('debts.deleteAria'))}" aria-label="${escapeHtml(tt('debts.deleteAria'))}">
                 ${renderIcon('trash', 14)}
               </button>
             </div>
@@ -427,12 +436,12 @@
       summary.activeCount > 0
         ? `<details class="plan-guide-card debt-strategy-strip" id="debt-strategy-details" ${strategyStripOpen ? 'open' : ''}>
             <summary class="plan-guide-summary" style="padding:10px 12px; font-size:0.84rem;">
-              <span>⚡ Borç Kırma Stratejisi (Kartopu vs. Çığ)</span>
-              <span class="plan-guide-chevron">Kıyasla ▾</span>
+              <span>⚡ ${escapeHtml(tt('debts.stratHeader'))}</span>
+              <span class="plan-guide-chevron">${escapeHtml(tt('debts.stratCompare'))} ▾</span>
             </summary>
             <div class="plan-guide-body" style="padding:0 12px 12px;">
               <div class="debt-extra-row">
-                <label for="debt-extra-input" class="item-meta" style="font-weight:600;">Aylık ekstra ayırabileceğim tutar (${escapeHtml(curr.symbol)}):</label>
+                <label for="debt-extra-input" class="item-meta" style="font-weight:600;">${escapeHtml(tt('debts.extraInputLabel', { sym: curr.symbol }))}</label>
                 <input id="debt-extra-input" class="input" type="number" min="0" step="any" value="${escapeHtml(extraMonthlyDisplay)}" placeholder="0" style="height:34px; max-width:140px;" />
               </div>
               <div id="debt-strategy-output">${buildStrategyCardsHtml(debts, state, extraTry)}</div>
@@ -443,11 +452,11 @@
     container.innerHTML = `
       <div class="card-header">
         <div>
-          <h2 class="card-title">${renderIcon('credit-card', 18)} Aktif Borçlar</h2>
-          <p class="card-subtitle">${summary.activeCount} aktif borç · Plan ve Asistan önerilerinde dikkate alınır.</p>
+          <h2 class="card-title">${renderIcon('credit-card', 18)} ${escapeHtml(tt('debts.title'))}</h2>
+          <p class="card-subtitle">${escapeHtml(tt('debts.subtitle', { count: summary.activeCount }))}</p>
         </div>
         <button type="button" id="btn-add-debt" class="btn btn-secondary btn-sm">
-          ${renderIcon('plus', 14)} Borç Ekle
+          ${renderIcon('plus', 14)} ${escapeHtml(tt('debts.addBtn'))}
         </button>
       </div>
       ${summaryBarHtml}
@@ -477,12 +486,12 @@
       btn.addEventListener('click', () => {
         const removed = App.Store.deleteDebt(btn.dataset.debtDel);
         if (!removed) return;
-        App.UI.showToast(`"${removed.item.title}" borç kaydı silindi.`, {
-          actionLabel: 'Geri Al',
+        App.UI.showToast(tt('debts.deletedToast', { title: removed.item.title }), {
+          actionLabel: tt('common.undo'),
           duration: 5000,
           onAction: () => {
             App.Store.restoreDebt(removed.item, removed.index);
-            App.UI.showToast('Borç kaydı geri yüklendi.');
+            App.UI.showToast(tt('debts.restoredToast'));
           },
         });
       });

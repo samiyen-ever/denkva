@@ -3,6 +3,7 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
 
   function triggerDownload(filename, content, mimeType) {
     const blob = new Blob([content], { type: mimeType });
@@ -55,7 +56,7 @@
 
   async function exportEncryptedVault(password) {
     if (!App.CryptoBackup) {
-      throw new Error('Şifreli yedek modülü yüklenemedi.');
+      throw new Error(tt('backup.errCryptoNotLoaded'));
     }
     const state = App.Store.getState();
     const dateStr = App.Utils.getTodayIso();
@@ -81,32 +82,40 @@
     const dateStr = App.Utils.getTodayIso();
     const curr = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
     const rows = [
-      ['Tür', 'Başlık', 'Kategori / Detay', `Tutar (${curr.code})`, 'Tutar (TRY)', 'Tarih / Gün', 'Durum'],
+      [
+        tt('backup.csvColType'),
+        tt('backup.csvColTitle'),
+        tt('backup.csvColDetail'),
+        tt('backup.csvColAmountCur', { code: curr.code }),
+        tt('backup.csvColAmountTry'),
+        tt('backup.csvColDate'),
+        tt('backup.csvColStatus'),
+      ],
     ];
 
     // Gelirler
     if (state.incomeMode === 'single') {
       if (state.singleIncomeTry > 0) {
         rows.push([
-          'Gelir',
-          'Toplam Aylık Gelir',
-          'Tek Gelir',
+          tt('backup.csvTypeIncome'),
+          tt('backup.csvTotalMonthlyIncome'),
+          tt('backup.csvSingleIncome'),
           App.Utils.fromTry(state.singleIncomeTry, state.currency, state.rates).toFixed(2),
           Number(state.singleIncomeTry).toFixed(2),
-          `Ayın ${state.payday}. günü`,
-          'Aktif',
+          tt('backup.dayOfMonth', { day: state.payday }),
+          tt('backup.statusActive'),
         ]);
       }
     } else {
       state.incomeItems.forEach((inc) => {
         rows.push([
-          'Gelir',
+          tt('backup.csvTypeIncome'),
           inc.title,
-          inc.isPrimary ? 'Ana Gelir' : 'Ek Gelir',
+          inc.isPrimary ? tt('backup.csvPrimaryIncome') : tt('backup.csvExtraIncome'),
           App.Utils.fromTry(inc.amountTry, state.currency, state.rates).toFixed(2),
           Number(inc.amountTry).toFixed(2),
-          `Ayın ${state.payday}. günü`,
-          'Aktif',
+          tt('backup.dayOfMonth', { day: state.payday }),
+          tt('backup.statusActive'),
         ]);
       });
     }
@@ -114,27 +123,29 @@
     // Harcamalar
     state.expenses.forEach((exp) => {
       const cat = App.Store.getCategoryById(exp.categoryId);
+      const catName =
+        App.I18n && App.I18n.translateCategoryName ? App.I18n.translateCategoryName(cat) : cat.name;
       rows.push([
-        'Gider',
+        tt('backup.csvTypeExpense'),
         exp.title,
-        cat.name + (exp.note ? ' - ' + exp.note : ''),
+        catName + (exp.note ? ' - ' + exp.note : ''),
         App.Utils.fromTry(exp.amountTry, state.currency, state.rates).toFixed(2),
         Number(exp.amountTry).toFixed(2),
         exp.date || '',
-        'Kayıtlı',
+        tt('backup.statusLogged'),
       ]);
     });
 
     // Abonelikler
     (state.subscriptions || []).forEach((sub) => {
       rows.push([
-        'Abonelik',
+        tt('backup.csvTypeSub'),
         sub.name,
-        'Aylık Abonelik',
+        tt('backup.csvMonthlySub'),
         App.Utils.fromTry(sub.amountTry, state.currency, state.rates).toFixed(2),
         Number(sub.amountTry).toFixed(2),
-        `Ayın ${sub.renewalDay}. günü`,
-        sub.active ? 'Aktif' : 'Pasif',
+        tt('backup.dayOfMonth', { day: sub.renewalDay }),
+        sub.active ? tt('backup.statusActive') : tt('backup.statusPassive'),
       ]);
     });
 
@@ -142,22 +153,27 @@
     (state.installments || []).forEach((inst) => {
       const detail =
         inst.type === 'fixed'
-          ? 'Aylık Sabit Gider'
-          : `Taksit (${inst.remainingMonths}/${inst.totalMonths} ay kaldı)`;
+          ? tt('backup.csvMonthlyFixed')
+          : tt('backup.csvInstDetail', { rem: inst.remainingMonths, total: inst.totalMonths });
       rows.push([
-        inst.type === 'fixed' ? 'Sabit Gider' : 'Taksit',
+        inst.type === 'fixed' ? tt('backup.csvTypeFixed') : tt('backup.csvTypeInstallment'),
         inst.title,
         detail,
         App.Utils.fromTry(inst.monthlyAmountTry, state.currency, state.rates).toFixed(2),
         Number(inst.monthlyAmountTry).toFixed(2),
-        `Ayın ${inst.dueDay}. günü`,
-        inst.active ? 'Aktif' : 'Pasif',
+        tt('backup.dayOfMonth', { day: inst.dueDay }),
+        inst.active ? tt('backup.statusActive') : tt('backup.statusPassive'),
       ]);
     });
 
     // Hesaplar & Kartlar (Faz 10)
     (state.accounts || []).forEach((acc) => {
-      const typeMap = { bank: 'Vadesiz Banka', cash: 'Nakit Cüzdan', investment: 'Yatırım / Birikim', credit_card: 'Kredi Kartı' };
+      const typeMap = {
+        bank: tt('backup.accBank'),
+        cash: tt('backup.accCash'),
+        investment: tt('backup.accInvestment'),
+        credit_card: tt('backup.accCreditCard'),
+      };
       const isCc = acc.type === 'credit_card';
       const valTry = isCc
         ? -(Number(acc.debtTry) || 0)
@@ -165,18 +181,22 @@
         ? App.Store.getAccountLiveValueTry(acc, state.rates)
         : Number(acc.balanceTry) || 0;
       const detail = isCc
-        ? `Limit: ${Number(acc.limitTry || 0).toFixed(0)} TL | Kesim: ${acc.statementDay} | Son Ödeme: ${acc.dueDay}`
+        ? tt('backup.csvCcDetail', {
+            limit: Number(acc.limitTry || 0).toFixed(0),
+            stmt: acc.statementDay,
+            due: acc.dueDay,
+          })
         : acc.type === 'investment' && acc.assetType !== 'TRY'
         ? `${acc.assetAmount} ${acc.assetType}`
-        : typeMap[acc.type] || 'Hesap';
+        : typeMap[acc.type] || tt('backup.accGeneric');
       rows.push([
-        typeMap[acc.type] || 'Hesap',
+        typeMap[acc.type] || tt('backup.accGeneric'),
         acc.name,
         detail,
         App.Utils.fromTry(valTry, state.currency, state.rates).toFixed(2),
         Number(valTry).toFixed(2),
-        isCc ? `Ayın ${acc.dueDay}. günü` : '',
-        isCc ? (acc.debtTry > 0 ? 'Borçlu' : 'Temiz') : 'Aktif',
+        isCc ? tt('backup.dayOfMonth', { day: acc.dueDay }) : '',
+        isCc ? (acc.debtTry > 0 ? tt('backup.statusInDebt') : tt('backup.statusClear')) : tt('backup.statusActive'),
       ]);
     });
 
@@ -187,40 +207,48 @@
         ? App.Store.getCardInstallmentFutureBlockedTry(ci, state.expenses)
         : 0;
       rows.push([
-        'Kart Taksiti',
+        tt('backup.csvTypeCardInst'),
         ci.title,
-        `${card ? card.name + ' · ' : ''}${ci.currentInstallment}/${ci.installmentCount} (${Number(ci.monthlyAmountTry || 0).toFixed(2)} TL/ay)`,
+        `${card ? card.name + ' · ' : ''}${tt('backup.csvCardInstDetail', {
+          cur: ci.currentInstallment,
+          total: ci.installmentCount,
+          monthly: Number(ci.monthlyAmountTry || 0).toFixed(2),
+        })}`,
         App.Utils.fromTry(-fut, state.currency, state.rates).toFixed(2),
         (-fut).toFixed(2),
         ci.startPeriod || '',
-        (Number(ci.remainingInstallments) || 0) > 0 ? 'Devam Ediyor' : 'Son Taksit',
+        (Number(ci.remainingInstallments) || 0) > 0 ? tt('backup.statusOngoing') : tt('backup.statusLastInst'),
       ]);
     });
 
     // Alacaklarım (Faz 10)
     (state.receivables || []).forEach((rec) => {
       rows.push([
-        'Alacak',
+        tt('backup.csvTypeReceivable'),
         rec.title,
-        rec.status === 'collected' ? 'Tahsil Edildi' : 'Açık Alacak',
+        rec.status === 'collected' ? tt('backup.csvRecCollected') : tt('backup.csvRecOpen'),
         App.Utils.fromTry(rec.amountTry, state.currency, state.rates).toFixed(2),
         Number(rec.amountTry).toFixed(2),
         rec.expectedDate || '',
-        rec.status === 'collected' ? 'Kapalı' : 'Açık',
+        rec.status === 'collected' ? tt('backup.statusClosed') : tt('backup.statusOpen'),
       ]);
     });
 
     // Geçmiş Dönem Karneleri (Faz 4 Arşiv)
     (state.periodHistory || []).forEach((rep) => {
-      const detail = `Alınan: ${Number(rep.receivedIncomeTry || 0).toFixed(0)} TL | Ödenen: ${Number(rep.paidTry || 0).toFixed(0)} TL | En yüksek: ${rep.topCategoryName || '-'}`;
+      const detail = tt('backup.csvPeriodDetail', {
+        received: Number(rep.receivedIncomeTry || 0).toFixed(0),
+        paid: Number(rep.paidTry || 0).toFixed(0),
+        top: rep.topCategoryName || '-',
+      });
       rows.push([
-        'Dönem Karnesi',
-        rep.label || 'Dönem',
+        tt('backup.csvTypePeriod'),
+        rep.label || tt('backup.periodFallback'),
         detail,
         App.Utils.fromTry(rep.netChangeTry || 0, state.currency, state.rates).toFixed(2),
         Number(rep.netChangeTry || 0).toFixed(2),
         rep.closedAt || '',
-        'Arşiv',
+        tt('backup.statusArchived'),
       ]);
     });
 
@@ -240,7 +268,7 @@
   function importJsonFile(file, onResult) {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      onResult(false, 'Dosya boyutu çok büyük (en fazla 5 MB). Mevcut verileriniz korundu.');
+      onResult(false, tt('backup.errTooLarge'));
       return;
     }
     const reader = new FileReader();
@@ -248,7 +276,7 @@
       try {
         const rawText = String(reader.result || '').trim();
         if (!rawText) {
-          onResult(false, 'Seçilen dosya boş. Mevcut verileriniz korundu.');
+          onResult(false, tt('backup.errEmptyFile'));
           return;
         }
         const lowerName = file.name ? file.name.toLowerCase() : '';
@@ -258,7 +286,7 @@
           (App.CryptoBackup && App.CryptoBackup.isEncryptedVaultText(rawText));
         if (isVaultFile) {
           if (!App.CryptoBackup) {
-            onResult(false, 'Şifreli yedek modülü yüklenemedi. Mevcut verileriniz korundu.');
+            onResult(false, tt('backup.errCryptoImportMissing'));
             return;
           }
           App.CryptoBackup.openDecryptImportModal(rawText, file.name, onResult);
@@ -270,22 +298,22 @@
         if (App.Migrations && App.Migrations.validateImportedPayload) {
           const check = App.Migrations.validateImportedPayload(parsed);
           if (!check.ok) {
-            onResult(false, check.error + ' Mevcut verileriniz korundu.');
+            onResult(false, tt('backup.errValidationPreserved', { error: check.error }));
             return;
           }
           const ok = App.Store.importFullState(check.data, exportedAtFallback);
-          onResult(ok, ok ? 'JSON yedeğinden başarıyla geri yüklendi!' : 'Yedek yüklenemedi; mevcut verileriniz korundu.');
+          onResult(ok, ok ? tt('backup.importJsonSuccess') : tt('backup.importFailedPreserved'));
           return;
         }
         const candidate = parsed && parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
         const ok = App.Store.importFullState(candidate, exportedAtFallback);
-        onResult(ok, ok ? 'JSON yedeğinden başarıyla geri yüklendi!' : 'Yedek yüklenemedi; mevcut verileriniz korundu.');
+        onResult(ok, ok ? tt('backup.importJsonSuccess') : tt('backup.importFailedPreserved'));
       } catch (err) {
-        onResult(false, 'Dosya bozuk veya geçerli JSON değil. Mevcut verileriniz korundu.');
+        onResult(false, tt('backup.errCorruptJson'));
       }
     };
     reader.onerror = function () {
-      onResult(false, 'Dosya okunurken hata oluştu. Mevcut verileriniz korundu.');
+      onResult(false, tt('backup.errReadError'));
     };
     reader.readAsText(file, 'utf-8');
   }
@@ -294,7 +322,7 @@
     if (!iso) return '';
     const d = new Date(iso);
     if (isNaN(d.getTime())) return '';
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(App.I18n ? App.I18n.getIntlLocale() : 'tr-TR', {
       day: 'numeric',
       month: 'short',
       hour: '2-digit',
@@ -318,10 +346,10 @@
       const bkpDate = formatBackupDateShort(state.lastBackupAt);
       return {
         level: 'good',
-        badgeText: 'Yedekten geri yüklendi',
+        badgeText: tt('backup.restoredBadge'),
         message: bkpDate
-          ? `Yedekten geri yüklendi (Yedek tarihi: ${bkpDate}).`
-          : 'Yedekten geri yüklendi — verileriniz güncel.',
+          ? tt('backup.restoredMsgWithDate', { date: bkpDate })
+          : tt('backup.restoredMsgFresh'),
       };
     }
 
@@ -330,8 +358,8 @@
       const bkpDate = formatBackupDateShort(state.lastBackupAt);
       return {
         level: 'warning',
-        badgeText: bkpDate ? 'Son yedek: ' + bkpDate : 'Değişiklik yapıldı',
-        message: 'Yedekten bu yana değişiklik yapıldı — güncel JSON veya şifreli (.denkva) yedek alabilirsin.',
+        badgeText: bkpDate ? tt('backup.lastBackupBadge', { date: bkpDate }) : tt('backup.changesMadeBadge'),
+        message: tt('backup.dirtyMsg'),
       };
     }
 
@@ -345,13 +373,13 @@
       if (daysAgo >= 14) {
         return {
           level: 'warning',
-          badgeText: 'Son yedek: ' + bkpDate,
-          message: `Son yedeklemenin üzerinden ${daysAgo} gün geçti — güncel bir yedek alman önerilir.`,
+          badgeText: tt('backup.lastBackupBadge', { date: bkpDate }),
+          message: tt('backup.staleMsg', { days: daysAgo }),
         };
       }
       return {
         level: 'good',
-        badgeText: 'Son yedek: ' + bkpDate,
+        badgeText: tt('backup.lastBackupBadge', { date: bkpDate }),
         message: null,
       };
     }
@@ -359,10 +387,8 @@
     // 4. Hiç yedek alınmamış
     return {
       level: hasData ? 'warning' : 'empty',
-      badgeText: 'Henüz yedek alınmadı',
-      message: hasData
-        ? 'Henüz yedek alınmadı — verilerini güvende tutmak için tek tıkla JSON veya şifreli (.denkva) yedek alabilirsin.'
-        : null,
+      badgeText: tt('backup.notBackedUpYet'),
+      message: hasData ? tt('backup.neverBackedUpMsg') : null,
     };
   }
 
@@ -422,10 +448,10 @@
     }
 
     const message = neverBackedUp
-      ? 'Henüz yedek almadın — verilerini bu cihazda güvende tutmak için yedek alabilirsin.'
+      ? tt('backup.smartNeverMsg')
       : byAge
-      ? `Son yedeğinin üzerinden ${daysSince} gün geçti — verilerini güvenceye al.`
-      : `Son yedekten beri ${changes} değişiklik yapıldı — güncel yedek önerilir.`;
+      ? tt('backup.smartAgeMsg', { days: daysSince })
+      : tt('backup.smartChangesMsg', { count: changes });
 
     return {
       shouldNotify: true,

@@ -5,6 +5,7 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
 
   function ensurePrintSheetEl() {
     let el = document.getElementById('print-report-sheet');
@@ -25,7 +26,9 @@
     const { escapeHtml, formatMoney, formatDateTr } = App.Utils;
     const curr = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
     const isPriv = Boolean(App.Utils.isPrivacyMode && App.Utils.isPrivacyMode());
-    const createdLabel = new Intl.DateTimeFormat('tr-TR', {
+    const intlLoc = App.I18n ? App.I18n.getIntlLocale() : 'tr-TR';
+    const pctText = (val) => tt('printFull.pctFmt', { pct: isPriv ? '••' : val });
+    const createdLabel = new Intl.DateTimeFormat(intlLoc, {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
@@ -35,8 +38,8 @@
 
     const isArchive = Boolean(archivedRep);
     const periodName = isArchive
-      ? archivedRep.label || 'Arşiv Dönemi'
-      : new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(new Date());
+      ? archivedRep.label || tt('printFull.archivePeriodFallback')
+      : new Intl.DateTimeFormat(intlLoc, { month: 'long', year: 'numeric' }).format(new Date());
 
     const incomeTotalTry = isArchive
       ? Number(archivedRep.totalIncomeTry || archivedRep.receivedIncomeTry) || 0
@@ -65,12 +68,12 @@
       : Number(nwSummary.netWorthTry) || 0;
     const kpi4Label = isArchive
       ? archivedRep.netWorthTry != null
-        ? 'Dönem Sonu Net Servet'
-        : 'Dönem Sonu Tampon'
-      : 'Net Servet';
+        ? tt('printFull.kpi4ArchiveNetWorth')
+        : tt('printFull.kpi4ArchiveBuffer')
+      : tt('printFull.kpi4NetWorth');
     const kpi4Sub = isArchive
-      ? `Tampon: ${formatMoney(archivedRep.bufferBalanceTry || 0, state)}`
-      : `Kalan nakit: ${formatMoney(snap.payments.freeCashAfterUpcomingTry, state)}`;
+      ? tt('printFull.kpi4ArchiveSub', { amount: formatMoney(archivedRep.bufferBalanceTry || 0, state) })
+      : tt('printFull.kpi4ActiveSub', { amount: formatMoney(snap.payments.freeCashAfterUpcomingTry, state) });
 
     // Kategori Dağılımı (yatay CSS çubukları)
     let catRows = [];
@@ -92,7 +95,8 @@
         .filter((c) => (Number(c.amountTry) || 0) > 0)
         .slice(0, 8)
         .map((c) => ({
-          name: c.name,
+          name:
+            App.I18n && App.I18n.translateCategoryName ? App.I18n.translateCategoryName(c) : c.name,
           amountTry: Number(c.amountTry) || 0,
           pct: Math.round(((Number(c.amountTry) || 0) / sum) * 100),
           color: c.color || '#2563eb',
@@ -103,7 +107,7 @@
     const categorySectionHtml =
       catRows.length > 0
         ? `<section class="pr-section">
-            <h2 class="pr-sec-title">Kategori Dağılımı</h2>
+            <h2 class="pr-sec-title">${escapeHtml(tt('printFull.catDistributionTitle'))}</h2>
             <div class="pr-bars">
               ${catRows
                 .map(
@@ -111,7 +115,7 @@
                 <div class="pr-bar-row">
                   <div class="pr-bar-meta">
                     <span class="pr-bar-name">${escapeHtml(c.name)}</span>
-                    <span class="pr-bar-val">${formatMoney(c.amountTry, state)} <em>(%${isPriv ? '••' : c.pct})</em></span>
+                    <span class="pr-bar-val">${formatMoney(c.amountTry, state)} <em>(${escapeHtml(pctText(c.pct))})</em></span>
                   </div>
                   <div class="pr-bar-track">
                     <span class="pr-bar-fill" style="width:${Math.max(4, Math.round((c.pct / maxCatPct) * 100))}%; background:${escapeHtml(c.color)};"></span>
@@ -136,7 +140,7 @@
       const expRowsHtml =
         topExpenses.length > 0
           ? `<table class="pr-table">
-              <thead><tr><th>Gider</th><th>Tarih</th><th class="num">Tutar</th></tr></thead>
+              <thead><tr><th>${escapeHtml(tt('printFull.colExpense'))}</th><th>${escapeHtml(tt('printFull.colDate'))}</th><th class="num">${escapeHtml(tt('printFull.colAmount'))}</th></tr></thead>
               <tbody>
                 ${topExpenses
                   .map(
@@ -151,12 +155,12 @@
                   .join('')}
               </tbody>
             </table>`
-          : '<p class="pr-empty">Bu dönemde gider kaydı bulunmuyor.</p>';
+          : `<p class="pr-empty">${escapeHtml(tt('printFull.emptyExpenses'))}</p>`;
 
       const subRowsHtml =
         activeSubs.length > 0
           ? `<table class="pr-table">
-              <thead><tr><th>Abonelik</th><th>Döngü</th><th class="num">Tutar</th></tr></thead>
+              <thead><tr><th>${escapeHtml(tt('printFull.colSub'))}</th><th>${escapeHtml(tt('printFull.colCycle'))}</th><th class="num">${escapeHtml(tt('printFull.colAmount'))}</th></tr></thead>
               <tbody>
                 ${activeSubs
                   .slice(0, 10)
@@ -164,7 +168,7 @@
                     (s) => `
                   <tr>
                     <td>${escapeHtml(s.name)}</td>
-                    <td class="muted">${s.billingCycle === 'yearly' ? 'Yıllık' : 'Aylık'}</td>
+                    <td class="muted">${escapeHtml(s.billingCycle === 'yearly' ? tt('printFull.cycleYearly') : s.billingCycle === 'quarterly' ? tt('printFull.cycleQuarterly') : tt('printFull.cycleMonthly'))}</td>
                     <td class="num">${formatMoney(s.amountTry, state)}</td>
                   </tr>
                 `
@@ -172,16 +176,16 @@
                   .join('')}
               </tbody>
             </table>`
-          : '<p class="pr-empty">Aktif abonelik bulunmuyor.</p>';
+          : `<p class="pr-empty">${escapeHtml(tt('printFull.emptySubs'))}</p>`;
 
       detailsGridHtml = `
         <div class="pr-two-col">
           <section class="pr-section">
-            <h2 class="pr-sec-title">En Büyük Giderler</h2>
+            <h2 class="pr-sec-title">${escapeHtml(tt('printFull.topExpensesTitle'))}</h2>
             ${expRowsHtml}
           </section>
           <section class="pr-section">
-            <h2 class="pr-sec-title">Aktif Abonelikler</h2>
+            <h2 class="pr-sec-title">${escapeHtml(tt('printFull.activeSubsTitle'))}</h2>
             ${subRowsHtml}
           </section>
         </div>
@@ -189,14 +193,14 @@
     } else {
       detailsGridHtml = `
         <section class="pr-section">
-          <h2 class="pr-sec-title">Dönem Özeti & Etiket Dengesi</h2>
+          <h2 class="pr-sec-title">${escapeHtml(tt('printFull.archiveSummaryTitle'))}</h2>
           <table class="pr-table">
             <tbody>
-              <tr><td>En Çok Tutan Kategori</td><td class="num">${escapeHtml(archivedRep.topCategoryName || 'Yok')}${archivedRep.topCategoryPct ? ` (%${isPriv ? '••' : archivedRep.topCategoryPct})` : ''}</td></tr>
-              <tr><td>Zorunlu / Planlı / Keyfi Oranı</td><td class="num">%${isPriv ? '••' : archivedRep.essentialPct || 0} / %${isPriv ? '••' : archivedRep.plannedPct || 0} / %${isPriv ? '••' : archivedRep.discretionaryPct || 0}</td></tr>
-              <tr><td>Kapanışta Sıradaki Ödemeler</td><td class="num">${formatMoney(archivedRep.upcomingTry || 0, state)}</td></tr>
-              <tr><td>Küçük Harcama / Sızıntı Toplamı</td><td class="num">${formatMoney(archivedRep.smallLeakTotalTry || 0, state)}${archivedRep.topLeakTitle ? ` (${escapeHtml(archivedRep.topLeakTitle)})` : ''}</td></tr>
-              <tr><td>Kapanış Tarihi</td><td class="num">${escapeHtml(formatDateTr(archivedRep.closedAt))}</td></tr>
+              <tr><td>${escapeHtml(tt('printFull.topCatRow'))}</td><td class="num">${escapeHtml(archivedRep.topCategoryName || tt('printFull.noneVal'))}${archivedRep.topCategoryPct ? ` (${escapeHtml(pctText(archivedRep.topCategoryPct))})` : ''}</td></tr>
+              <tr><td>${escapeHtml(tt('printFull.tagRatioRow'))}</td><td class="num">${escapeHtml(pctText(archivedRep.essentialPct || 0))} / ${escapeHtml(pctText(archivedRep.plannedPct || 0))} / ${escapeHtml(pctText(archivedRep.discretionaryPct || 0))}</td></tr>
+              <tr><td>${escapeHtml(tt('printFull.closingUpcomingRow'))}</td><td class="num">${formatMoney(archivedRep.upcomingTry || 0, state)}</td></tr>
+              <tr><td>${escapeHtml(tt('printFull.smallLeakRow'))}</td><td class="num">${formatMoney(archivedRep.smallLeakTotalTry || 0, state)}${archivedRep.topLeakTitle ? ` (${escapeHtml(archivedRep.topLeakTitle)})` : ''}</td></tr>
+              <tr><td>${escapeHtml(tt('printFull.closedAtRow'))}</td><td class="num">${escapeHtml(formatDateTr(archivedRep.closedAt))}</td></tr>
             </tbody>
           </table>
         </section>
@@ -211,9 +215,9 @@
       const debtBlock =
         activeDebts.length > 0
           ? `<section class="pr-section">
-              <h2 class="pr-sec-title">Aktif Borçlar</h2>
+              <h2 class="pr-sec-title">${escapeHtml(tt('printFull.activeDebtsTitle'))}</h2>
               <table class="pr-table">
-                <thead><tr><th>Borç</th><th class="num">Aylık</th><th class="num">Kalan</th></tr></thead>
+                <thead><tr><th>${escapeHtml(tt('printFull.colDebt'))}</th><th class="num">${escapeHtml(tt('printFull.colMonthly'))}</th><th class="num">${escapeHtml(tt('printFull.colRemaining'))}</th></tr></thead>
                 <tbody>
                   ${activeDebts
                     .map(
@@ -234,9 +238,9 @@
       const ccInstBlock =
         cardInstList.length > 0
           ? `<section class="pr-section">
-              <h2 class="pr-sec-title">Kredi Kartı Taksitleri</h2>
+              <h2 class="pr-sec-title">${escapeHtml(tt('printFull.ccInstallmentsTitle'))}</h2>
               <table class="pr-table">
-                <thead><tr><th>Alışveriş</th><th>İlerleme</th><th class="num">Aylık</th><th class="num">Kalan Bloke</th></tr></thead>
+                <thead><tr><th>${escapeHtml(tt('printFull.colPurchase'))}</th><th>${escapeHtml(tt('printFull.colProgress'))}</th><th class="num">${escapeHtml(tt('printFull.colMonthly'))}</th><th class="num">${escapeHtml(tt('printFull.colBlocked'))}</th></tr></thead>
                 <tbody>
                   ${cardInstList
                     .map((ci) => {
@@ -269,30 +273,30 @@
       <article class="pr-page">
         <header class="pr-header">
           <div>
-            <div class="pr-brand">Denkva <span>Yönetici Özeti</span></div>
-            <h1 class="pr-title">${escapeHtml(periodName)} — Dönem Karnesi</h1>
+            <div class="pr-brand">Denkva <span>${escapeHtml(tt('print.subtitle'))}</span></div>
+            <h1 class="pr-title">${escapeHtml(tt('printFull.reportTitle', { period: periodName }))}</h1>
           </div>
           <div class="pr-meta">
-            <div>Oluşturulma: ${escapeHtml(createdLabel)}</div>
-            <div>Para birimi: ${escapeHtml(curr.label)}${isPriv ? ' · <strong class="pr-mask-pill">Gizlilik Modu: Maskeli</strong>' : ''}</div>
+            <div>${escapeHtml(tt('printFull.createdAt', { date: createdLabel }))}</div>
+            <div>${escapeHtml(tt('printFull.currencyLabel', { currency: curr.label }))}${isPriv ? ` · <strong class="pr-mask-pill">${escapeHtml(tt('printFull.privacyMaskedBadge'))}</strong>` : ''}</div>
           </div>
         </header>
 
-        <section class="pr-kpi-grid" aria-label="Özet göstergeler">
+        <section class="pr-kpi-grid" aria-label="${escapeHtml(tt('printFull.kpiGridAria'))}">
           <div class="pr-kpi-box">
-            <span class="pr-kpi-lbl">Toplam Gelir</span>
+            <span class="pr-kpi-lbl">${escapeHtml(tt('printFull.kpiTotalIncome'))}</span>
             <strong class="pr-kpi-val is-income">${formatMoney(incomeTotalTry, state)}</strong>
-            <span class="pr-kpi-sub">Alınan: ${formatMoney(incomeReceivedTry, state)}</span>
+            <span class="pr-kpi-sub">${escapeHtml(tt('printFull.kpiIncomeSub', { amount: formatMoney(incomeReceivedTry, state) }))}</span>
           </div>
           <div class="pr-kpi-box">
-            <span class="pr-kpi-lbl">Toplam Gider</span>
+            <span class="pr-kpi-lbl">${escapeHtml(tt('printFull.kpiTotalExpense'))}</span>
             <strong class="pr-kpi-val is-expense">${formatMoney(expenseTotalTry, state)}</strong>
-            <span class="pr-kpi-sub">Ödenen: ${formatMoney(expensePaidTry, state)}</span>
+            <span class="pr-kpi-sub">${escapeHtml(tt('printFull.kpiExpenseSub', { amount: formatMoney(expensePaidTry, state) }))}</span>
           </div>
           <div class="pr-kpi-box">
-            <span class="pr-kpi-lbl">Net Tasarruf & Oran</span>
+            <span class="pr-kpi-lbl">${escapeHtml(tt('printFull.kpiNetSavings'))}</span>
             <strong class="pr-kpi-val ${netSavingsTry >= 0 ? 'is-income' : 'is-expense'}">${netSavingsTry >= 0 ? '+' : ''}${formatMoney(netSavingsTry, state)}</strong>
-            <span class="pr-kpi-sub">Tasarruf oranı: ${isPriv ? '••%' : `%${savingsRatePct}`}</span>
+            <span class="pr-kpi-sub">${escapeHtml(tt('printFull.kpiSavingsRateSub', { pct: pctText(savingsRatePct) }))}</span>
           </div>
           <div class="pr-kpi-box">
             <span class="pr-kpi-lbl">${escapeHtml(kpi4Label)}</span>
@@ -306,7 +310,7 @@
         ${debtAndCardHtml}
 
         <footer class="pr-footer">
-          <span>🔒 Bu rapor yalnızca yerel cihazınızdaki verilerden üretilmiştir · Hiçbir sunucuya gönderilmez.</span>
+          <span>${escapeHtml(tt('printFull.footerNote'))}</span>
           <span>Denkva v2</span>
         </footer>
       </article>

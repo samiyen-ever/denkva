@@ -4,9 +4,21 @@
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
+  function translateCatByNameOrObj(catOrName, state) {
+    if (!catOrName) return '';
+    if (typeof catOrName === 'object') {
+      return App.I18n ? App.I18n.translateCategoryName(catOrName) : catOrName.name || '';
+    }
+    const cats = (state && state.categories) || [];
+    const found = cats.find((c) => c.name === catOrName);
+    if (found && App.I18n) return App.I18n.translateCategoryName(found);
+    return catOrName;
+  }
+
   function buildPeriodComparisonStrip(state, lastRep) {
     if (!lastRep) return '';
     const { escapeHtml, formatMoney } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const snap = App.Hub.getSnapshot();
     const curPaid = snap.payments.paidTry;
     const prevPaid = Number(lastRep.paidTry) || 0;
@@ -22,35 +34,49 @@
 
     const expTrend =
       expDiff > 0
-        ? `Ödenen giderler geçen döneme (${escapeHtml(lastRep.label)}) göre <strong>+${formatMoney(expDiff, state)}</strong> arttı.`
+        ? tt('period.cmpExpUpHtml', { label: escapeHtml(lastRep.label), diff: formatMoney(expDiff, state) })
         : expDiff < 0
-        ? `Ödenen giderler geçen döneme (${escapeHtml(lastRep.label)}) göre <strong>${formatMoney(Math.abs(expDiff), state)}</strong> daha düşük.`
-        : `Ödenen giderler geçen dönem (${escapeHtml(lastRep.label)}) ile aynı seviyede.`;
+        ? tt('period.cmpExpDownHtml', { label: escapeHtml(lastRep.label), diff: formatMoney(Math.abs(expDiff), state) })
+        : tt('period.cmpExpSameHtml', { label: escapeHtml(lastRep.label) });
 
     const bufferLine =
       snap.bufferBalanceTry > 0
-        ? `Tampon Kavanozu şu an <strong>${formatMoney(snap.bufferBalanceTry, state)}</strong> koruma sağlıyor (bu dönem net: <strong>${snap.bufferPeriodNetTry >= 0 ? '+' : ''}${formatMoney(snap.bufferPeriodNetTry, state)}</strong>).`
-        : 'Tampon Kavanozu henüz boş; artan tutarlardan aktarım yaparak koruma oluşturabilirsin.';
+        ? tt('period.cmpBufPosHtml', {
+            bal: formatMoney(snap.bufferBalanceTry, state),
+            net: (snap.bufferPeriodNetTry >= 0 ? '+' : '') + formatMoney(snap.bufferPeriodNetTry, state),
+          })
+        : escapeHtml(tt('period.cmpBufEmpty'));
 
     const leakLine =
       curSmallTotal > 0 || prevSmallTotal > 0
-        ? `Küçük harcamalar bu dönem <strong>${formatMoney(curSmallTotal, state)}</strong> (${curSmall.length} kayıt)${
-            prevSmallTotal > 0 ? ` · Önceki dönem: ${formatMoney(prevSmallTotal, state)}` : ''
-          }${lastRep.topLeakTitle ? ` · Önceki en sık: <strong>${escapeHtml(lastRep.topLeakTitle)}</strong>` : ''}.`
-        : 'Eşik altında biriken belirgin bir sızıntı görünmüyor.';
+        ? `${tt('period.cmpLeakBaseHtml', { total: formatMoney(curSmallTotal, state), count: curSmall.length })}${
+            prevSmallTotal > 0 ? ` · ${escapeHtml(tt('period.cmpLeakPrev', { prev: formatMoney(prevSmallTotal, state) }))}` : ''
+          }${lastRep.topLeakTitle ? ` · ${tt('period.cmpLeakTopHtml', { title: escapeHtml(lastRep.topLeakTitle) })}` : ''}.`
+        : escapeHtml(tt('period.cmpLeakNone'));
 
     const catLine =
       curTopCat || lastRep.topCategoryName
-        ? `Baskın kategori: Bu dönem <strong>${escapeHtml(curTopCat ? curTopCat.name : 'Yok')}</strong> · Önceki dönem <strong>${escapeHtml(lastRep.topCategoryName || 'Yok')}</strong>.`
+        ? tt('period.cmpTopCatHtml', {
+            cur: escapeHtml(curTopCat ? translateCatByNameOrObj(curTopCat, state) : tt('common.none')),
+            prev: escapeHtml(lastRep.topCategoryName ? translateCatByNameOrObj(lastRep.topCategoryName, state) : tt('common.none')),
+          })
         : '';
 
     const inf = snap.inflationPulse;
     const inflationLine = inf
       ? `<div class="inflation-pulse-row">
-          🌡️ <strong>Kişisel Enflasyon Nabzı:</strong> Son dönem (${escapeHtml(inf.latestLabel)}) harcama sepetin önceki ${inf.comparedCount} dönem ortalamasına göre
-          <strong style="color:${inf.overallPct > 0 ? 'var(--danger)' : 'var(--success)'};">${inf.overallPct >= 0 ? '+' : ''}%${inf.overallPct}</strong> değişti${
+          🌡️ <strong>${escapeHtml(tt('period.inflationTitle'))}</strong> ${tt('period.inflationBodyHtml', {
+            latest: escapeHtml(inf.latestLabel),
+            count: inf.comparedCount,
+            color: inf.overallPct > 0 ? 'var(--danger)' : 'var(--success)',
+            pct: (inf.overallPct >= 0 ? '+' : '') + inf.overallPct,
+          })}${
             inf.topRisers.length > 0
-              ? ` · ${inf.topRisers.map((r) => `${escapeHtml(r.name)} <strong>+%${r.pct}</strong>`).join(', ')} arttı.`
+              ? ` · ${tt('period.inflationRisersHtml', {
+                  list: inf.topRisers
+                    .map((r) => `${escapeHtml(translateCatByNameOrObj(r.name, state))} <strong>+${escapeHtml(tt('appShell.pct', { pct: r.pct }))}</strong>`)
+                    .join(', '),
+                })}`
               : '.'
           }
         </div>`
@@ -59,8 +85,8 @@
     return `
       <details class="plan-guide-card" style="margin-top:0; margin-bottom:12px;">
         <summary class="plan-guide-summary" style="padding:10px 12px; font-size:0.84rem;">
-          <span>📊 Önceki Dönemle Kıyas & Sızıntı Özeti (${escapeHtml(lastRep.label)} vs. Şimdi)</span>
-          <span class="plan-guide-chevron">Aç / Kapat ▾</span>
+          <span>📊 ${escapeHtml(tt('period.cmpSummaryTitle', { label: lastRep.label }))}</span>
+          <span class="plan-guide-chevron">${escapeHtml(tt('plans.openClose'))} ▾</span>
         </summary>
         <div class="plan-guide-body" style="padding:0 12px 12px; gap:7px; font-size:0.8rem; color:var(--text-secondary);">
           ${inflationLine}
@@ -79,7 +105,10 @@
       return;
     }
     const { escapeHtml, formatMoney, formatDateTr } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+    const lang = App.I18n ? App.I18n.getLang() : 'tr';
     const curr = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
+    const currDisp = curr.code === 'TRY' ? tt('appShell.currTRY') : curr.label;
     const incReal =
       rep.incomeRealizationPct != null
         ? rep.incomeRealizationPct
@@ -93,11 +122,15 @@
         ? Math.round((rep.paidTry / rep.totalExpensesTry) * 100)
         : 0;
 
+    const topCatDisp = rep.topCategoryName
+      ? translateCatByNameOrObj(rep.topCategoryName, state)
+      : tt('common.unspecified');
+
     const printHtml = `<!DOCTYPE html>
-<html lang="tr">
+<html lang="${escapeHtml(lang)}">
 <head>
   <meta charset="UTF-8" />
-  <title>Denkva — ${escapeHtml(rep.label)} Dönem Özeti</title>
+  <title>${escapeHtml(tt('period.printTitle', { label: rep.label }))}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; margin: 28px; line-height: 1.5; }
     .header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 18px; }
@@ -116,22 +149,22 @@
 </head>
 <body>
   <div class="header">
-    <h1>Denkva — ${escapeHtml(rep.label)} Dönem Karnesi</h1>
-    <div class="meta">Kapanış: ${escapeHtml(formatDateTr(rep.closedAt))} · Birim: ${escapeHtml(curr.label)}</div>
+    <h1>${escapeHtml(tt('period.printHeading', { label: rep.label }))}</h1>
+    <div class="meta">${escapeHtml(tt('period.printMeta', { date: formatDateTr(rep.closedAt), curr: currDisp }))}</div>
   </div>
   <div class="grid">
-    <div class="box"><span>Alınan / Toplam Gelir</span><strong>${formatMoney(rep.receivedIncomeTry, state)} / ${formatMoney(rep.totalIncomeTry, state)} (%${incReal})</strong></div>
-    <div class="box"><span>Ödenen / Toplam Gider</span><strong>${formatMoney(rep.paidTry, state)} / ${formatMoney(rep.totalExpensesTry || rep.paidTry, state)} (%${payReal})</strong></div>
-    <div class="box"><span>Net Dönem Değişimi</span><strong>${rep.netChangeTry >= 0 ? '+' : ''}${formatMoney(rep.netChangeTry, state)}</strong></div>
-    <div class="box"><span>Dönem Sonu Tampon</span><strong>${formatMoney(rep.bufferBalanceTry || 0, state)}</strong></div>
+    <div class="box"><span>${escapeHtml(tt('overview.receivedTotalIncome'))}</span><strong>${formatMoney(rep.receivedIncomeTry, state)} / ${formatMoney(rep.totalIncomeTry, state)} (${escapeHtml(tt('appShell.pct', { pct: incReal }))})</strong></div>
+    <div class="box"><span>${escapeHtml(tt('period.paidTotalExpense'))}</span><strong>${formatMoney(rep.paidTry, state)} / ${formatMoney(rep.totalExpensesTry || rep.paidTry, state)} (${escapeHtml(tt('appShell.pct', { pct: payReal }))})</strong></div>
+    <div class="box"><span>${escapeHtml(tt('period.netChange'))}</span><strong>${rep.netChangeTry >= 0 ? '+' : ''}${formatMoney(rep.netChangeTry, state)}</strong></div>
+    <div class="box"><span>${escapeHtml(tt('period.endBuffer'))}</span><strong>${formatMoney(rep.bufferBalanceTry || 0, state)}</strong></div>
   </div>
   <table>
-    <tr><td>En Çok Tutan Kategori</td><td>${escapeHtml(rep.topCategoryName || 'Belirtilmedi')}${rep.topCategoryPct ? ' (%' + rep.topCategoryPct + ')' : ''}</td></tr>
-    <tr><td>Etiket Dağılımı (Zorunlu / Planlı / Keyfi)</td><td>%${rep.essentialPct || 0} / %${rep.plannedPct || 0} / %${rep.discretionaryPct || 0}</td></tr>
-    <tr><td>Kapanışta Sıradaki Ödemeler</td><td>${formatMoney(rep.upcomingTry || 0, state)}</td></tr>
-    <tr><td>Sızıntı / Küçük Harcama Toplamı</td><td>${formatMoney(rep.smallLeakTotalTry || 0, state)}${rep.topLeakTitle ? ' (' + escapeHtml(rep.topLeakTitle) + ')' : ''}</td></tr>
+    <tr><td>${escapeHtml(tt('period.topCategory'))}</td><td>${escapeHtml(topCatDisp)}${rep.topCategoryPct ? ' (' + escapeHtml(tt('appShell.pct', { pct: rep.topCategoryPct })) + ')' : ''}</td></tr>
+    <tr><td>${escapeHtml(tt('period.tagDistRow'))}</td><td>${escapeHtml(tt('appShell.pct', { pct: rep.essentialPct || 0 }))} / ${escapeHtml(tt('appShell.pct', { pct: rep.plannedPct || 0 }))} / ${escapeHtml(tt('appShell.pct', { pct: rep.discretionaryPct || 0 }))}</td></tr>
+    <tr><td>${escapeHtml(tt('period.upcomingAtClose'))}</td><td>${formatMoney(rep.upcomingTry || 0, state)}</td></tr>
+    <tr><td>${escapeHtml(tt('period.smallLeaksRow'))}</td><td>${formatMoney(rep.smallLeakTotalTry || 0, state)}${rep.topLeakTitle ? ' (' + escapeHtml(rep.topLeakTitle) + ')' : ''}</td></tr>
   </table>
-  <div class="foot">Denkva · Yerel Cihaz Raporu</div>
+  <div class="foot">${escapeHtml(tt('period.printFooter'))}</div>
 </body>
 </html>`;
 
@@ -151,6 +184,7 @@
     const state = App.Store.getState();
     const { escapeHtml, formatMoney, formatDateTr } = App.Utils;
     const { renderIcon } = App.Icons;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const history = state.periodHistory || [];
     const lastRep = history[0] || null;
     const backupInfo =
@@ -161,7 +195,7 @@
     const reminderHtml = backupInfo.message
       ? `<div class="backup-reminder-strip status-${backupInfo.level}">
           <span>${backupInfo.level === 'good' ? '✓' : '💾'} ${escapeHtml(backupInfo.message)}</span>
-          ${backupInfo.level === 'warning' ? '<button type="button" id="pc-quick-backup-btn" class="tag-reset-btn">Hemen Yedek Al</button>' : ''}
+          ${backupInfo.level === 'warning' ? `<button type="button" id="pc-quick-backup-btn" class="tag-reset-btn">${escapeHtml(tt('period.quickBackupBtn'))}</button>` : ''}
         </div>`
       : '';
 
@@ -169,10 +203,10 @@
       history.length === 0
         ? App.UI.renderEmptyState({
             iconName: 'calendar',
-            title: 'Henüz kapatılmış dönem yok',
-            desc: 'Dönem bittiğinde karneni kaydedip yeni döneme temiz başlayabilirsin.',
+            title: tt('period.emptyTitle'),
+            desc: tt('period.emptyDesc'),
             actionId: 'empty-close-period-btn',
-            actionLabel: 'İlk Dönemi Kapat',
+            actionLabel: tt('period.emptyAction'),
             compact: true,
           })
         : `<div class="list-stack" style="margin-top:10px;">
@@ -191,17 +225,20 @@
                     : rep.totalExpensesTry > 0
                     ? Math.round((rep.paidTry / rep.totalExpensesTry) * 100)
                     : 0;
+                const topCatDisp = rep.topCategoryName
+                  ? translateCatByNameOrObj(rep.topCategoryName, state)
+                  : '';
                 return `
                   <button type="button" class="period-report-row clickable" data-open-report="${rep.id}">
                     <div class="period-report-top">
                       <strong>${escapeHtml(rep.label)}</strong>
-                      <span class="period-open-cue">Kapanış: ${escapeHtml(formatDateTr(rep.closedAt))} · Detay / Yazdır ›</span>
+                      <span class="period-open-cue">${escapeHtml(tt('period.rowCue', { date: formatDateTr(rep.closedAt) }))}</span>
                     </div>
                     <div class="period-report-metrics">
-                      <span>Gelir: <strong style="color:var(--success);">${formatMoney(rep.receivedIncomeTry, state)}</strong>${incReal < 100 && rep.totalIncomeTry > 0 ? ` (%${incReal} alındı)` : ''}</span>
-                      <span>Gider: <strong style="color:var(--danger);">${formatMoney(rep.paidTry, state)}</strong>${payReal < 100 && rep.totalExpensesTry > 0 ? ` (%${payReal} ödendi)` : ''}</span>
-                      <span>Net: <strong style="color:${rep.netChangeTry >= 0 ? 'var(--success)' : 'var(--danger)'};">${rep.netChangeTry >= 0 ? '+' : ''}${formatMoney(rep.netChangeTry, state)}</strong></span>
-                      ${rep.topCategoryName ? `<span>En yüksek: <strong>${escapeHtml(rep.topCategoryName)}</strong></span>` : ''}
+                      <span>${escapeHtml(tt('period.rowIncome'))} <strong style="color:var(--success);">${formatMoney(rep.receivedIncomeTry, state)}</strong>${incReal < 100 && rep.totalIncomeTry > 0 ? escapeHtml(tt('period.pctReceived', { pct: incReal })) : ''}</span>
+                      <span>${escapeHtml(tt('period.rowExpense'))} <strong style="color:var(--danger);">${formatMoney(rep.paidTry, state)}</strong>${payReal < 100 && rep.totalExpensesTry > 0 ? escapeHtml(tt('period.pctPaid', { pct: payReal })) : ''}</span>
+                      <span>${escapeHtml(tt('period.rowNet'))} <strong style="color:${rep.netChangeTry >= 0 ? 'var(--success)' : 'var(--danger)'};">${rep.netChangeTry >= 0 ? '+' : ''}${formatMoney(rep.netChangeTry, state)}</strong></span>
+                      ${topCatDisp ? `<span>${escapeHtml(tt('period.rowTopCat'))} <strong>${escapeHtml(topCatDisp)}</strong></span>` : ''}
                     </div>
                   </button>
                 `;
@@ -212,15 +249,15 @@
     container.innerHTML = `
       <div class="card-header">
         <div>
-          <h2 class="card-title">${renderIcon('calendar', 18)} Dönem Kapat & Arşiv Karneleri</h2>
-          <p class="card-subtitle">Dönem kapanış karnesini arşivleyin, önceki dönemle kıyaslayın veya PDF olarak yazdırın.</p>
+          <h2 class="card-title">${renderIcon('calendar', 18)} ${escapeHtml(tt('period.sectionTitle'))}</h2>
+          <p class="card-subtitle">${escapeHtml(tt('period.sectionSub'))}</p>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" id="open-wrapped-story-btn" class="btn btn-secondary btn-sm">
-            ✨ Dönem Hikayeni İzle
+            ✨ ${escapeHtml(tt('period.watchStoryBtn'))}
           </button>
           <button type="button" id="open-period-close-btn" class="btn btn-primary btn-sm">
-            Dönemi Kapat
+            ${escapeHtml(tt('period.closePeriodBtn'))}
           </button>
         </div>
       </div>
@@ -233,7 +270,7 @@
     if (quickBkp) {
       quickBkp.addEventListener('click', () => {
         App.Backup.exportJson();
-        App.UI.showToast('JSON yedeği indirildi!');
+        App.UI.showToast(tt('period.jsonBackupToast'));
       });
     }
 
@@ -262,6 +299,7 @@
 
   function openPastPeriodDetailModal(rep, state) {
     const { escapeHtml, formatMoney, formatDateTr } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const incReal =
       rep.incomeRealizationPct != null
         ? rep.incomeRealizationPct
@@ -274,32 +312,35 @@
         : rep.totalExpensesTry > 0
         ? Math.round((rep.paidTry / rep.totalExpensesTry) * 100)
         : 0;
+    const topCatDisp = rep.topCategoryName
+      ? translateCatByNameOrObj(rep.topCategoryName, state)
+      : tt('common.none');
 
     const html = `
       <div class="form-grid">
-        <div class="hint-text">Kapanış Tarihi: <strong>${escapeHtml(formatDateTr(rep.closedAt))}</strong></div>
+        <div class="hint-text">${escapeHtml(tt('period.closedAtLabel'))} <strong>${escapeHtml(formatDateTr(rep.closedAt))}</strong></div>
         <div class="period-preview-box">
-          <div class="period-preview-row"><span>Alınan / Toplam Gelir</span><strong style="color:var(--success);">${formatMoney(rep.receivedIncomeTry, state)} / ${formatMoney(rep.totalIncomeTry, state)} (%${incReal})</strong></div>
-          <div class="period-preview-row"><span>Ödenen / Toplam Gider</span><strong style="color:var(--danger);">${formatMoney(rep.paidTry, state)} / ${formatMoney(rep.totalExpensesTry || rep.paidTry, state)} (%${payReal})</strong></div>
-          <div class="period-preview-row"><span>Kapanışta Sıradaki Ödemeler</span><strong>${formatMoney(rep.upcomingTry || 0, state)}</strong></div>
-          <div class="period-preview-row"><span>En Çok Tutan Kategori</span><strong>${escapeHtml(rep.topCategoryName || 'Yok')}${rep.topCategoryPct ? ' (%' + rep.topCategoryPct + ')' : ''}</strong></div>
-          <div class="period-preview-row"><span>Zorunlu / Planlı / Keyfi</span><strong>%${rep.essentialPct || 0} / %${rep.plannedPct || 0} / %${rep.discretionaryPct || 0}</strong></div>
-          <div class="period-preview-row"><span>Sızıntı / Küçük Harcamalar</span><strong>${formatMoney(rep.smallLeakTotalTry || 0, state)}${rep.topLeakTitle ? ' · ' + escapeHtml(rep.topLeakTitle) : ''}</strong></div>
-          <div class="period-preview-row"><span>Dönem Sonu Tampon</span><strong style="color:#0d9488;">${formatMoney(rep.bufferBalanceTry || 0, state)}</strong></div>
+          <div class="period-preview-row"><span>${escapeHtml(tt('overview.receivedTotalIncome'))}</span><strong style="color:var(--success);">${formatMoney(rep.receivedIncomeTry, state)} / ${formatMoney(rep.totalIncomeTry, state)} (${escapeHtml(tt('appShell.pct', { pct: incReal }))})</strong></div>
+          <div class="period-preview-row"><span>${escapeHtml(tt('period.paidTotalExpense'))}</span><strong style="color:var(--danger);">${formatMoney(rep.paidTry, state)} / ${formatMoney(rep.totalExpensesTry || rep.paidTry, state)} (${escapeHtml(tt('appShell.pct', { pct: payReal }))})</strong></div>
+          <div class="period-preview-row"><span>${escapeHtml(tt('period.upcomingAtClose'))}</span><strong>${formatMoney(rep.upcomingTry || 0, state)}</strong></div>
+          <div class="period-preview-row"><span>${escapeHtml(tt('period.topCategory'))}</span><strong>${escapeHtml(topCatDisp)}${rep.topCategoryPct ? ' (' + escapeHtml(tt('appShell.pct', { pct: rep.topCategoryPct })) + ')' : ''}</strong></div>
+          <div class="period-preview-row"><span>${escapeHtml(tt('period.tagShortRow'))}</span><strong>${escapeHtml(tt('appShell.pct', { pct: rep.essentialPct || 0 }))} / ${escapeHtml(tt('appShell.pct', { pct: rep.plannedPct || 0 }))} / ${escapeHtml(tt('appShell.pct', { pct: rep.discretionaryPct || 0 }))}</strong></div>
+          <div class="period-preview-row"><span>${escapeHtml(tt('period.smallLeaksShort'))}</span><strong>${formatMoney(rep.smallLeakTotalTry || 0, state)}${rep.topLeakTitle ? ' · ' + escapeHtml(rep.topLeakTitle) : ''}</strong></div>
+          <div class="period-preview-row"><span>${escapeHtml(tt('period.endBuffer'))}</span><strong style="color:#0d9488;">${formatMoney(rep.bufferBalanceTry || 0, state)}</strong></div>
           <div class="period-preview-row" style="border-top:1px solid var(--border-subtle); padding-top:8px;">
-            <span>Net Dönem Değişimi</span>
+            <span>${escapeHtml(tt('period.netChange'))}</span>
             <strong style="color:${rep.netChangeTry >= 0 ? 'var(--success)' : 'var(--danger)'};">
               ${rep.netChangeTry >= 0 ? '+' : ''}${formatMoney(rep.netChangeTry, state)}
             </strong>
           </div>
         </div>
         <div class="modal-actions" style="justify-content:space-between;">
-          <button type="button" id="rep-print-btn" class="btn btn-secondary btn-sm">🖨 Yazdır / PDF</button>
-          <button type="button" id="rep-detail-close" class="btn btn-primary btn-sm">Kapat</button>
+          <button type="button" id="rep-print-btn" class="btn btn-secondary btn-sm">🖨 ${escapeHtml(tt('period.printPdfBtn'))}</button>
+          <button type="button" id="rep-detail-close" class="btn btn-primary btn-sm">${escapeHtml(tt('common.close'))}</button>
         </div>
       </div>
     `;
-    App.UI.openModal(rep.label + ' — Dönem Karnesi', html, (root, close) => {
+    App.UI.openModal(tt('period.detailModalTitle', { label: rep.label }), html, (root, close) => {
       root.querySelector('#rep-detail-close').addEventListener('click', close);
       root.querySelector('#rep-print-btn').addEventListener('click', () => {
         printPeriodReport(rep, state);
@@ -309,6 +350,8 @@
 
   function openClosePeriodModal(state) {
     const { escapeHtml, formatMoney } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+    const intlLoc = App.I18n ? App.I18n.getIntlLocale() : 'tr-TR';
     const inc = App.Store.getIncomeStatusTotals();
     const pay = App.Store.getPaymentBreakdown();
     const totalExp = App.Store.getTotalExpensesTry();
@@ -329,7 +372,7 @@
     const payReal = totalExp > 0 ? Math.round((pay.paidTry / totalExp) * 100) : 0;
     const netTry = inc.receivedTry - pay.paidTry;
     const surplusTry = Math.max(0, pay.freeCashAfterUpcomingTry);
-    const defaultLabel = new Intl.DateTimeFormat('tr-TR', {
+    const defaultLabel = new Intl.DateTimeFormat(intlLoc, {
       month: 'long',
       year: 'numeric',
     }).format(new Date());
@@ -369,21 +412,21 @@
       celebrations.push({
         title: i.title,
         freedTry: Number(i.monthlyAmountTry) || 0,
-        kind: 'Taksit bitti',
+        kind: tt('period.celebInst'),
       });
     });
     finishingCardInst.forEach((ci) => {
       celebrations.push({
-        title: `${ci.title} taksidi`,
+        title: tt('period.celebCardTitle', { title: ci.title }),
         freedTry: Number(ci.monthlyAmountTry) || 0,
-        kind: 'Kart taksidi bitti',
+        kind: tt('period.celebCardInst'),
       });
     });
     clearedDebts.forEach((d) => {
       celebrations.push({
         title: d.title,
         freedTry: Number(d.monthlyPlannedTry) || 0,
-        kind: 'Borç kapandı',
+        kind: tt('period.celebDebt'),
       });
     });
 
@@ -403,15 +446,15 @@
         carryRecurringExpenseIds: wiz.carryRecurringExpenseIds,
         dropClearedDebts: true,
       });
-      App.UI.showToast('Dönem karnesi arşivlendi, yeni döneme geçildi!');
+      App.UI.showToast(tt('period.closedToast'));
       close();
     }
 
     function renderStep(root, close) {
       const stepIndicator = `
         <div class="wiz-steps">
-          <span class="wiz-step-pill ${wiz.step === 1 ? 'active' : 'done'}">1. Artan Nakit & Özet</span>
-          <span class="wiz-step-pill ${wiz.step === 2 ? 'active' : ''}">2. Devir & Kutlama</span>
+          <span class="wiz-step-pill ${wiz.step === 1 ? 'active' : 'done'}">${escapeHtml(tt('period.step1'))}</span>
+          <span class="wiz-step-pill ${wiz.step === 2 ? 'active' : ''}">${escapeHtml(tt('period.step2'))}</span>
         </div>
       `;
 
@@ -420,18 +463,18 @@
           surplusTry > 0
             ? `<div class="wiz-surplus-box">
                 <div style="font-weight:700; font-size:0.86rem; margin-bottom:6px;">
-                  Artan Serbest Nakit: <span style="color:var(--success);">${formatMoney(surplusTry, state)}</span> — Nereye yönlendirelim?
+                  ${tt('period.surplusPromptHtml', { amount: formatMoney(surplusTry, state) })}
                 </div>
                 <div class="wiz-radio-list">
                   <label class="wiz-radio-item">
                     <input type="radio" name="wiz-surplus" value="buffer" ${wiz.surplusAction === 'buffer' ? 'checked' : ''} />
-                    <span>🐷 Tampon Kavanozu'na aktar</span>
+                    <span>🐷 ${escapeHtml(tt('period.surplusBuffer'))}</span>
                   </label>
                   ${
                     goals.length > 0
                       ? `<label class="wiz-radio-item has-select">
                           <input type="radio" name="wiz-surplus" value="goal" ${wiz.surplusAction === 'goal' ? 'checked' : ''} />
-                          <span>🎯 Hedef Kavanozu'na aktar:</span>
+                          <span>🎯 ${escapeHtml(tt('period.surplusGoal'))}</span>
                           <select id="wiz-goal-sel" class="select wiz-inline-sel">
                             ${goals.map((g) => `<option value="${g.id}" ${g.id === wiz.surplusGoalId ? 'selected' : ''}>${escapeHtml(g.icon || '🎯')} ${escapeHtml(g.title)}</option>`).join('')}
                           </select>
@@ -442,7 +485,7 @@
                     activeDebts.length > 0
                       ? `<label class="wiz-radio-item has-select">
                           <input type="radio" name="wiz-surplus" value="debt" ${wiz.surplusAction === 'debt' ? 'checked' : ''} />
-                          <span>💳 Seçili Borca öde:</span>
+                          <span>💳 ${escapeHtml(tt('period.surplusDebt'))}</span>
                           <select id="wiz-debt-sel" class="select wiz-inline-sel">
                             ${activeDebts.map((d) => `<option value="${d.id}" ${d.id === wiz.surplusDebtId ? 'selected' : ''}>${escapeHtml(d.title)} (${formatMoney(d.remainingTry, state)})</option>`).join('')}
                           </select>
@@ -451,37 +494,41 @@
                   }
                   <label class="wiz-radio-item">
                     <input type="radio" name="wiz-surplus" value="carry" ${wiz.surplusAction === 'carry' ? 'checked' : ''} />
-                    <span>➡️ Yeni döneme nakit devret</span>
+                    <span>➡️ ${escapeHtml(tt('period.surplusCarry'))}</span>
                   </label>
                 </div>
               </div>`
-            : `<div class="hint-text" style="padding:4px 0;">Bu dönemden artan serbest nakit yok; doğrudan devir listesine geçebilirsiniz.</div>`;
+            : `<div class="hint-text" style="padding:4px 0;">${escapeHtml(tt('period.noSurplusHint'))}</div>`;
+
+        const ePct = totalExp > 0 ? Math.round((essentialTry / expBase) * 100) : 0;
+        const pPct = totalExp > 0 ? Math.round((plannedTry / expBase) * 100) : 0;
+        const dPct = totalExp > 0 ? Math.round((keyfiTry / expBase) * 100) : 0;
 
         root.innerHTML = `
           <div class="form-grid">
             ${stepIndicator}
             <div class="period-preview-box">
-              <div class="period-preview-row"><span>Alınan / Toplam Gelir</span><strong style="color:var(--success);">${formatMoney(inc.receivedTry, state)} / ${formatMoney(inc.totalTry, state)} (%${incReal})</strong></div>
-              <div class="period-preview-row"><span>Ödenen / Toplam Gider</span><strong style="color:var(--danger);">${formatMoney(pay.paidTry, state)} / ${formatMoney(totalExp, state)} (%${payReal})</strong></div>
-              <div class="period-preview-row"><span>En Baskın / Etiket</span><strong>${escapeHtml(topCat ? topCat.name : 'Yok')} · %${totalExp > 0 ? Math.round((essentialTry / expBase) * 100) : 0}Z / %${totalExp > 0 ? Math.round((plannedTry / expBase) * 100) : 0}P / %${totalExp > 0 ? Math.round((keyfiTry / expBase) * 100) : 0}K</strong></div>
+              <div class="period-preview-row"><span>${escapeHtml(tt('overview.receivedTotalIncome'))}</span><strong style="color:var(--success);">${formatMoney(inc.receivedTry, state)} / ${formatMoney(inc.totalTry, state)} (${escapeHtml(tt('appShell.pct', { pct: incReal }))})</strong></div>
+              <div class="period-preview-row"><span>${escapeHtml(tt('period.paidTotalExpense'))}</span><strong style="color:var(--danger);">${formatMoney(pay.paidTry, state)} / ${formatMoney(totalExp, state)} (${escapeHtml(tt('appShell.pct', { pct: payReal }))})</strong></div>
+              <div class="period-preview-row"><span>${escapeHtml(tt('period.topAndTags'))}</span><strong>${escapeHtml(topCat ? translateCatByNameOrObj(topCat, state) : tt('common.none'))} · ${escapeHtml(tt('appShell.pct', { pct: ePct }))}${escapeHtml(tt('period.tagShortE'))} / ${escapeHtml(tt('appShell.pct', { pct: pPct }))}${escapeHtml(tt('period.tagShortP'))} / ${escapeHtml(tt('appShell.pct', { pct: dPct }))}${escapeHtml(tt('period.tagShortD'))}</strong></div>
               <div class="period-preview-row" style="border-top:1px solid var(--border-subtle); padding-top:6px;">
-                <span>Net Dönem Değişimi</span>
+                <span>${escapeHtml(tt('period.netChange'))}</span>
                 <strong style="color:${netTry >= 0 ? 'var(--success)' : 'var(--danger)'};">${netTry >= 0 ? '+' : ''}${formatMoney(netTry, state)}</strong>
               </div>
             </div>
 
             <div class="field">
-              <label for="pc-label">Kapanan Dönem Adı</label>
+              <label for="pc-label">${escapeHtml(tt('period.closingLabel'))}</label>
               <input id="pc-label" class="input" type="text" required value="${escapeHtml(wiz.label)}" />
             </div>
 
             ${surplusHtml}
 
             <div class="modal-actions" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
-              <button type="button" id="wiz-cancel" class="btn btn-secondary btn-sm">İptal</button>
+              <button type="button" id="wiz-cancel" class="btn btn-secondary btn-sm">${escapeHtml(tt('common.cancel'))}</button>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" id="wiz-quick-done" class="btn btn-secondary btn-sm" title="Varsayılan devirlerle hemen kapat">Hızlı Kapat</button>
-                <button type="button" id="wiz-next" class="btn btn-primary btn-sm">Devir Listesi →</button>
+                <button type="button" id="wiz-quick-done" class="btn btn-secondary btn-sm" title="${escapeHtml(tt('period.quickCloseTitle'))}">${escapeHtml(tt('period.quickCloseBtn'))}</button>
+                <button type="button" id="wiz-next" class="btn btn-primary btn-sm">${escapeHtml(tt('period.nextStepBtn'))} →</button>
               </div>
             </div>
           </div>
@@ -532,8 +579,10 @@
                 .map(
                   (c) => `
                 <div class="wiz-celeb-badge">
-                  🎉 <strong>Tebrikler, ${escapeHtml(c.title)} bitti</strong>${
-                    c.freedTry > 0 ? ` — yeni dönemde aylık <strong>+${formatMoney(c.freedTry, state)}</strong> ferahladın!` : ' — yeni dönemden otomatik düşüldü!'
+                  🎉 ${
+                    c.freedTry > 0
+                      ? tt('period.celebFreedHtml', { title: escapeHtml(c.title), amount: formatMoney(c.freedTry, state) })
+                      : tt('period.celebDroppedHtml', { title: escapeHtml(c.title) })
                   }
                 </div>
               `
@@ -545,14 +594,14 @@
       const subsCheckHtml =
         activeSubs.length > 0
           ? `<div class="wiz-check-group">
-              <div class="item-meta" style="font-weight:700; margin-bottom:4px;">Yeni Döneme Taşınacak Abonelikler (${activeSubs.length})</div>
+              <div class="item-meta" style="font-weight:700; margin-bottom:4px;">${escapeHtml(tt('period.carrySubsTitle', { count: activeSubs.length }))}</div>
               ${activeSubs
                 .map(
                   (s) => `
                 <label class="wiz-check-row">
                   <input type="checkbox" data-wiz-sub="${s.id}" ${wiz.carrySubIds.includes(s.id) ? 'checked' : ''} />
                   <span>${escapeHtml(s.name)}</span>
-                  <strong>${formatMoney(s.amountTry, state)}${s.billingCycle === 'yearly' ? '<span class="wiz-cycle-tag">(Yıllık)</span>' : ''}</strong>
+                  <strong>${formatMoney(s.amountTry, state)}${s.billingCycle === 'yearly' ? `<span class="wiz-cycle-tag">(${escapeHtml(tt('subs.cycleYearly'))})</span>` : ''}</strong>
                 </label>
               `
                 )
@@ -563,13 +612,13 @@
       const instCheckHtml =
         continuingInst.length > 0
           ? `<div class="wiz-check-group">
-              <div class="item-meta" style="font-weight:700; margin-bottom:4px;">Devam Eden Sabit Gider & Taksitler (${continuingInst.length})</div>
+              <div class="item-meta" style="font-weight:700; margin-bottom:4px;">${escapeHtml(tt('period.carryInstTitle', { count: continuingInst.length }))}</div>
               ${continuingInst
                 .map(
                   (i) => `
                 <label class="wiz-check-row">
                   <input type="checkbox" data-wiz-inst="${i.id}" ${wiz.carryInstIds.includes(i.id) ? 'checked' : ''} />
-                  <span>${escapeHtml(i.title)} ${i.type === 'installment' ? `(Kalan: ${Math.max(0, (Number(i.remainingMonths) || 0) - 1)} ay)` : '(Sabit)'}</span>
+                  <span>${escapeHtml(i.title)} ${escapeHtml(i.type === 'installment' ? tt('period.instRemMonths', { n: Math.max(0, (Number(i.remainingMonths) || 0) - 1) }) : tt('period.fixedParen'))}</span>
                   <strong>${formatMoney(i.monthlyAmountTry, state)}</strong>
                 </label>
               `
@@ -581,7 +630,7 @@
       const cardInstCheckHtml =
         continuingCardInst.length > 0
           ? `<div class="wiz-check-group">
-              <div class="item-meta" style="font-weight:700; margin-bottom:4px;">Devam Eden Kredi Kartı Taksitleri (${continuingCardInst.length})</div>
+              <div class="item-meta" style="font-weight:700; margin-bottom:4px;">${escapeHtml(tt('period.carryCardInstTitle', { count: continuingCardInst.length }))}</div>
               ${continuingCardInst
                 .map((ci) => {
                   const card = App.Store.getAccountById ? App.Store.getAccountById(ci.accountId) : null;
@@ -590,7 +639,7 @@
                     <label class="wiz-check-row">
                       <input type="checkbox" data-wiz-cc-inst="${ci.id}" ${wiz.carryCardInstIds.includes(ci.id) ? 'checked' : ''} />
                       <span>💳 ${escapeHtml(ci.title)}${card ? ` (${escapeHtml(card.name)})` : ''} · <strong>${nextNum}/${ci.installmentCount}</strong></span>
-                      <strong>${formatMoney(ci.monthlyAmountTry, state)}/ay</strong>
+                      <strong>${formatMoney(ci.monthlyAmountTry, state)}${escapeHtml(tt('common.perMonth'))}</strong>
                     </label>
                   `;
                 })
@@ -601,7 +650,7 @@
       const recurringExpCheckHtml =
         recurringExpenses.length > 0
           ? `<div class="wiz-check-group">
-              <div class="item-meta" style="font-weight:700; margin-bottom:4px;">Yeni Döneme Taşınacak Tekrarlayan Giderler (${recurringExpenses.length})</div>
+              <div class="item-meta" style="font-weight:700; margin-bottom:4px;">${escapeHtml(tt('period.carryRecExpTitle', { count: recurringExpenses.length }))}</div>
               ${recurringExpenses
                 .map(
                   (e) => `
@@ -628,21 +677,21 @@
           <div class="form-grid" style="gap:6px; font-size:0.82rem; color:var(--text-secondary);">
             <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
               <input id="pc-clear-exp" type="checkbox" ${wiz.clearExpenses ? 'checked' : ''} />
-              Yeni dönem için harcama listesini temizle
+              ${escapeHtml(tt('period.optClearExp'))}
             </label>
             <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
               <input id="pc-reset-pay" type="checkbox" ${wiz.resetPayments ? 'checked' : ''} />
-              Devreden abonelik ve sabit giderleri "Sıradaki" yap
+              ${escapeHtml(tt('period.optResetPay'))}
             </label>
             <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
               <input id="pc-reset-inc" type="checkbox" ${wiz.resetIncomeStatus ? 'checked' : ''} />
-              Gelirleri yeni dönem için "Bekleniyor" yap
+              ${escapeHtml(tt('period.optResetInc'))}
             </label>
           </div>
 
           <div class="modal-actions" style="justify-content:space-between;">
-            <button type="button" id="wiz-back" class="btn btn-secondary btn-sm">← Geri</button>
-            <button type="button" id="wiz-finish" class="btn btn-primary btn-sm">✓ Karneyi Kaydet & Başlat</button>
+            <button type="button" id="wiz-back" class="btn btn-secondary btn-sm">← ${escapeHtml(tt('period.backBtn'))}</button>
+            <button type="button" id="wiz-finish" class="btn btn-primary btn-sm">✓ ${escapeHtml(tt('period.finishBtn'))}</button>
           </div>
         </div>
       `;
@@ -696,7 +745,7 @@
       root.querySelector('#wiz-finish').addEventListener('click', () => commitClose(close));
     }
 
-    App.UI.openModal('Yeni Dönem Devir Sihirbazı', '<div id="wiz-root"></div>', (root, close) => {
+    App.UI.openModal(tt('period.wizModalTitle'), '<div id="wiz-root"></div>', (root, close) => {
       renderStep(root, close);
     });
   }

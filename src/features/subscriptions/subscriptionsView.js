@@ -1,211 +1,149 @@
 /* ==========================================================================
-   Denkva v2 - Gelişmiş Abonelik Yönetimi & Harici Plan Kataloğu Modülü
-   - data/subscription-catalog.json (Network-First + çevrimdışı fallback)
-   - Çoklu plan çipleri, canlı döviz dönüşümü, Deneme/Duraklatıldı, Ortak Paket
-   - Ödendi/Gidere İşle (mükerrer korumalı), Fiyat Güncelle & .ics Takvim
+   Denkva v2 - Gelişmiş Abonelik Yönetimi & Bölgesel Plan Kataloğu (TR/Global/RU)
+   - data/subscription-catalog.json (Network-First + bölgesel TR/GLOBAL/RU)
+   - Tam i18n (TR · EN · RU), canlı TRY/USD/EUR/RUB dönüşümü
+   - Temiz satır içi SVG ikonlar (sıfır gri emoji karesi)
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
-  const SERVICE_CATEGORIES = ['Eğlence', 'Yapay Zeka', 'Müzik', 'Bulut', 'Oyun', 'Yaşam', 'Diğer'];
+  const SERVICE_CATEGORIES = ['Eğlence', 'Yapay Zeka', 'Müzik', 'Bulut', 'Oyun', 'Yaşam', 'İletişim', 'Diğer'];
 
-  // Yerel file:// veya ilk yükleme anı için hafif yerleşik yedek katalog
   const FALLBACK_CATALOG = {
     updatedAt: '2026-12',
-    updatedLabel: 'Aralık 2026',
-    note: 'Referans TR fiyatları · Aralık 2026 (düzenlenebilir)',
-    services: [
-      {
-        id: 'svc_youtube',
-        name: 'YouTube',
-        category: 'Eğlence',
-        color: '#ff0000',
-        short: 'YT',
-        keywords: 'youtube premium video müzik google',
-        plans: [
-          { id: 'yt_lite', name: 'Premium Lite', amount: 79.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'yt_student', name: 'Öğrenci', amount: 79.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'yt_ind', name: 'Bireysel', amount: 119.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'yt_family', name: 'Aile', amount: 239.99, currency: 'TRY', cycle: 'monthly', sharedDefault: 6 },
-          { id: 'yt_yearly', name: 'Bireysel Yıllık', amount: 1199.99, currency: 'TRY', cycle: 'yearly' },
+    regions: {
+      TR: {
+        label: 'TR',
+        note: {
+          tr: 'Referans TR fiyatları · Aralık 2026 (düzenlenebilir)',
+          en: 'Turkey reference prices · Dec 2026 (editable)',
+          ru: 'Справочные цены TR · Декабрь 2026 (редактируемо)',
+        },
+        services: [
+          {
+            id: 'svc_youtube', name: 'YouTube', category: 'Eğlence', color: '#ff0000', short: 'YT',
+            keywords: 'youtube premium video müzik google',
+            plans: [
+              { id: 'yt_lite', name: 'Premium Lite', amount: 79.99, currency: 'TRY', cycle: 'monthly' },
+              { id: 'yt_student', name: 'Öğrenci', amount: 79.99, currency: 'TRY', cycle: 'monthly' },
+              { id: 'yt_ind', name: 'Bireysel', amount: 119.99, currency: 'TRY', cycle: 'monthly' },
+              { id: 'yt_family', name: 'Aile', amount: 239.99, currency: 'TRY', cycle: 'monthly', sharedDefault: 6 },
+              { id: 'yt_yearly', name: 'Bireysel Yıllık', amount: 1199.99, currency: 'TRY', cycle: 'yearly' },
+            ],
+          },
+          {
+            id: 'svc_gemini', name: 'Gemini (Google AI)', category: 'Yapay Zeka', color: '#4285f4', short: 'GM',
+            keywords: 'gemini google ai',
+            plans: [
+              { id: 'gm_plus', name: 'Google AI Plus', amount: 199.99, currency: 'TRY', cycle: 'monthly' },
+              { id: 'gm_pro', name: 'Google AI Pro', amount: 869.99, currency: 'TRY', cycle: 'monthly' },
+              { id: 'gm_ultra5', name: 'Google AI Ultra 5x', amount: 4749.99, currency: 'TRY', cycle: 'monthly' },
+              { id: 'gm_ultra20', name: 'Google AI Ultra 20x', amount: 8999.99, currency: 'TRY', cycle: 'monthly' },
+            ],
+          },
+          {
+            id: 'svc_chatgpt', name: 'ChatGPT', category: 'Yapay Zeka', color: '#10a37f', short: 'GP',
+            keywords: 'chatgpt openai ai',
+            plans: [
+              { id: 'gpt_plus_usd', name: 'Plus (Canlı Kur)', amount: 20, currency: 'USD', cycle: 'monthly' },
+              { id: 'gpt_plus_appstore', name: 'Plus (App Store TR)', amount: 999.99, currency: 'TRY', cycle: 'monthly' },
+              { id: 'gpt_pro', name: 'Pro', amount: 200, currency: 'USD', cycle: 'monthly' },
+            ],
+          },
+          {
+            id: 'svc_custom', name: 'Özel / Diğer Abonelik', category: 'Diğer', color: '#6366f1', short: '+', isCustom: true,
+            keywords: 'custom özel', plans: [],
+          },
         ],
       },
-      {
-        id: 'svc_gemini',
-        name: 'Gemini (Google AI)',
-        category: 'Yapay Zeka',
-        color: '#4285f4',
-        short: 'GM',
-        keywords: 'gemini google ai yapay zeka ultra pro plus',
-        plans: [
-          { id: 'gm_plus', name: 'Google AI Plus', amount: 199.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'gm_pro', name: 'Google AI Pro', amount: 869.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'gm_ultra5', name: 'Google AI Ultra 5x', amount: 4749.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'gm_ultra20', name: 'Google AI Ultra 20x', amount: 8999.99, currency: 'TRY', cycle: 'monthly' },
+      GLOBAL: {
+        label: 'Global',
+        note: {
+          tr: 'Global USD referans fiyatları · Aralık 2026 (düzenlenebilir)',
+          en: 'Global USD reference prices · Dec 2026 (editable)',
+          ru: 'Глобальные цены в USD · Декабрь 2026 (редактируемо)',
+        },
+        services: [
+          {
+            id: 'gl_youtube', name: 'YouTube Premium', category: 'Eğlence', color: '#ff0000', short: 'YT',
+            keywords: 'youtube premium',
+            plans: [
+              { id: 'gl_yt_ind', name: 'Individual', amount: 13.99, currency: 'USD', cycle: 'monthly' },
+              { id: 'gl_yt_fam', name: 'Family', amount: 22.99, currency: 'USD', cycle: 'monthly', sharedDefault: 6 },
+            ],
+          },
+          {
+            id: 'gl_custom', name: 'Custom Subscription', category: 'Diğer', color: '#6366f1', short: '+', isCustom: true,
+            keywords: 'custom', plans: [],
+          },
         ],
       },
-      {
-        id: 'svc_chatgpt',
-        name: 'ChatGPT',
-        category: 'Yapay Zeka',
-        color: '#10a37f',
-        short: 'GP',
-        keywords: 'chatgpt openai yapay zeka plus pro',
-        plans: [
-          { id: 'gpt_plus_usd', name: 'Plus (Canlı Kur)', amount: 20, currency: 'USD', cycle: 'monthly' },
-          { id: 'gpt_plus_appstore', name: 'Plus (App Store TR)', amount: 999.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'gpt_pro', name: 'Pro', amount: 200, currency: 'USD', cycle: 'monthly' },
+      RU: {
+        label: 'RU',
+        note: {
+          tr: 'Rusya referans fiyatları · Aralık 2026 (düzenlenebilir)',
+          en: 'Russia reference prices · Dec 2026 (editable)',
+          ru: 'Справочные цены РФ · Декабрь 2026 (редактируемо)',
+        },
+        services: [
+          {
+            id: 'ru_yandex_plus', name: 'Яндекс Плюс', category: 'Eğlence', color: '#7c3aed', short: 'Я+',
+            keywords: 'яндекс плюс yandex',
+            plans: [{ id: 'ru_yp_mo', name: 'Плюс (до 4 чел.)', amount: 399, currency: 'RUB', cycle: 'monthly', sharedDefault: 4 }],
+          },
+          {
+            id: 'ru_custom', name: 'Своя подписка', category: 'Diğer', color: '#6366f1', short: '+', isCustom: true,
+            keywords: 'своя custom', plans: [],
+          },
         ],
       },
-      {
-        id: 'svc_claude',
-        name: 'Claude',
-        category: 'Yapay Zeka',
-        color: '#d97757',
-        short: 'CL',
-        keywords: 'claude anthropic yapay zeka pro max',
-        plans: [
-          { id: 'cl_pro', name: 'Pro', amount: 20, currency: 'USD', cycle: 'monthly' },
-          { id: 'cl_max', name: 'Max', amount: 100, currency: 'USD', cycle: 'monthly' },
-        ],
-      },
-      {
-        id: 'svc_spotify',
-        name: 'Spotify',
-        category: 'Müzik',
-        color: '#1db954',
-        short: 'SP',
-        keywords: 'spotify müzik podcast duo aile öğrenci',
-        plans: [
-          { id: 'sp_student', name: 'Öğrenci', amount: 60, currency: 'TRY', cycle: 'monthly' },
-          { id: 'sp_ind', name: 'Bireysel', amount: 115, currency: 'TRY', cycle: 'monthly' },
-          { id: 'sp_duo', name: 'Duo', amount: 159, currency: 'TRY', cycle: 'monthly', sharedDefault: 2 },
-          { id: 'sp_family', name: 'Aile', amount: 199, currency: 'TRY', cycle: 'monthly', sharedDefault: 6 },
-        ],
-      },
-      {
-        id: 'svc_netflix',
-        name: 'Netflix',
-        category: 'Eğlence',
-        color: '#e50914',
-        short: 'NF',
-        keywords: 'netflix dizi film temel standart özel premium',
-        plans: [
-          { id: 'nf_basic', name: 'Temel', amount: 259.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'nf_std', name: 'Standart', amount: 389.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'nf_prem', name: 'Özel / Premium', amount: 499.99, currency: 'TRY', cycle: 'monthly', sharedDefault: 4 },
-        ],
-      },
-      {
-        id: 'svc_prime',
-        name: 'Amazon Prime',
-        category: 'Eğlence',
-        color: '#00a8e1',
-        short: 'AP',
-        keywords: 'amazon prime video kargo alışveriş',
-        plans: [{ id: 'ap_monthly', name: 'Aylık', amount: 99.9, currency: 'TRY', cycle: 'monthly' }],
-      },
-      {
-        id: 'svc_disney',
-        name: 'Disney+',
-        category: 'Eğlence',
-        color: '#113ccf',
-        short: 'D+',
-        keywords: 'disney plus dizi film reklamlı reklamsız',
-        plans: [
-          { id: 'dp_ads', name: 'Reklamlı', amount: 249.9, currency: 'TRY', cycle: 'monthly' },
-          { id: 'dp_noads', name: 'Reklamsız', amount: 449.9, currency: 'TRY', cycle: 'monthly' },
-          { id: 'dp_ads_yr', name: 'Reklamlı Yıllık', amount: 2499, currency: 'TRY', cycle: 'yearly' },
-          { id: 'dp_noads_yr', name: 'Reklamsız Yıllık', amount: 4499, currency: 'TRY', cycle: 'yearly' },
-        ],
-      },
-      {
-        id: 'svc_hbomax',
-        name: 'HBO Max (eski BluTV)',
-        category: 'Eğlence',
-        color: '#7c3aed',
-        short: 'HB',
-        keywords: 'hbo max blutv dizi film standart özel',
-        plans: [
-          { id: 'hbo_basic', name: 'Reklamlı Temel', amount: 199.9, currency: 'TRY', cycle: 'monthly' },
-          { id: 'hbo_std', name: 'Standart', amount: 259.9, currency: 'TRY', cycle: 'monthly' },
-          { id: 'hbo_prem', name: 'Özel', amount: 349.9, currency: 'TRY', cycle: 'monthly' },
-        ],
-      },
-      {
-        id: 'svc_apple_music',
-        name: 'Apple Music',
-        category: 'Müzik',
-        color: '#fa243c',
-        short: 'AM',
-        keywords: 'apple music müzik öğrenci bireysel aile',
-        plans: [
-          { id: 'am_student', name: 'Öğrenci', amount: 49.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'am_ind', name: 'Bireysel', amount: 89.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'am_family', name: 'Aile', amount: 149.99, currency: 'TRY', cycle: 'monthly', sharedDefault: 6 },
-        ],
-      },
-      {
-        id: 'svc_icloud',
-        name: 'iCloud+',
-        category: 'Bulut',
-        color: '#0ea5e9',
-        short: 'iC',
-        keywords: 'icloud apple depolama bulut yedek',
-        plans: [
-          { id: 'ic_50', name: '50 GB', amount: 49.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'ic_200', name: '200 GB', amount: 169.99, currency: 'TRY', cycle: 'monthly' },
-          { id: 'ic_2tb', name: '2 TB', amount: 549.99, currency: 'TRY', cycle: 'monthly', sharedDefault: 5 },
-        ],
-      },
-      {
-        id: 'svc_google_one',
-        name: 'Google One',
-        category: 'Bulut',
-        color: '#1a73e8',
-        short: 'G1',
-        keywords: 'google one drive depolama bulut 100 gb',
-        plans: [{ id: 'g1_100', name: 'Basic 100 GB', amount: 84.99, currency: 'TRY', cycle: 'monthly' }],
-      },
-      {
-        id: 'svc_gamepass',
-        name: 'Xbox Game Pass',
-        category: 'Oyun',
-        color: '#107c10',
-        short: 'XB',
-        keywords: 'xbox game pass oyun pc ultimate essential premium',
-        plans: [
-          { id: 'gp_ess', name: 'Essential', amount: 269, currency: 'TRY', cycle: 'monthly' },
-          { id: 'gp_prem', name: 'Premium', amount: 409, currency: 'TRY', cycle: 'monthly' },
-          { id: 'gp_pc', name: 'PC Game Pass', amount: 419, currency: 'TRY', cycle: 'monthly' },
-          { id: 'gp_ult', name: 'Ultimate', amount: 529, currency: 'TRY', cycle: 'monthly' },
-        ],
-      },
-      {
-        id: 'svc_custom',
-        name: 'Özel / Diğer Abonelik',
-        category: 'Diğer',
-        color: '#6366f1',
-        short: '+',
-        isCustom: true,
-        keywords: 'özel diğer internet gsm telefon spor salonu kira aidat dergi',
-        plans: [],
-      },
-    ],
+    },
   };
 
   let catalogData = FALLBACK_CATALOG;
   let catalogLoadedFromNetwork = false;
   let catalogFetchStarted = false;
   let lastMountContainer = null;
+  let manualRegionOverride = null; // null = follow active language ('TR' | 'GLOBAL' | 'RU')
 
-  // Sekme içi filtre & sıralama durumu
   const uiFilter = {
-    status: 'all', // 'all' | 'active' | 'trial' | 'paused'
-    facet: 'all', // 'all' | 'cat:<name>' | 'acc:<id>'
-    sort: 'upcoming', // 'upcoming' | 'expensive' | 'alpha'
+    status: 'all',
+    facet: 'all',
+    sort: 'upcoming',
     catalogQuery: '',
   };
+
+  function tr(key, params) {
+    return App.I18n ? App.I18n.t(key, params) : key;
+  }
+
+  function getActiveRegion() {
+    if (manualRegionOverride && ['TR', 'GLOBAL', 'RU'].includes(manualRegionOverride)) {
+      return manualRegionOverride;
+    }
+    const lang = App.I18n ? App.I18n.getLang() : 'tr';
+    if (lang === 'ru') return 'RU';
+    if (lang === 'en') return 'GLOBAL';
+    return 'TR';
+  }
+
+  function getRegionBlock() {
+    const regKey = getActiveRegion();
+    if (catalogData && catalogData.regions && catalogData.regions[regKey]) {
+      return catalogData.regions[regKey];
+    }
+    if (catalogData && Array.isArray(catalogData.services)) {
+      return { label: 'TR', note: catalogData.note || '', services: catalogData.services };
+    }
+    return FALLBACK_CATALOG.regions.TR;
+  }
+
+  function getRegionNote(block) {
+    if (!block || !block.note) return '';
+    if (typeof block.note === 'string') return block.note;
+    const lang = App.I18n ? App.I18n.getLang() : 'tr';
+    return block.note[lang] || block.note.en || block.note.tr || '';
+  }
 
   function ensureCatalogLoaded() {
     if (catalogFetchStarted || typeof fetch !== 'function') return;
@@ -214,7 +152,7 @@
     fetch('./data/subscription-catalog.json', { cache: 'no-cache' })
       .then((res) => (res && res.ok ? res.json() : null))
       .then((json) => {
-        if (json && Array.isArray(json.services) && json.services.length > 0) {
+        if (json && (json.regions || Array.isArray(json.services))) {
           catalogData = json;
           catalogLoadedFromNetwork = true;
           if (lastMountContainer && lastMountContainer.isConnected) {
@@ -223,24 +161,27 @@
         }
       })
       .catch(() => {
-        // Çevrimdışında yerleşik yedek katalog sorunsuz çalışır
+        // Çevrimdışında yedek katalog çalışır
       });
   }
 
   function formatCycleLabel(cycle) {
-    if (cycle === 'yearly') return 'Yıllık';
-    if (cycle === 'quarterly') return '3 Aylık';
-    return 'Aylık';
+    if (cycle === 'yearly') return tr('subs.cycleYearly');
+    if (cycle === 'quarterly') return tr('subs.cycleQuarterly');
+    return tr('subs.cycleMonthly');
   }
 
   function formatNativeShort(amount, currency) {
     const val = Number(amount) || 0;
-    const sym = currency === 'USD' ? '$' : currency === 'EUR' ? '€' : '₺';
-    const numStr = val.toLocaleString('tr-TR', {
+    const locale = App.I18n ? App.I18n.getIntlLocale() : 'tr-TR';
+    const numStr = val.toLocaleString(locale, {
       minimumFractionDigits: val % 1 === 0 ? 0 : 2,
       maximumFractionDigits: 2,
     });
-    return currency === 'TRY' ? `${numStr} ₺` : `${sym}${numStr}`;
+    if (currency === 'USD') return `$${numStr}`;
+    if (currency === 'EUR') return `€${numStr}`;
+    if (currency === 'RUB') return `${numStr} ₽`;
+    return `${numStr} ₺`;
   }
 
   function daysUntilIso(isoDate) {
@@ -252,17 +193,34 @@
     return Math.ceil((target - today) / 86400000);
   }
 
+  function getLocalizedMonthNames(short) {
+    const locale = App.I18n ? App.I18n.getIntlLocale() : 'tr-TR';
+    const fmt = new Intl.DateTimeFormat(locale, { month: short ? 'short' : 'long' });
+    const out = [];
+    for (let m = 0; m < 12; m++) {
+      out.push(fmt.format(new Date(2026, m, 1)));
+    }
+    return out;
+  }
+
+  function translateCat(catKey) {
+    return App.I18n ? App.I18n.translateSubCategory(catKey) : catKey;
+  }
+
   function buildCatalogCardsHtml(state) {
     const { escapeHtml } = App.Utils;
+    const { renderIcon } = App.Icons;
+    const block = getRegionBlock();
     const q = (uiFilter.catalogQuery || '').trim().toLowerCase();
-    const services = (catalogData && Array.isArray(catalogData.services) ? catalogData.services : []).filter((svc) => {
+    const services = (block && Array.isArray(block.services) ? block.services : []).filter((svc) => {
       if (!q) return true;
-      const hay = `${svc.name} ${svc.category || ''} ${svc.keywords || ''}`.toLowerCase();
+      const catLoc = translateCat(svc.category || 'Diğer');
+      const hay = `${svc.name} ${svc.category || ''} ${catLoc} ${svc.keywords || ''}`.toLowerCase();
       return hay.includes(q);
     });
 
     if (services.length === 0) {
-      return `<div class="hint-text" style="grid-column:1/-1; padding:14px 4px;">"${escapeHtml(uiFilter.catalogQuery)}" ile eşleşen servis bulunamadı. Özel Abonelik kartından kendin ekleyebilirsin.</div>`;
+      return `<div class="hint-text" style="grid-column:1/-1; padding:14px 4px;">${escapeHtml(tr('subs.catalogNoMatch', { q: uiFilter.catalogQuery }))}</div>`;
     }
 
     const subs = state.subscriptions || [];
@@ -273,8 +231,9 @@
         const planCount = Array.isArray(svc.plans) ? svc.plans.length : 0;
         const isAdded = addedSvcIds.has(svc.id);
         const countBadge = svc.isCustom
-          ? 'Özel şablon'
-          : `${planCount} plan`;
+          ? tr('subs.customTemplate')
+          : tr('subs.planCount', { count: planCount });
+        const displayName = svc.isCustom ? tr('subs.addCustom') : svc.name;
         return `
           <button
             type="button"
@@ -284,14 +243,14 @@
           >
             <div class="catalog-card-top">
               <span class="sub-avatar sm" style="background:${escapeHtml(svc.color || '#6366f1')};">
-                ${escapeHtml(svc.short || 'AB')}
+                ${svc.isCustom ? renderIcon('plus', 15) : escapeHtml(svc.short || tr('subsExtra.defaultShort'))}
               </span>
               <div style="min-width:0; flex:1; text-align:left;">
-                <div class="catalog-name">${escapeHtml(svc.name)}</div>
+                <div class="catalog-name">${escapeHtml(displayName)}</div>
                 <div class="catalog-meta-row">
-                  <span class="catalog-cat-tag">${escapeHtml(svc.category || 'Diğer')}</span>
+                  <span class="catalog-cat-tag">${escapeHtml(translateCat(svc.category || 'Diğer'))}</span>
                   <span class="catalog-plan-pill">${escapeHtml(countBadge)}</span>
-                  ${isAdded ? '<span class="catalog-added-dot" title="Listende mevcut">✓</span>' : ''}
+                  ${isAdded ? `<span class="catalog-added-dot" title="${escapeHtml(tr('common.active'))}">${renderIcon('check', 13)}</span>` : ''}
                 </div>
               </div>
             </div>
@@ -305,19 +264,25 @@
     const grid = container.querySelector('#sub-catalog-grid');
     if (!grid) return;
     const state = App.Store.getState();
+    const block = getRegionBlock();
     grid.innerHTML = buildCatalogCardsHtml(state);
     const noteEl = container.querySelector('#sub-catalog-note');
-    if (noteEl && catalogData && catalogData.note) {
-      noteEl.textContent = catalogData.note;
+    if (noteEl) {
+      noteEl.textContent = getRegionNote(block);
     }
+    const activeReg = getActiveRegion();
+    container.querySelectorAll('[data-catalog-region]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.catalogRegion === activeReg);
+    });
     bindCatalogButtons(container);
   }
 
   function bindCatalogButtons(container) {
+    const block = getRegionBlock();
     container.querySelectorAll('[data-action="open-catalog-service"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const svcId = btn.dataset.svcId;
-        const svc = (catalogData.services || []).find((x) => x.id === svcId);
+        const svc = (block.services || []).find((x) => x.id === svcId);
         if (!svc || svc.isCustom) {
           openSubscriptionModal(null, null);
         } else {
@@ -387,7 +352,6 @@
       };
     });
 
-    // Filtreleme
     const filteredSubs = enrichedSubs.filter((s) => {
       if (uiFilter.status !== 'all' && s.status !== uiFilter.status) return false;
       if (uiFilter.facet.startsWith('cat:')) {
@@ -400,33 +364,31 @@
       return true;
     });
 
-    // Sıralama
+    const locale = App.I18n ? App.I18n.getIntlLocale() : 'tr-TR';
     filteredSubs.sort((a, b) => {
       if (uiFilter.sort === 'expensive') {
         return b.monthlyTry - a.monthlyTry || b.myCycleTry - a.myCycleTry;
       }
       if (uiFilter.sort === 'alpha') {
-        return a.name.localeCompare(b.name, 'tr');
+        return a.name.localeCompare(b.name, locale);
       }
-      // Yaklaşan ödeme (aktif & deneme üstte, duraklatılan altta)
       const rank = (st) => (st === 'paused' ? 2 : st === 'trial' ? 0 : 1);
       if (rank(a.status) !== rank(b.status)) return rank(a.status) - rank(b.status);
       return a.sortDays - b.sortDays;
     });
 
-    // Kategori dağılım çubuğu
     const catBarHtml =
       subSum.categoryBreakdown && subSum.categoryBreakdown.length > 0
         ? `<div class="sub-cat-dist-card">
             <div class="sub-cat-dist-head">
-              <span>Kategori Dağılımı (Aylık Normalize)</span>
-              <span class="hint-text">${subSum.activeCount} aktif abonelik</span>
+              <span>${escapeHtml(tr('subs.catDistTitle'))}</span>
+              <span class="hint-text">${escapeHtml(tr('subs.catDistCount', { count: subSum.activeCount }))}</span>
             </div>
-            <div class="sub-cat-bar" role="img" aria-label="Abonelik kategori dağılımı">
+            <div class="sub-cat-bar" role="img" aria-label="${escapeHtml(tr('subs.catDistTitle'))}">
               ${subSum.categoryBreakdown
                 .map(
                   (c) =>
-                    `<div class="sub-cat-seg" style="width:${Math.max(4, c.pct)}%; background:${escapeHtml(c.color)};" title="${escapeHtml(c.name)}: ${formatMoney(c.amountTry, state)} (%${c.pct})"></div>`
+                    `<div class="sub-cat-seg" style="width:${Math.max(4, c.pct)}%; background:${escapeHtml(c.color)};" title="${escapeHtml(translateCat(c.name))}: ${formatMoney(c.amountTry, state)} (${c.pct}%)"></div>`
                 )
                 .join('')}
             </div>
@@ -434,48 +396,46 @@
               ${subSum.categoryBreakdown
                 .map(
                   (c) =>
-                    `<span class="sub-cat-leg-item"><i style="background:${escapeHtml(c.color)};"></i>${escapeHtml(c.name)} <strong>%${c.pct}</strong></span>`
+                    `<span class="sub-cat-leg-item"><i style="background:${escapeHtml(c.color)};"></i>${escapeHtml(translateCat(c.name))} <strong>${c.pct}%</strong></span>`
                 )
                 .join('')}
             </div>
           </div>`
         : '';
 
-    // Kategori / Kart filtre seçenekleri
     const usedCats = Array.from(new Set(enrichedSubs.map((s) => s.serviceCategory || 'Diğer')));
     const usedAccIds = Array.from(new Set(enrichedSubs.filter((s) => s.accountId && accountById[s.accountId]).map((s) => s.accountId)));
     const facetOptionsHtml = `
-      <option value="all" ${uiFilter.facet === 'all' ? 'selected' : ''}>Tüm Kategoriler / Kartlar</option>
+      <option value="all" ${uiFilter.facet === 'all' ? 'selected' : ''}>${escapeHtml(tr('subs.allFacets'))}</option>
       ${
         usedCats.length > 0
-          ? `<optgroup label="Kategori">
-              ${usedCats.map((c) => `<option value="cat:${escapeHtml(c)}" ${uiFilter.facet === 'cat:' + c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+          ? `<optgroup label="${escapeHtml(tr('subs.groupCategory'))}">
+              ${usedCats.map((c) => `<option value="cat:${escapeHtml(c)}" ${uiFilter.facet === 'cat:' + c ? 'selected' : ''}>${escapeHtml(translateCat(c))}</option>`).join('')}
             </optgroup>`
           : ''
       }
       ${
         usedAccIds.length > 0
-          ? `<optgroup label="Bağlı Kart / Hesap">
-              ${usedAccIds.map((id) => `<option value="acc:${escapeHtml(id)}" ${uiFilter.facet === 'acc:' + id ? 'selected' : ''}>💳 ${escapeHtml(accountById[id].name)}</option>`).join('')}
+          ? `<optgroup label="${escapeHtml(tr('subs.groupAccount'))}">
+              ${usedAccIds.map((id) => `<option value="acc:${escapeHtml(id)}" ${uiFilter.facet === 'acc:' + id ? 'selected' : ''}>${escapeHtml(accountById[id].name)}</option>`).join('')}
             </optgroup>`
           : ''
       }
     `;
 
-    // Liste HTML
-    const monthNamesShort = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    const monthNamesShort = getLocalizedMonthNames(true);
     const subsListHtml =
       enrichedSubs.length === 0
         ? App.UI.renderEmptyState({
             iconName: 'repeat',
-            title: 'Henüz kayıtlı aboneliğin yok',
-            desc: 'Aşağıdaki güncel katalogdan servis seçip planını belirleyebilir veya özel abonelik ekleyebilirsin.',
+            title: tr('subs.emptyTitle'),
+            desc: tr('subs.emptyDesc'),
             actionId: 'empty-add-sub-btn',
-            actionLabel: '+ Özel Abonelik Ekle',
+            actionLabel: '+ ' + tr('subs.addCustom'),
             actionClass: 'btn-primary',
           })
         : filteredSubs.length === 0
-        ? `<div class="hint-text" style="padding:18px 8px; text-align:center;">Seçili filtreye uygun abonelik bulunamadı.</div>`
+        ? `<div class="hint-text" style="padding:18px 8px; text-align:center;">${escapeHtml(tr('subs.noFilterMatch'))}</div>`
         : `<div class="list-stack">
             ${filteredSubs
               .map((sub) => {
@@ -483,59 +443,59 @@
                 const isTrial = sub.status === 'trial';
                 const isYearly = sub.billingCycle === 'yearly';
                 const isQuarterly = sub.billingCycle === 'quarterly';
-                const isForeign = sub.nativeCurrency === 'USD' || sub.nativeCurrency === 'EUR';
+                const isForeign =
+                  sub.nativeCurrency &&
+                  sub.nativeCurrency !== (state.currency || 'TRY') &&
+                  ['USD', 'EUR', 'RUB', 'TRY'].includes(sub.nativeCurrency);
                 const isShared = Boolean(sub.shared && sub.shared.enabled);
                 const alreadyBooked = sub.lastPaidPeriodKey === curPeriodKey;
 
                 let statusBadge = '';
                 if (isPaused) {
-                  statusBadge = '<span class="sub-badge muted">Duraklatıldı</span>';
+                  statusBadge = `<span class="sub-badge muted">${escapeHtml(tr('common.paused'))}</span>`;
                 } else if (isTrial) {
                   const td = sub.trialDaysLeft;
+                  const urgent = td != null && td <= 3;
                   const trialTxt =
                     td == null
-                      ? 'Deneme Süresi'
+                      ? tr('common.trial')
                       : td <= 0
-                      ? '⚠️ Deneme bugün bitiyor!'
+                      ? tr('subs.trialEndsToday')
                       : td <= 3
-                      ? `⚠️ Deneme bitimine ${td} gün`
-                      : `⏳ Deneme · ${td} gün kaldı`;
-                  statusBadge = `<span class="sub-badge ${td != null && td <= 3 ? 'urgent' : 'trial'}">${escapeHtml(trialTxt)}</span>`;
+                      ? tr('subs.trialEndsIn', { days: td })
+                      : tr('subs.trialLeft', { days: td });
+                  statusBadge = `<span class="sub-badge sub-badge-ico ${urgent ? 'urgent' : 'trial'}">${renderIcon(urgent ? 'alert-triangle' : 'clock', 12)} ${escapeHtml(trialTxt)}</span>`;
                 } else {
                   const days = sub.renewalInfo.daysLeft;
                   statusBadge =
                     days === 0
-                      ? '<span class="sub-badge urgent">Bugün yenileniyor</span>'
+                      ? `<span class="sub-badge urgent">${escapeHtml(tr('subs.renewsToday'))}</span>`
                       : days <= 5
-                      ? `<span class="sub-badge soon">${days} gün kaldı</span>`
-                      : `<span class="sub-badge">${days} gün kaldı</span>`;
+                      ? `<span class="sub-badge soon">${escapeHtml(tr('common.daysLeft', { days }))}</span>`
+                      : `<span class="sub-badge">${escapeHtml(tr('common.daysLeft', { days }))}</span>`;
                 }
 
                 const dateBadgeLabel = isYearly
-                  ? `Yıllık · ${sub.renewalDay} ${monthNamesShort[(sub.renewalMonth || 1) - 1] || 'Oca'}`
+                  ? `${tr('subs.cycleYearly')} · ${sub.renewalDay} ${monthNamesShort[(sub.renewalMonth || 1) - 1] || ''}`
                   : isQuarterly
-                  ? `3 Aylık · Ayın ${sub.renewalDay}'i`
-                  : `Ayın ${sub.renewalDay}'i`;
+                  ? `${tr('subs.cycleQuarterly')} · ${tr('subs.dayOfMonth', { day: sub.renewalDay })}`
+                  : tr('subs.dayOfMonth', { day: sub.renewalDay });
 
                 const linkedAcc = sub.accountId ? accountById[sub.accountId] : null;
-                const payMethodLabel = linkedAcc
-                  ? `💳 ${linkedAcc.name}`
-                  : sub.paymentLabel
-                  ? `💳 ${sub.paymentLabel}`
-                  : '';
+                const payMethodLabel = linkedAcc ? linkedAcc.name : sub.paymentLabel || '';
 
                 const hikeInfo = priceHikes.bySubId ? priceHikes.bySubId[sub.id] : null;
                 const hikeBadgeHtml = hikeInfo
-                  ? `<span class="price-hike-badge" title="Önceki tutara göre artış">📈 +%${hikeInfo.pct} zam (${formatMoney(hikeInfo.previousAmountTry, state)} → ${formatMoney(hikeInfo.currentAmountTry, state)})</span>`
+                  ? `<span class="price-hike-badge sub-badge-ico" title="${escapeHtml(tr('subs.priceUpdateTitle'))}">${renderIcon('trending-up', 12)} ${escapeHtml(tr('subs.hikeBadge', { pct: hikeInfo.pct, prev: formatMoney(hikeInfo.previousAmountTry, state), cur: formatMoney(hikeInfo.currentAmountTry, state) }))}</span>`
                   : '';
 
                 const metaParts = [];
-                if (sub.serviceCategory) metaParts.push(sub.serviceCategory);
+                if (sub.serviceCategory) metaParts.push(translateCat(sub.serviceCategory));
                 if (isForeign) {
-                  metaParts.push(`${formatNativeShort(sub.nativeAmount, sub.nativeCurrency)} (canlı kur)`);
+                  metaParts.push(`${formatNativeShort(sub.nativeAmount, sub.nativeCurrency)} (${tr('subs.liveRate')})`);
                 }
                 if (isYearly || isQuarterly) {
-                  metaParts.push(`Aylık karşılığı: ${formatMoney(sub.monthlyTry, state)}`);
+                  metaParts.push(tr('subs.monthlyEq', { amount: formatMoney(sub.monthlyTry, state) }));
                 } else if (!isTrial) {
                   metaParts.push(sub.renewalInfo.dateLabel);
                 }
@@ -543,20 +503,26 @@
                 const remainderTry = isShared ? Math.max(0, sub.totalCycleTry - sub.myCycleTry) : 0;
                 const sharedLineHtml = isShared
                   ? `<div class="sub-shared-line">
-                      <span>👥 Ortak Paket (${sub.shared.peopleCount} kişi) · Kendi payın: <strong>${formatMoney(sub.myCycleTry, state)}</strong> / Toplam ${formatMoney(sub.totalCycleTry, state)}</span>
+                      <span class="sub-badge-ico">${renderIcon('users', 13)} ${escapeHtml(tr('subs.sharedLine', { count: sub.shared.peopleCount, my: formatMoney(sub.myCycleTry, state), total: formatMoney(sub.totalCycleTry, state) }))}</span>
                       ${
                         remainderTry > 0
-                          ? `<button type="button" class="chip-link-btn" data-action="sub-to-receivable" data-id="${sub.id}" title="Kalan ${formatMoney(remainderTry, state)} payı Alacaklarım listesine ekle">+ Alacağa Aktar (${formatMoney(remainderTry, state)})</button>`
+                          ? `<button type="button" class="chip-link-btn" data-action="sub-to-receivable" data-id="${sub.id}">${escapeHtml(tr('subs.toReceivable', { amount: formatMoney(remainderTry, state) }))}</button>`
                           : ''
                       }
                     </div>`
                   : '';
 
+                const cycleSuffix = isYearly
+                  ? tr('common.perYear')
+                  : isQuarterly
+                  ? tr('common.perQuarter')
+                  : tr('common.perMonth');
+
                 return `
                   <div class="list-item sub-pro-item ${isPaused ? 'sub-inactive' : ''}">
                     <div class="list-item-left" style="align-items:flex-start;">
                       <span class="sub-avatar" style="background:${escapeHtml(sub.color || '#6366f1')};">
-                        ${escapeHtml(sub.short || 'AB')}
+                        ${escapeHtml(sub.short || tr('subsExtra.defaultShort'))}
                       </span>
                       <div style="min-width:0; flex:1;">
                         <div class="item-title" style="flex-wrap:wrap; gap:6px;">
@@ -564,7 +530,7 @@
                           ${sub.planName ? `<span class="sub-plan-chip">${escapeHtml(sub.planName)}</span>` : ''}
                           <span class="row-date-badge">${escapeHtml(dateBadgeLabel)}</span>
                           ${statusBadge}
-                          ${payMethodLabel ? `<span class="sub-card-tag">${escapeHtml(payMethodLabel)}</span>` : ''}
+                          ${payMethodLabel ? `<span class="sub-card-tag sub-badge-ico">${renderIcon('credit-card', 12)} ${escapeHtml(payMethodLabel)}</span>` : ''}
                           ${hikeBadgeHtml}
                         </div>
                         <div class="item-meta">
@@ -579,7 +545,7 @@
                         <span class="item-amount ${isPaused ? '' : 'expense'}">
                           ${formatMoney(sub.myCycleTry, state)}
                         </span>
-                        <span class="sub-cycle-mini">/${isYearly ? 'yıl' : isQuarterly ? '3 ay' : 'ay'}${isShared ? ' (payın)' : ''}</span>
+                        <span class="sub-cycle-mini">${escapeHtml(cycleSuffix + (isShared ? tr('subs.myShareSuffix') : ''))}</span>
                       </div>
 
                       <div class="sub-action-bar">
@@ -587,22 +553,21 @@
                           !isPaused && !isTrial
                             ? `<button
                                 type="button"
-                                class="status-toggle-pill sm ${alreadyBooked ? 'received' : 'expected'}"
+                                class="status-toggle-pill sm sub-badge-ico ${alreadyBooked ? 'received' : 'expected'}"
                                 data-action="pay-sub-expense"
                                 data-id="${sub.id}"
-                                title="${alreadyBooked ? 'Bu dönem gidere işlendi' : 'Ödendi olarak işaretle ve Giderlere işle'}"
                               >
-                                ${alreadyBooked ? '✓ Gidere İşlendi' : '✓ Ödendi / İşle'}
+                                ${renderIcon('check', 12)} ${escapeHtml(alreadyBooked ? tr('subs.bookedBtn') : tr('subs.payAndBookBtn'))}
                               </button>`
                             : ''
                         }
-                        <button type="button" class="btn-icon-sm" data-action="price-update-sub" data-id="${sub.id}" title="Fiyat Güncelle / Zam Geçmişi">
-                          📈
+                        <button type="button" class="btn-icon-sm" data-action="price-update-sub" data-id="${sub.id}" title="${escapeHtml(tr('subs.priceUpdateTitle'))}">
+                          ${renderIcon('trending-up', 15)}
                         </button>
-                        <button type="button" class="btn-icon-sm" data-action="edit-sub" data-id="${sub.id}" title="Düzenle">
+                        <button type="button" class="btn-icon-sm" data-action="edit-sub" data-id="${sub.id}" title="${escapeHtml(tr('common.edit'))}">
                           ${renderIcon('edit', 15)}
                         </button>
-                        <button type="button" class="btn-icon-sm danger" data-action="delete-sub" data-id="${sub.id}" title="Sil">
+                        <button type="button" class="btn-icon-sm danger" data-action="delete-sub" data-id="${sub.id}" title="${escapeHtml(tr('common.delete'))}">
                           ${renderIcon('trash', 15)}
                         </button>
                       </div>
@@ -614,37 +579,40 @@
           </div>`;
 
     const nextR = subSum.nextRenewal;
-    const nextRenewalMain = nextR ? nextR.name : 'Yok';
+    const nextRenewalMain = nextR ? nextR.name : tr('common.none');
     const nextRenewalSub = nextR
       ? nextR.isTrial
         ? nextR.daysLeft <= 0
-          ? 'Deneme bugün bitiyor!'
-          : `Deneme bitimine ${nextR.daysLeft} gün`
+          ? tr('subs.trialEndsToday')
+          : tr('subs.trialEndsIn', { days: nextR.daysLeft })
         : nextR.daysLeft === 0
-        ? `Bugün (${formatMoney(nextR.amountTry, state)})`
-        : `${nextR.daysLeft} gün kaldı · ${nextR.dateLabel}`
-      : 'Aktif abonelik ekleyin';
+        ? `${tr('common.today')} (${formatMoney(nextR.amountTry, state)})`
+        : `${tr('common.daysLeft', { days: nextR.daysLeft })} · ${nextR.dateLabel}`
+      : tr('subs.kpiNextEmpty');
+
+    const activeRegion = getActiveRegion();
+    const regionBlock = getRegionBlock();
 
     container.innerHTML = `
       <div class="kpi-grid sub-kpi-grid-4">
         <div class="kpi-card highlight">
-          <div class="kpi-label">Gerçek Aylık Yük</div>
+          <div class="kpi-label">${escapeHtml(tr('subs.kpiMonthly'))}</div>
           <div class="kpi-value">${formatMoney(subSum.monthlyLoadTry, state)}</div>
-          <div class="kpi-meta">${subSum.activeCount} aktif · ${subSum.trialCount} deneme · ${subSum.pausedCount} duraklatıldı</div>
+          <div class="kpi-meta">${escapeHtml(tr('subs.kpiMonthlyMeta', { active: subSum.activeCount, trial: subSum.trialCount, paused: subSum.pausedCount }))}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Yıllık Toplam Maliyet</div>
+          <div class="kpi-label">${escapeHtml(tr('subs.kpiYearly'))}</div>
           <div class="kpi-value">${formatMoney(subSum.yearlyTotalTry, state)}</div>
-          <div class="kpi-meta">Döviz & ortak pay dahil normalize</div>
+          <div class="kpi-meta">${escapeHtml(tr('subs.kpiYearlyMeta'))}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Bu Ay Kalan Çekim</div>
+          <div class="kpi-label">${escapeHtml(tr('subs.kpiRemaining'))}</div>
           <div class="kpi-value">${formatMoney(subSum.remainingThisMonthTry, state)}</div>
-          <div class="kpi-meta">Ödenmemiş aktif çekimler</div>
+          <div class="kpi-meta">${escapeHtml(tr('subs.kpiRemainingMeta'))}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">En Yakın Ödeme</div>
-          <div class="kpi-value" style="font-size:1.08rem;">${escapeHtml(nextRenewalMain)}</div>
+          <div class="kpi-label">${escapeHtml(tr('subs.kpiNext'))}</div>
+          <div class="kpi-value" style="font-size:1.05rem;">${escapeHtml(nextRenewalMain)}</div>
           <div class="kpi-meta">${escapeHtml(nextRenewalSub)}</div>
         </div>
       </div>
@@ -653,16 +621,16 @@
 
       <section class="card">
         <div class="card-header" style="flex-wrap:wrap; gap:10px;">
-          <div>
-            <h2 class="card-title">${renderIcon('repeat', 18)} Aboneliklerim</h2>
-            <p class="card-subtitle">Aktif abonelikler kendi payın üzerinden bütçe ve nakit akışına yansır.</p>
+          <div style="min-width:0;">
+            <h2 class="card-title">${renderIcon('repeat', 18)} ${escapeHtml(tr('subs.mySubsTitle'))}</h2>
+            <p class="card-subtitle">${escapeHtml(tr('subs.mySubsSub'))}</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" id="sub-export-ics-btn" class="btn btn-secondary btn-sm" title="Yenileme ve deneme bitişinden 1 gün önce hatırlatmalı takvim">
-              📅 .ics Takvim İndir
+            <button type="button" id="sub-export-ics-btn" class="btn btn-secondary btn-sm">
+              ${renderIcon('calendar', 14)} ${escapeHtml(tr('subs.exportIcs'))}
             </button>
             <button type="button" id="add-custom-sub-btn" class="btn btn-primary btn-sm">
-              ${renderIcon('plus', 15)} Özel Abonelik Ekle
+              ${renderIcon('plus', 15)} ${escapeHtml(tr('subs.addCustom'))}
             </button>
           </div>
         </div>
@@ -676,37 +644,37 @@
           const expImpact = expHikes.reduce((s, h) => s + (Number(h.monthlyImpactTry) || 0), 0);
           const extraExpNote =
             expHikes.length > 0
-              ? ` · Giderlerde ayrıca ${expHikes.length} kalemde +${formatMoney(expImpact, state)}`
+              ? tr('subs.hikeStripExtra', { count: expHikes.length, impact: formatMoney(expImpact, state) })
               : '';
           return `<div class="price-hike-summary-strip">
-            <span>📈 Aboneliklerde <strong>${subHikes.length} kalemde</strong> zam yakalandı · Aylık etki: <strong>+${formatMoney(subImpact, state)}</strong>${extraExpNote}</span>
+            <span class="sub-badge-ico">${renderIcon('trending-up', 14)} <span>${tr('subs.hikeStrip', { count: subHikes.length, impact: formatMoney(subImpact, state) })}${extraExpNote}</span></span>
           </div>`;
         })()}
 
         ${
           enrichedSubs.length > 0
             ? `<div class="sub-filter-toolbar">
-                <div class="sub-status-pills" role="group" aria-label="Durum filtresi">
+                <div class="sub-status-pills" role="group">
                   ${[
-                    { id: 'all', label: `Tümü (${enrichedSubs.length})` },
-                    { id: 'active', label: `Aktif (${subSum.activeCount})` },
-                    { id: 'trial', label: `Deneme (${subSum.trialCount})` },
-                    { id: 'paused', label: `Duraklatıldı (${subSum.pausedCount})` },
+                    { id: 'all', label: tr('subs.filterAll', { count: enrichedSubs.length }) },
+                    { id: 'active', label: tr('subs.filterActive', { count: subSum.activeCount }) },
+                    { id: 'trial', label: tr('subs.filterTrial', { count: subSum.trialCount }) },
+                    { id: 'paused', label: tr('subs.filterPaused', { count: subSum.pausedCount }) },
                   ]
                     .map(
                       (st) =>
-                        `<button type="button" class="chip ${uiFilter.status === st.id ? 'active' : ''}" data-sub-status="${st.id}">${st.label}</button>`
+                        `<button type="button" class="chip ${uiFilter.status === st.id ? 'active' : ''}" data-sub-status="${st.id}">${escapeHtml(st.label)}</button>`
                     )
                     .join('')}
                 </div>
                 <div class="sub-filter-selects">
-                  <select id="sub-facet-filter" class="select select-sm" aria-label="Kategori veya kart filtresi">
+                  <select id="sub-facet-filter" class="select select-sm">
                     ${facetOptionsHtml}
                   </select>
-                  <select id="sub-sort-select" class="select select-sm" aria-label="Sıralama">
-                    <option value="upcoming" ${uiFilter.sort === 'upcoming' ? 'selected' : ''}>Sırala: Yaklaşan Ödeme</option>
-                    <option value="expensive" ${uiFilter.sort === 'expensive' ? 'selected' : ''}>Sırala: En Pahalı</option>
-                    <option value="alpha" ${uiFilter.sort === 'alpha' ? 'selected' : ''}>Sırala: Alfabetik</option>
+                  <select id="sub-sort-select" class="select select-sm">
+                    <option value="upcoming" ${uiFilter.sort === 'upcoming' ? 'selected' : ''}>${escapeHtml(tr('subs.sortUpcoming'))}</option>
+                    <option value="expensive" ${uiFilter.sort === 'expensive' ? 'selected' : ''}>${escapeHtml(tr('subs.sortExpensive'))}</option>
+                    <option value="alpha" ${uiFilter.sort === 'alpha' ? 'selected' : ''}>${escapeHtml(tr('subs.sortAlpha'))}</option>
                   </select>
                 </div>
               </div>`
@@ -718,21 +686,27 @@
 
       <section class="card">
         <div class="card-header" style="flex-wrap:wrap; gap:10px; align-items:center;">
-          <div>
-            <h2 class="card-title">Popüler Abonelik Kataloğu</h2>
+          <div style="min-width:0;">
+            <h2 class="card-title">${escapeHtml(tr('subs.catalogTitle'))}</h2>
             <p class="card-subtitle" id="sub-catalog-note">
-              ${escapeHtml((catalogData && catalogData.note) || 'Referans TR fiyatları · Aralık 2026 (düzenlenebilir)')}
+              ${escapeHtml(getRegionNote(regionBlock))}
             </p>
           </div>
-          <div class="sub-catalog-search-wrap">
-            <input
-              id="sub-catalog-search"
-              type="search"
-              class="input input-sm"
-              placeholder="Servis ara (YouTube, Gemini, ChatGPT...)"
-              value="${escapeHtml(uiFilter.catalogQuery)}"
-              aria-label="Katalogda servis ara"
-            />
+          <div class="sub-catalog-controls">
+            <div class="sub-region-pills" role="group" aria-label="${escapeHtml(tr('subs.regionLabel'))}">
+              <button type="button" class="chip ${activeRegion === 'TR' ? 'active' : ''}" data-catalog-region="TR">TR</button>
+              <button type="button" class="chip ${activeRegion === 'GLOBAL' ? 'active' : ''}" data-catalog-region="GLOBAL">Global</button>
+              <button type="button" class="chip ${activeRegion === 'RU' ? 'active' : ''}" data-catalog-region="RU">RU</button>
+            </div>
+            <div class="sub-catalog-search-wrap">
+              <input
+                id="sub-catalog-search"
+                type="search"
+                class="input input-sm"
+                placeholder="${escapeHtml(tr('subs.catalogSearch'))}"
+                value="${escapeHtml(uiFilter.catalogQuery)}"
+              />
+            </div>
           </div>
         </div>
         <div class="catalog-grid sub-catalog-pro-grid" id="sub-catalog-grid">
@@ -741,36 +715,34 @@
       </section>
     `;
 
-    // Olaylar
-    container.querySelector('#add-custom-sub-btn').addEventListener('click', () => {
-      openSubscriptionModal(null, null);
-    });
+    container.querySelector('#add-custom-sub-btn').addEventListener('click', () => openSubscriptionModal(null, null));
     const emptySubBtn = container.querySelector('#empty-add-sub-btn');
-    if (emptySubBtn) {
-      emptySubBtn.addEventListener('click', () => openSubscriptionModal(null, null));
-    }
+    if (emptySubBtn) emptySubBtn.addEventListener('click', () => openSubscriptionModal(null, null));
 
     const icsBtn = container.querySelector('#sub-export-ics-btn');
     if (icsBtn) {
       icsBtn.addEventListener('click', () => {
-        if (!App.CalendarExport || !App.CalendarExport.exportSubscriptionsIcs) {
-          App.UI.showToast('Takvim dışa aktarma modülü yüklenemedi.');
-          return;
-        }
+        if (!App.CalendarExport || !App.CalendarExport.exportSubscriptionsIcs) return;
         const res = App.CalendarExport.exportSubscriptionsIcs();
         if (res && res.ok) {
-          App.UI.showToast(`📅 ${res.count} abonelik hatırlatması (.ics) indirildi.`);
+          App.UI.showToast(tr('subs.icsDownloaded', { count: res.count }));
         } else {
-          App.UI.showToast((res && res.error) || 'Takvime aktarılacak abonelik bulunamadı.');
+          App.UI.showToast((res && res.error) || tr('subsExtra.icsEmptyError'));
         }
       });
     }
 
-    // Durum filtre çipleri
     container.querySelectorAll('[data-sub-status]').forEach((btn) => {
       btn.addEventListener('click', () => {
         uiFilter.status = btn.dataset.subStatus;
         renderSubscriptionsView(container);
+      });
+    });
+
+    container.querySelectorAll('[data-catalog-region]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        manualRegionOverride = btn.dataset.catalogRegion;
+        renderCatalogGridOnly(container);
       });
     });
 
@@ -790,7 +762,6 @@
       });
     }
 
-    // Katalog arama (tam sayfa yenilemeden sadece ızgarayı günceller)
     const searchInp = container.querySelector('#sub-catalog-search');
     if (searchInp) {
       searchInp.addEventListener('input', () => {
@@ -801,21 +772,17 @@
 
     bindCatalogButtons(container);
 
-    // Ödendi / Gidere İşle
     container.querySelectorAll('[data-action="pay-sub-expense"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const res = App.Store.markSubscriptionPaidToExpense(btn.dataset.id);
         if (res && res.ok) {
-          App.UI.showToast(`✓ Ödendi ve giderlere işlendi (${formatMoney(res.amountTry, App.Store.getState())}).`);
+          App.UI.showToast(tr('subs.bookedToast', { amount: formatMoney(res.amountTry, App.Store.getState()) }));
         } else if (res && res.duplicate) {
-          App.UI.showToast('Bu abonelik bu dönem zaten giderlere işlendi.');
-        } else {
-          App.UI.showToast((res && res.error) || 'İşlem tamamlanamadı.');
+          App.UI.showToast(tr('subs.dupBookedToast'));
         }
       });
     });
 
-    // Ortak paketten kalan payı Alacaklara aktar
     container.querySelectorAll('[data-action="sub-to-receivable"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const sub = enrichedSubs.find((s) => s.id === btn.dataset.id);
@@ -824,17 +791,16 @@
         if (!(remainderTry > 0)) return;
         if (App.Store.addReceivable) {
           App.Store.addReceivable({
-            title: `${sub.name} ortak paket payı`,
+            title: `${sub.name} (${sub.shared.peopleCount})`,
             amountTry: remainderTry,
             expectedDate: '',
-            note: `${sub.shared.peopleCount} kişilik ortak abonelik kalan payı`,
+            note: sub.planName || '',
           });
-          App.UI.showToast(`Alacaklarım'a eklendi: ${formatMoney(remainderTry, state)}`);
+          App.UI.showToast(tr('subs.addedReceivableToast', { amount: formatMoney(remainderTry, state) }));
         }
       });
     });
 
-    // Fiyat Güncelle / Zam Geçmişi
     container.querySelectorAll('[data-action="price-update-sub"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const sub = (state.subscriptions || []).find((s) => s.id === btn.dataset.id);
@@ -842,7 +808,6 @@
       });
     });
 
-    // Düzenle
     container.querySelectorAll('[data-action="edit-sub"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const sub = (state.subscriptions || []).find((s) => s.id === btn.dataset.id);
@@ -850,17 +815,16 @@
       });
     });
 
-    // Sil + 5 sn Geri Al
     container.querySelectorAll('[data-action="delete-sub"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const removed = App.Store.deleteSubscription(btn.dataset.id);
         if (!removed) return;
-        App.UI.showToast('Abonelik silindi.', {
-          actionLabel: 'Geri Al',
+        App.UI.showToast(tr('subs.deletedToast'), {
+          actionLabel: tr('common.undo'),
           duration: 5000,
           onAction: () => {
             App.Store.restoreSubscription(removed.item, removed.index);
-            App.UI.showToast('Abonelik geri yüklendi.');
+            App.UI.showToast(tr('subs.restoredToast'));
           },
         });
       });
@@ -870,6 +834,7 @@
   function openPriceUpdateModal(sub) {
     const state = App.Store.getState();
     const { escapeHtml, formatMoney } = App.Utils;
+    const locale = App.I18n ? App.I18n.getIntlLocale() : 'tr-TR';
     const curNativeCurr = sub.nativeCurrency || 'TRY';
     const curNativeAmt = sub.nativeAmount != null ? Number(sub.nativeAmount) : Number(sub.amountTry) || 0;
     const curTotalTry = App.Store.getSubscriptionCycleTotalTry
@@ -880,11 +845,11 @@
     const historyHtml =
       history.length > 0
         ? `<div class="sub-price-history-box">
-            <div class="hint-text" style="font-weight:600; margin-bottom:6px;">Önceki Fiyat Geçmişi</div>
+            <div class="hint-text" style="font-weight:700; margin-bottom:4px;">${escapeHtml(tr('subsExtra.priceHistoryTitle'))}</div>
             ${history
               .slice(0, 5)
               .map((h) => {
-                const dStr = h.changedAt ? new Date(h.changedAt).toLocaleDateString('tr-TR') : '';
+                const dStr = h.changedAt ? new Date(h.changedAt).toLocaleDateString(locale) : '';
                 return `<div class="sub-price-hist-row">
                   <span>${escapeHtml(dStr)}</span>
                   <strong>${formatNativeShort(h.nativeAmount, h.nativeCurrency)} (${formatMoney(h.amountTry, state)})</strong>
@@ -897,32 +862,33 @@
     const html = `
       <form id="sub-price-form" class="form-grid" style="gap:10px;">
         <div class="hint-text" style="margin:0;">
-          Mevcut tutar: <strong>${formatNativeShort(curNativeAmt, curNativeCurr)}</strong> (${formatMoney(curTotalTry, state)} / ${formatCycleLabel(sub.billingCycle).toLowerCase()})
+          ${escapeHtml(tr('subsExtra.currentPriceLabel'))} <strong>${formatNativeShort(curNativeAmt, curNativeCurr)}</strong> (${formatMoney(curTotalTry, state)})
         </div>
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="spu-amount">Yeni Tutar</label>
+            <label for="spu-amount">${escapeHtml(tr('subs.amount'))}</label>
             <input id="spu-amount" class="input" type="number" min="0" step="any" required value="${curNativeAmt}" />
           </div>
           <div class="field">
-            <label for="spu-currency">Para Birimi</label>
+            <label for="spu-currency">${escapeHtml(tr('subs.currency'))}</label>
             <select id="spu-currency" class="select">
               <option value="TRY" ${curNativeCurr === 'TRY' ? 'selected' : ''}>₺ TRY</option>
               <option value="USD" ${curNativeCurr === 'USD' ? 'selected' : ''}>$ USD</option>
               <option value="EUR" ${curNativeCurr === 'EUR' ? 'selected' : ''}>€ EUR</option>
+              <option value="RUB" ${curNativeCurr === 'RUB' ? 'selected' : ''}>₽ RUB</option>
             </select>
           </div>
         </div>
         <div id="spu-diff-preview" class="sub-live-preview"></div>
         ${historyHtml}
         <div class="modal-actions" style="justify-content:space-between;">
-          <button type="button" id="spu-cancel" class="btn btn-secondary">Vazgeç</button>
-          <button type="submit" class="btn btn-primary">Fiyatı Güncelle</button>
+          <button type="button" id="spu-cancel" class="btn btn-secondary">${escapeHtml(tr('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(tr('common.update'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal(`📈 Fiyat Güncelle — ${sub.name}`, html, (root, close) => {
+    App.UI.openModal(`${tr('subs.priceUpdateTitle')} — ${sub.name}`, html, (root, close) => {
       const amtInp = root.querySelector('#spu-amount');
       const curSel = root.querySelector('#spu-currency');
       const prevBox = root.querySelector('#spu-diff-preview');
@@ -937,13 +903,13 @@
         const nextTry = c === 'TRY' ? v : App.Utils.toTry(v, c, state.rates);
         const diff = nextTry - curTotalTry;
         const pct = curTotalTry > 0 ? Math.round((diff / curTotalTry) * 100) : 0;
-        const fxNote = c !== 'TRY' ? `Canlı kur karşılığı: ${formatMoney(nextTry, state)} · ` : '';
+        const fxNote = `${formatMoney(nextTry, state)} · `;
         if (Math.abs(diff) < 0.5) {
-          prevBox.textContent = `${fxNote}Tutar değişmedi.`;
+          prevBox.textContent = tr('subsExtra.noPriceChange', { amount: formatMoney(nextTry, state) });
         } else if (diff > 0) {
-          prevBox.innerHTML = `${fxNote}<span style="color:var(--danger); font-weight:700;">📈 +%${pct} artış (+${formatMoney(diff, state)})</span>`;
+          prevBox.innerHTML = `${fxNote}<span style="color:var(--danger); font-weight:700;">+${pct}% (+${formatMoney(diff, state)})</span>`;
         } else {
-          prevBox.innerHTML = `${fxNote}<span style="color:var(--success); font-weight:700;">📉 %${Math.abs(pct)} indirim (${formatMoney(diff, state)})</span>`;
+          prevBox.innerHTML = `${fxNote}<span style="color:var(--success); font-weight:700;">-${Math.abs(pct)}% (${formatMoney(diff, state)})</span>`;
         }
       }
 
@@ -964,7 +930,7 @@
           amountTry: nextTry,
         });
         close();
-        App.UI.showToast('Abonelik fiyatı güncellendi.');
+        App.UI.showToast(tr('subs.updatedToast'));
       });
     });
   }
@@ -976,30 +942,18 @@
     const hasPlans = Boolean(catalogService && Array.isArray(catalogService.plans) && catalogService.plans.length > 0);
     const defaultPlan = hasPlans ? catalogService.plans[0] : null;
 
-    let selectedColor = existingSub
-      ? existingSub.color
-      : catalogService
-      ? catalogService.color
-      : '#6366f1';
+    let selectedColor = existingSub ? existingSub.color : catalogService ? catalogService.color : '#6366f1';
     let selectedPlanId = defaultPlan ? defaultPlan.id : '';
 
     const initName = existingSub ? existingSub.name : catalogService ? catalogService.name : '';
     const initPlanName = existingSub ? existingSub.planName || '' : defaultPlan ? defaultPlan.name : '';
-    const initCat = existingSub
-      ? existingSub.serviceCategory || 'Diğer'
-      : catalogService
-      ? catalogService.category || 'Diğer'
-      : 'Diğer';
-    const initCycle = existingSub
-      ? existingSub.billingCycle || 'monthly'
-      : defaultPlan
-      ? defaultPlan.cycle || 'monthly'
-      : 'monthly';
+    const initCat = existingSub ? existingSub.serviceCategory || 'Diğer' : catalogService ? catalogService.category || 'Diğer' : 'Diğer';
+    const initCycle = existingSub ? existingSub.billingCycle || 'monthly' : defaultPlan ? defaultPlan.cycle || 'monthly' : 'monthly';
     const initCurr = existingSub
       ? existingSub.nativeCurrency || 'TRY'
       : defaultPlan
       ? defaultPlan.currency || 'TRY'
-      : 'TRY';
+      : state.currency || 'TRY';
     const initAmt = existingSub
       ? existingSub.nativeAmount != null
         ? Number(existingSub.nativeAmount)
@@ -1014,34 +968,30 @@
     const initAccId = existingSub && existingSub.accountId ? existingSub.accountId : '';
     const initPayLabel = existingSub && existingSub.paymentLabel ? existingSub.paymentLabel : '';
     const initShared = existingSub && existingSub.shared ? existingSub.shared : { enabled: false, peopleCount: 2, myShareTry: null };
+    const currSym = (App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY).symbol;
 
-    const monthNames = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+    const monthNames = getLocalizedMonthNames(false);
     const monthOptions = monthNames
-      .map((m, idx) => `<option value="${idx + 1}" ${initMonth === idx + 1 ? 'selected' : ''}>${m}</option>`)
+      .map((m, idx) => `<option value="${idx + 1}" ${initMonth === idx + 1 ? 'selected' : ''}>${escapeHtml(m)}</option>`)
       .join('');
 
     let dayOptions = '';
     for (let d = 1; d <= 31; d++) {
-      dayOptions += `<option value="${d}" ${initDay === d ? 'selected' : ''}>Ayın ${d}. günü</option>`;
+      dayOptions += `<option value="${d}" ${initDay === d ? 'selected' : ''}>${escapeHtml(tr('subs.dayOfMonth', { day: d }))}</option>`;
     }
 
     const catOptions = SERVICE_CATEGORIES.map(
-      (c) => `<option value="${escapeHtml(c)}" ${initCat === c ? 'selected' : ''}>${escapeHtml(c)}</option>`
+      (c) => `<option value="${escapeHtml(c)}" ${initCat === c ? 'selected' : ''}>${escapeHtml(translateCat(c))}</option>`
     ).join('');
 
     const accounts = state.accounts || [];
     const accOptions =
-      `<option value="">Belirtilmedi</option>` +
-      accounts
-        .map(
-          (a) =>
-            `<option value="${escapeHtml(a.id)}" ${initAccId === a.id ? 'selected' : ''}>${escapeHtml(a.name)}</option>`
-        )
-        .join('');
+      `<option value="">${escapeHtml(tr('common.unspecified'))}</option>` +
+      accounts.map((a) => `<option value="${escapeHtml(a.id)}" ${initAccId === a.id ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('');
 
     const planChipsHtml = hasPlans
       ? `<div class="field">
-          <label>Plan Seçin <span class="hint-text" style="font-weight:400;">(referans tutar otomatik dolar, düzenlenebilir)</span></label>
+          <label>${escapeHtml(tr('subs.choosePlan'))} <span class="hint-text" style="font-weight:400;">${escapeHtml(tr('subs.choosePlanHint'))}</span></label>
           <div class="sub-plan-picker" id="sub-plan-picker">
             ${catalogService.plans
               .map(
@@ -1052,7 +1002,7 @@
                 data-plan-id="${escapeHtml(p.id)}"
               >
                 <span class="sub-plan-pill-name">${escapeHtml(p.name)}</span>
-                <span class="sub-plan-pill-price">${escapeHtml(formatNativeShort(p.amount, p.currency))}/${p.cycle === 'yearly' ? 'yıl' : p.cycle === 'quarterly' ? '3ay' : 'ay'}</span>
+                <span class="sub-plan-pill-price">${escapeHtml(formatNativeShort(p.amount, p.currency))}${p.cycle === 'yearly' ? tr('common.perYear') : p.cycle === 'quarterly' ? tr('common.perQuarter') : tr('common.perMonth')}</span>
               </button>
             `
               )
@@ -1068,7 +1018,7 @@
           class="swatch-btn ${color === selectedColor ? 'selected' : ''}"
           style="background:${color};"
           data-color="${color}"
-          aria-label="Renk seç"
+          aria-label="${escapeHtml(tr('common.color'))}"
         ></button>
       `
     ).join('');
@@ -1079,34 +1029,35 @@
 
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="sub-name">Servis / Abonelik Adı</label>
-            <input id="sub-name" class="input" type="text" placeholder="Örn: YouTube, İnternet, Spor" required value="${escapeHtml(initName)}" />
+            <label for="sub-name">${escapeHtml(tr('subs.serviceName'))}</label>
+            <input id="sub-name" class="input" type="text" required placeholder="${escapeHtml(tr('subsExtra.serviceNamePlaceholder'))}" value="${escapeHtml(initName)}" />
           </div>
           <div class="field">
-            <label for="sub-plan-name">Plan Adı (Opsiyonel)</label>
-            <input id="sub-plan-name" class="input" type="text" placeholder="Örn: Bireysel, Aile, Plus" value="${escapeHtml(initPlanName)}" />
+            <label for="sub-plan-name">${escapeHtml(tr('subs.planName'))}</label>
+            <input id="sub-plan-name" class="input" type="text" placeholder="${escapeHtml(tr('subsExtra.planNamePlaceholder'))}" value="${escapeHtml(initPlanName)}" />
           </div>
         </div>
 
         <div class="form-grid cols-3-sub">
           <div class="field">
-            <label for="sub-amount">Tutar</label>
-            <input id="sub-amount" class="input" type="number" min="0" step="any" placeholder="Örn: 119.99" required value="${initAmt}" />
+            <label for="sub-amount">${escapeHtml(tr('subs.amount'))}</label>
+            <input id="sub-amount" class="input" type="number" min="0" step="any" required value="${initAmt}" />
           </div>
           <div class="field">
-            <label for="sub-currency">Para Birimi</label>
+            <label for="sub-currency">${escapeHtml(tr('subs.currency'))}</label>
             <select id="sub-currency" class="select">
               <option value="TRY" ${initCurr === 'TRY' ? 'selected' : ''}>₺ TRY</option>
               <option value="USD" ${initCurr === 'USD' ? 'selected' : ''}>$ USD</option>
               <option value="EUR" ${initCurr === 'EUR' ? 'selected' : ''}>€ EUR</option>
+              <option value="RUB" ${initCurr === 'RUB' ? 'selected' : ''}>₽ RUB</option>
             </select>
           </div>
           <div class="field">
-            <label for="sub-cycle">Döngü</label>
+            <label for="sub-cycle">${escapeHtml(tr('subs.cycle'))}</label>
             <select id="sub-cycle" class="select">
-              <option value="monthly" ${initCycle === 'monthly' ? 'selected' : ''}>Aylık</option>
-              <option value="quarterly" ${initCycle === 'quarterly' ? 'selected' : ''}>3 Aylık</option>
-              <option value="yearly" ${initCycle === 'yearly' ? 'selected' : ''}>Yıllık</option>
+              <option value="monthly" ${initCycle === 'monthly' ? 'selected' : ''}>${escapeHtml(tr('subs.cycleMonthly'))}</option>
+              <option value="quarterly" ${initCycle === 'quarterly' ? 'selected' : ''}>${escapeHtml(tr('subs.cycleQuarterly'))}</option>
+              <option value="yearly" ${initCycle === 'yearly' ? 'selected' : ''}>${escapeHtml(tr('subs.cycleYearly'))}</option>
             </select>
           </div>
         </div>
@@ -1115,81 +1066,81 @@
 
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="sub-status">Durum</label>
+            <label for="sub-status">${escapeHtml(tr('subs.status'))}</label>
             <select id="sub-status" class="select">
-              <option value="active" ${initStatus === 'active' ? 'selected' : ''}>Aktif</option>
-              <option value="trial" ${initStatus === 'trial' ? 'selected' : ''}>Deneme Süresi</option>
-              <option value="paused" ${initStatus === 'paused' ? 'selected' : ''}>Duraklatıldı</option>
+              <option value="active" ${initStatus === 'active' ? 'selected' : ''}>${escapeHtml(tr('common.active'))}</option>
+              <option value="trial" ${initStatus === 'trial' ? 'selected' : ''}>${escapeHtml(tr('common.trial'))}</option>
+              <option value="paused" ${initStatus === 'paused' ? 'selected' : ''}>${escapeHtml(tr('common.paused'))}</option>
             </select>
           </div>
           <div class="field">
-            <label for="sub-category">Kategori</label>
+            <label for="sub-category">${escapeHtml(tr('subs.category'))}</label>
             <select id="sub-category" class="select">${catOptions}</select>
           </div>
         </div>
 
         <div class="field" id="sub-trial-wrap" style="${initStatus === 'trial' ? '' : 'display:none;'}">
-          <label for="sub-trial-end">Deneme Bitiş Tarihi (1 gün önce hatırlatılır)</label>
+          <label for="sub-trial-end">${escapeHtml(tr('subs.trialEndLabel'))}</label>
           <input id="sub-trial-end" class="input" type="date" value="${escapeHtml(initTrialEnd)}" />
         </div>
 
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="sub-day">Yenileme Günü</label>
+            <label for="sub-day">${escapeHtml(tr('subs.renewalDay'))}</label>
             <select id="sub-day" class="select">${dayOptions}</select>
           </div>
           <div class="field" id="sub-month-wrap" style="${initCycle === 'monthly' ? 'display:none;' : ''}">
-            <label for="sub-month">Yenileme Ayı</label>
+            <label for="sub-month">${escapeHtml(tr('subs.renewalMonth'))}</label>
             <select id="sub-month" class="select">${monthOptions}</select>
           </div>
         </div>
 
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="sub-account">Bağlı Kart / Hesap</label>
+            <label for="sub-account">${escapeHtml(tr('subs.linkedAccount'))}</label>
             <select id="sub-account" class="select">${accOptions}</select>
           </div>
           <div class="field">
-            <label for="sub-pay-label">Ödeme Etiketi (Opsiyonel)</label>
-            <input id="sub-pay-label" class="input" type="text" placeholder="Örn: Sanal Kart, Apple Pay" value="${escapeHtml(initPayLabel)}" />
+            <label for="sub-pay-label">${escapeHtml(tr('subs.payLabel'))}</label>
+            <input id="sub-pay-label" class="input" type="text" placeholder="${escapeHtml(tr('subsExtra.payLabelPlaceholder'))}" value="${escapeHtml(initPayLabel)}" />
           </div>
         </div>
 
         <div class="sub-shared-box">
           <label class="sub-shared-toggle">
             <input type="checkbox" id="sub-shared-chk" ${initShared.enabled ? 'checked' : ''} />
-            <span>👥 Ortak / Aile Paketi (bütçeye yalnızca kendi payın yansır)</span>
+            <span>${escapeHtml(tr('subs.sharedToggle'))}</span>
           </label>
           <div id="sub-shared-fields" class="form-grid cols-2" style="margin-top:8px; ${initShared.enabled ? '' : 'display:none;'}">
             <div class="field">
-              <label for="sub-shared-people">Kişi Sayısı</label>
+              <label for="sub-shared-people">${escapeHtml(tr('subs.peopleCount'))}</label>
               <input id="sub-shared-people" class="input" type="number" min="2" max="20" value="${initShared.peopleCount || 2}" />
             </div>
             <div class="field">
-              <label for="sub-shared-my">Kendi Payın (₺ · boş = eşit böl)</label>
-              <input id="sub-shared-my" class="input" type="number" min="0" step="any" placeholder="Otomatik eşit pay" value="${initShared.myShareTry != null ? initShared.myShareTry : ''}" />
+              <label for="sub-shared-my">${escapeHtml(tr('subs.myShareInput', { sym: currSym }))}</label>
+              <input id="sub-shared-my" class="input" type="number" min="0" step="any" value="${initShared.myShareTry != null ? initShared.myShareTry : ''}" />
             </div>
             <div id="sub-shared-preview" class="hint-text" style="grid-column:1/-1;"></div>
           </div>
         </div>
 
         <div class="field">
-          <label>Renk</label>
+          <label>${escapeHtml(tr('common.color'))}</label>
           <div class="swatch-grid" id="sub-color-grid">${swatchesHtml}</div>
         </div>
 
         <div class="modal-actions" style="justify-content:space-between;">
-          <button type="button" id="sub-cancel-btn" class="btn btn-secondary">İptal</button>
-          <button type="submit" class="btn btn-primary">${isEdit ? 'Güncelle' : 'Abonelik Ekle'}</button>
+          <button type="button" id="sub-cancel-btn" class="btn btn-secondary">${escapeHtml(tr('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(isEdit ? tr('common.update') : tr('subs.submitAdd'))}</button>
         </div>
       </form>
     `;
 
     const modalTitle = isEdit
-      ? 'Aboneliği Düzenle'
+      ? tr('subs.modalEdit')
       : catalogService
-      ? `${catalogService.name} — Plan Seç & Ekle`
-      : 'Özel Abonelik Ekle';
+      ? tr('subs.modalPlanPick', { name: catalogService.name })
+      : tr('subs.modalAddCustom');
 
     App.UI.openModal(
       modalTitle,
@@ -1215,10 +1166,9 @@
           const cur = curSel.value;
           const totalTry = raw > 0 ? (cur === 'TRY' ? raw : App.Utils.toTry(raw, cur, state.rates)) : 0;
 
-          if ((cur === 'USD' || cur === 'EUR') && raw > 0) {
-            const rateVal = state.rates && state.rates[cur] ? Number(state.rates[cur]) : 0;
+          if (cur !== (state.currency || 'TRY') && raw > 0) {
             fxBox.style.display = '';
-            fxBox.innerHTML = `💱 Canlı kur karşılığı: <strong>${formatMoney(totalTry, state)}</strong> <span class="hint-text">(1 ${cur} = ${rateVal.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺)</span>`;
+            fxBox.innerHTML = `${escapeHtml(tr('subs.liveFxReadout', { amount: formatMoney(totalTry, state) }))}`;
           } else {
             fxBox.style.display = 'none';
           }
@@ -1228,13 +1178,12 @@
             const customMy = sharedMy.value !== '' ? parseFloat(sharedMy.value) : null;
             const myTry = customMy != null && customMy >= 0 ? Math.min(totalTry, customMy) : totalTry / ppl;
             const remTry = Math.max(0, totalTry - myTry);
-            sharedPrev.textContent = `Kendi payın: ${formatMoney(myTry, state)} · Diğerlerinden alacak payı: ${formatMoney(remTry, state)}`;
+            sharedPrev.textContent = tr('subs.sharedPreview', { my: formatMoney(myTry, state), rem: formatMoney(remTry, state) });
           } else if (sharedPrev) {
             sharedPrev.textContent = '';
           }
         }
 
-        // Plan çipleri tıklama
         if (hasPlans) {
           root.querySelectorAll('#sub-plan-picker .sub-plan-pill-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -1260,15 +1209,8 @@
         curSel.addEventListener('change', refreshLiveHints);
         sharedPeople.addEventListener('input', refreshLiveHints);
         sharedMy.addEventListener('input', refreshLiveHints);
-
-        cycleSel.addEventListener('change', () => {
-          monthWrap.style.display = cycleSel.value === 'monthly' ? 'none' : '';
-        });
-
-        statusSel.addEventListener('change', () => {
-          trialWrap.style.display = statusSel.value === 'trial' ? '' : 'none';
-        });
-
+        cycleSel.addEventListener('change', () => { monthWrap.style.display = cycleSel.value === 'monthly' ? 'none' : ''; });
+        statusSel.addEventListener('change', () => { trialWrap.style.display = statusSel.value === 'trial' ? '' : 'none'; });
         sharedChk.addEventListener('change', () => {
           sharedFields.style.display = sharedChk.checked ? '' : 'none';
           refreshLiveHints();
@@ -1337,10 +1279,10 @@
 
           if (isEdit) {
             App.Store.updateSubscription(existingSub.id, payload);
-            App.UI.showToast('Abonelik güncellendi.');
+            App.UI.showToast(tr('subs.updatedToast'));
           } else {
             App.Store.addSubscription(payload);
-            App.UI.showToast(`${name}${planName ? ' (' + planName + ')' : ''} eklendi.`);
+            App.UI.showToast(tr('subs.addedToast', { name: name + (planName ? ' (' + planName + ')' : '') }));
           }
           close();
         });
@@ -1354,6 +1296,8 @@
     renderSubscriptionsView,
     openSubscriptionModal,
     getCatalog: () => catalogData,
+    getActiveRegion,
+    setCatalogRegion: (reg) => { manualRegionOverride = reg; },
     isCatalogLoadedFromNetwork: () => catalogLoadedFromNetwork,
   };
 })(window);

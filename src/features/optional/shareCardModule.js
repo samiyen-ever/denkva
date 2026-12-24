@@ -4,12 +4,16 @@
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
-  const MODEL_NAMES = {
-    '50_30_20': '50 / 30 / 20 Kuralı',
-    pay_yourself_first: 'Önce Kendine Öde',
-    zero_based: 'Sıfır Tabanlı Bütçe',
-    daily_limit: 'Günlük Limit',
-  };
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getLocale = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
+  const tCat = (c) => (c ? (App.I18n ? App.I18n.translateCategoryName(c) : c.name) : '');
+  const tTag = (t) => (t ? (App.I18n ? App.I18n.translateTagName(t) : t.name) : '');
+
+  function getModelName(modelId) {
+    const valid = ['50_30_20', 'pay_yourself_first', 'zero_based', 'daily_limit'];
+    const key = valid.includes(modelId) ? modelId : '50_30_20';
+    return tt('optShare.models.' + key);
+  }
 
   function openShareCardModal() {
     const state = App.Store.getState();
@@ -18,18 +22,18 @@
     const { escapeHtml } = App.Utils;
     const { renderIcon } = App.Icons;
 
-    const monthLabel = new Intl.DateTimeFormat('tr-TR', {
+    const monthLabel = new Intl.DateTimeFormat(getLocale(), {
       month: 'long',
       year: 'numeric',
     }).format(new Date());
 
-    const modelName = MODEL_NAMES[state.budgetModel] || '50 / 30 / 20 Kuralı';
+    const modelName = getModelName(state.budgetModel);
     const spendPct = health.rawSpendPct || 0;
     const remPct = health.remainingPct || 0;
     const totalBase = Math.max(breakdown.receivedIncomeTry, breakdown.totalExpensesTry, 1);
 
     const topCats = breakdown.categoryFlows.slice(0, 5).map((c) => ({
-      name: c.name,
+      name: tCat(c),
       color: c.color,
       pct: Math.round((c.amountTry / totalBase) * 100),
     }));
@@ -45,7 +49,7 @@
     });
     const tagShares = (state.tags || [])
       .map((t) => ({
-        name: t.name,
+        name: tTag(t),
         color: t.color,
         pct: totalTagged > 0 ? Math.round(((tagTotals[t.id] || 0) / totalTagged) * 100) : 0,
       }))
@@ -54,7 +58,7 @@
 
     const flowsHtml =
       topCats.length === 0
-        ? `<div class="hint-text" style="text-align:center; padding:12px 0;">Henüz kategori verisi yok.</div>`
+        ? `<div class="hint-text" style="text-align:center; padding:12px 0;">${escapeHtml(tt('optShare.noCatData'))}</div>`
         : topCats
             .map(
               (c) => `
@@ -66,7 +70,7 @@
               <div class="share-flow-bar-wrap">
                 <div class="share-flow-bar" style="width:${Math.max(6, c.pct)}%; background:${escapeHtml(c.color)};"></div>
               </div>
-              <strong class="share-flow-pct">%${c.pct}</strong>
+              <strong class="share-flow-pct">${escapeHtml(tt('optShare.pctVal', { pct: c.pct }))}</strong>
             </div>
           `
             )
@@ -78,7 +82,7 @@
             ${tagShares
               .map(
                 (t) =>
-                  `<span class="exp-tag-pill" style="background:${escapeHtml(t.color)}22; color:${escapeHtml(t.color)};">${escapeHtml(t.name)} %${t.pct}</span>`
+                  `<span class="exp-tag-pill" style="background:${escapeHtml(t.color)}22; color:${escapeHtml(t.color)};">${escapeHtml(tt('optShare.tagPct', { name: t.name, pct: t.pct }))}</span>`
               )
               .join('')}
           </div>`
@@ -89,7 +93,7 @@
     const html = `
       <div class="form-grid">
         <p class="hint-text" style="margin:0;">
-          Tüm kişisel para tutarları gizlenmiştir. Ekran görüntüsü alabilir veya metin olarak kopyalayabilirsiniz.
+          ${escapeHtml(tt('optShare.hint'))}
         </p>
 
         <div id="share-card-preview" class="share-card-surface" data-card-theme="${cardTheme}">
@@ -104,12 +108,12 @@
 
           <div class="share-big-ratios">
             <div>
-              <span class="share-mini-label">Harcama Oranı</span>
-              <div class="share-big-num">%${spendPct}</div>
+              <span class="share-mini-label">${escapeHtml(tt('optShare.spendRatio'))}</span>
+              <div class="share-big-num">${escapeHtml(tt('optShare.pctVal', { pct: spendPct }))}</div>
             </div>
             <div style="text-align:right;">
-              <span class="share-mini-label">Kalan Bütçe</span>
-              <div class="share-big-num good">%${remPct}</div>
+              <span class="share-mini-label">${escapeHtml(tt('optShare.remainingBudget'))}</span>
+              <div class="share-big-num good">${escapeHtml(tt('optShare.pctVal', { pct: remPct }))}</div>
             </div>
           </div>
 
@@ -123,8 +127,8 @@
           </div>
 
           <div class="share-meta-strip">
-            <span>Dönem İlerlemesi: <strong>%${health.cycleProgressPct}</strong></span>
-            <span>Plan: <strong>${escapeHtml(modelName)}</strong></span>
+            <span>${tt('optShare.cycleProgressHtml', { pct: health.cycleProgressPct })}</span>
+            <span>${tt('optShare.planLabelHtml', { model: escapeHtml(modelName) })}</span>
           </div>
 
           <div class="divider"></div>
@@ -136,26 +140,26 @@
           ${tagsHtml}
 
           <div class="share-card-footer">
-            <span>Tutarlar gizlendi · Sadece oranlar</span>
+            <span>${escapeHtml(tt('optShare.footerLeft'))}</span>
             <span>denkva</span>
           </div>
         </div>
 
         <div class="modal-actions" style="justify-content:space-between; flex-wrap:wrap;">
           <button type="button" id="share-toggle-theme" class="btn btn-secondary btn-sm">
-            Kart Temasını Değiştir
+            ${escapeHtml(tt('optShare.btnToggleTheme'))}
           </button>
           <div style="display:flex; gap:8px;">
             <button type="button" id="share-copy-text" class="btn btn-primary btn-sm">
-              ${renderIcon('copy', 14)} Metin Kopyala
+              ${renderIcon('copy', 14)} ${escapeHtml(tt('optShare.btnCopyText'))}
             </button>
-            <button type="button" id="share-close-btn" class="btn btn-secondary btn-sm">Kapat</button>
+            <button type="button" id="share-close-btn" class="btn btn-secondary btn-sm">${escapeHtml(tt('optShare.btnClose'))}</button>
           </div>
         </div>
       </div>
     `;
 
-    App.UI.openModal('Gizli / Oransal Özet Kartı', html, (root, close) => {
+    App.UI.openModal(tt('optShare.modalTitle'), html, (root, close) => {
       const cardEl = root.querySelector('#share-card-preview');
 
       root.querySelector('#share-close-btn').addEventListener('click', close);
@@ -167,24 +171,32 @@
 
       root.querySelector('#share-copy-text').addEventListener('click', () => {
         const lines = [
-          `📊 Denkva — ${monthLabel} (Oransal Özet)`,
-          `Durum: ${health.badge} | Plan: ${modelName}`,
-          `Harcama: %${spendPct} | Kalan: %${remPct} | Dönem: %${health.cycleProgressPct}`,
+          tt('optShare.copyHeader', { month: monthLabel }),
+          tt('optShare.copyStatusPlan', { badge: health.badge, model: modelName }),
+          tt('optShare.copyMetrics', { spend: spendPct, rem: remPct, cycle: health.cycleProgressPct }),
         ];
         if (topCats.length > 0) {
-          lines.push('Dağılım: ' + topCats.map((c) => `${c.name} %${c.pct}`).join(', '));
+          lines.push(
+            tt('optShare.copyDist', {
+              list: topCats.map((c) => tt('optShare.tagPct', { name: c.name, pct: c.pct })).join(', '),
+            })
+          );
         }
         if (tagShares.length > 0) {
-          lines.push('Etiketler: ' + tagShares.map((t) => `${t.name} %${t.pct}`).join(', '));
+          lines.push(
+            tt('optShare.copyTags', {
+              list: tagShares.map((t) => tt('optShare.tagPct', { name: t.name, pct: t.pct })).join(', '),
+            })
+          );
         }
         const text = lines.join('\n');
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard
             .writeText(text)
-            .then(() => App.UI.showToast('Oransal özet metni kopyalandı!'))
-            .catch(() => App.UI.showToast('Kopyalanamadı, ekran görüntüsü alabilirsiniz.'));
+            .then(() => App.UI.showToast(tt('optShare.toastCopied')))
+            .catch(() => App.UI.showToast(tt('optShare.toastCopyFail')));
         } else {
-          App.UI.showToast('Tarayıcı panoya erişemedi, ekran görüntüsü alabilirsiniz.');
+          App.UI.showToast(tt('optShare.toastClipboardDenied'));
         }
       });
     });

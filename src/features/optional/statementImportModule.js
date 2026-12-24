@@ -68,9 +68,13 @@
     },
   ];
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getLocale = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
+  const tCat = (c) => (c ? (App.I18n ? App.I18n.translateCategoryName(c) : c.name) : '');
+
   function normalizeText(str) {
     return String(str || '')
-      .toLocaleLowerCase('tr-TR')
+      .toLocaleLowerCase(getLocale())
       .replace(/\s+/g, ' ')
       .trim();
   }
@@ -269,13 +273,13 @@
 
   async function parseXlsxToGrid(arrayBuffer) {
     if (!App.ExcelExport || !App.ExcelExport.ensureExcelJs) {
-      throw new Error('Excel okuyucu (exceljs) bulunamadı.');
+      throw new Error(tt('stmt.errNoExcelJs'));
     }
     await App.ExcelExport.ensureExcelJs();
     const wb = new global.ExcelJS.Workbook();
     await wb.xlsx.load(arrayBuffer);
     const ws = wb.worksheets[0];
-    if (!ws) throw new Error('Excel dosyasında okunabilir sayfa bulunamadı.');
+    if (!ws) throw new Error(tt('stmt.errNoWorksheet'));
     const rows = [];
     ws.eachRow({ includeEmpty: false }, (row) => {
       const arr = [];
@@ -401,7 +405,7 @@
       if (!Number.isFinite(signedAmt) || Math.abs(signedAmt) <= 0) continue;
 
       const rawDesc = String(cells[colMap.descCol] || '').trim().replace(/\s+/g, ' ');
-      const title = rawDesc ? rawDesc.slice(0, 64) : signedAmt > 0 ? 'Ekstre Geliri' : 'Ekstre Harcaması';
+      const title = rawDesc ? rawDesc.slice(0, 64) : signedAmt > 0 ? tt('stmt.defaultIncomeTitle') : tt('stmt.defaultExpenseTitle');
       const normDesc = normalizeText(title);
       const looksIncomeWord = /\b(maaş|maas|gelir|gelen havale|gelen eft|iade|prim|bonus|temettü)\b/i.test(normDesc);
 
@@ -480,7 +484,7 @@
         .replace(/\b(tl|try|usd|eur)\b/gi, ' ')
         .replace(/\s+/g, ' ')
         .trim();
-      const title = descRaw ? descRaw.slice(0, 64) : 'Ekstre Kaydı';
+      const title = descRaw ? descRaw.slice(0, 64) : tt('stmt.defaultPastedTitle');
 
       const norm = normalizeText(line);
       const isIncome =
@@ -539,16 +543,16 @@
           sampleRow
             .map(
               (cell, idx) =>
-                `<option value="${idx}" ${idx === selectedIdx ? 'selected' : ''}>Sütun ${idx + 1}: ${escapeHtml(String(cell || '').slice(0, 22))}</option>`
+                `<option value="${idx}" ${idx === selectedIdx ? 'selected' : ''}>${escapeHtml(tt('stmt.colOption', { num: idx + 1, sample: String(cell || '').slice(0, 22) }))}</option>`
             )
             .join('');
         manualMapperHtml = `
           <div class="stmt-manual-map">
-            <div style="font-size:0.8rem; font-weight:700; margin-bottom:6px;">Başlık otomatik eşleşmedi — 3 sütunu seçin:</div>
+            <div style="font-size:0.8rem; font-weight:700; margin-bottom:6px;">${escapeHtml(tt('stmt.manualMapHint'))}</div>
             <div class="form-grid cols-3">
-              <div class="field"><label>Tarih</label><select id="stmt-col-date" class="select" style="height:34px;">${colOpts(modalState.colMap.dateCol)}</select></div>
-              <div class="field"><label>Açıklama</label><select id="stmt-col-desc" class="select" style="height:34px;">${colOpts(modalState.colMap.descCol)}</select></div>
-              <div class="field"><label>Tutar</label><select id="stmt-col-amt" class="select" style="height:34px;">${colOpts(modalState.colMap.amountCol)}</select></div>
+              <div class="field"><label>${escapeHtml(tt('stmt.lblDate'))}</label><select id="stmt-col-date" class="select" style="height:34px;">${colOpts(modalState.colMap.dateCol)}</select></div>
+              <div class="field"><label>${escapeHtml(tt('stmt.lblDesc'))}</label><select id="stmt-col-desc" class="select" style="height:34px;">${colOpts(modalState.colMap.descCol)}</select></div>
+              <div class="field"><label>${escapeHtml(tt('stmt.lblAmount'))}</label><select id="stmt-col-amt" class="select" style="height:34px;">${colOpts(modalState.colMap.amountCol)}</select></div>
             </div>
           </div>
         `;
@@ -562,9 +566,9 @@
       const stmtAccountBarHtml =
         stmtAccounts.length > 0
           ? `<div class="field" style="gap:4px;">
-              <label for="stmt-account-sel" style="font-size:0.78rem;">Bağlanacak Hesap / Kart (İsteğe bağlı)</label>
+              <label for="stmt-account-sel" style="font-size:0.78rem;">${escapeHtml(tt('stmt.lblAccount'))}</label>
               <select id="stmt-account-sel" class="select" style="height:36px;">
-                <option value="">Belirtilmedi (Sadece bütçe kaydı — eski davranış)</option>
+                <option value="">${escapeHtml(tt('stmt.accountNone'))}</option>
                 ${stmtAccounts
                   .map(
                     (a) =>
@@ -580,10 +584,10 @@
           ? `
             ${stmtAccountBarHtml}
             <div class="stmt-summary-bar">
-              <span><strong>${selExpenses}</strong> gider, <strong>${selIncomes}</strong> gelir seçili${dupCount > 0 ? ` · <span style="color:var(--warning);">${dupCount} tekrar elendi</span>` : ''}</span>
+              <span>${tt('stmt.summaryCountsHtml', { exp: selExpenses, inc: selIncomes })}${dupCount > 0 ? ` · <span style="color:var(--warning);">${escapeHtml(tt('stmt.summaryDup', { count: dupCount }))}</span>` : ''}</span>
               <div style="display:flex; gap:8px;">
-                <button type="button" id="stmt-sel-all" class="tag-reset-btn">Tümünü Seç</button>
-                <button type="button" id="stmt-sel-none" class="tag-reset-btn">Temizle</button>
+                <button type="button" id="stmt-sel-all" class="tag-reset-btn">${escapeHtml(tt('stmt.btnSelectAll'))}</button>
+                <button type="button" id="stmt-sel-none" class="tag-reset-btn">${escapeHtml(tt('stmt.btnClear'))}</button>
               </div>
             </div>
 
@@ -593,7 +597,7 @@
                   const catOpts = latestState.categories
                     .map(
                       (c) =>
-                        `<option value="${c.id}" ${c.id === row.categoryId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+                        `<option value="${c.id}" ${c.id === row.categoryId ? 'selected' : ''}>${escapeHtml(tCat(c))}</option>`
                     )
                     .join('');
                   return `
@@ -603,17 +607,17 @@
                         <div class="stmt-row-top">
                           <span class="stmt-date-pill">${escapeHtml(row.date)}</span>
                           <span class="stmt-title">${escapeHtml(row.title)}</span>
-                          ${row.isDuplicate ? '<span class="sub-badge urgent">Muhtemel Tekrar</span>' : ''}
+                          ${row.isDuplicate ? `<span class="sub-badge urgent">${escapeHtml(tt('stmt.badgeDuplicate'))}</span>` : ''}
                         </div>
                         <div class="stmt-row-controls">
                           <select class="select stmt-kind-sel" data-stmt-kind="${idx}">
-                            <option value="expense" ${row.kind === 'expense' ? 'selected' : ''}>Gider</option>
-                            <option value="income" ${row.kind === 'income' ? 'selected' : ''}>Gelir</option>
+                            <option value="expense" ${row.kind === 'expense' ? 'selected' : ''}>${escapeHtml(tt('stmt.kindExpense'))}</option>
+                            <option value="income" ${row.kind === 'income' ? 'selected' : ''}>${escapeHtml(tt('stmt.kindIncome'))}</option>
                           </select>
                           ${
                             row.kind === 'expense'
                               ? `<select class="select stmt-cat-sel" data-stmt-cat="${idx}">${catOpts}</select>`
-                              : `<span class="item-meta">Tek seferlik (Alındı)</span>`
+                              : `<span class="item-meta">${escapeHtml(tt('stmt.oneTimeReceived'))}</span>`
                           }
                           <strong class="item-amount ${row.kind === 'income' ? 'income' : 'expense'}" style="margin-left:auto;">
                             ${row.kind === 'income' ? '+' : '-'}${formatMoney(row.amountTry, latestState)}
@@ -633,16 +637,16 @@
           ? `
             <div id="stmt-dropzone" class="stmt-dropzone" tabindex="0" role="button">
               <div style="font-size:1.4rem;">📄</div>
-              <div><strong>${modalState.fileName ? escapeHtml(modalState.fileName) : 'Banka ekstresi dosyasını buraya bırakın veya tıklayın'}</strong></div>
-              <div class="hint-text">Desteklenen: .xlsx (Excel), .csv, .tsv · Türkçe karakter ve sayı biçimi otomatik tanınır</div>
+              <div><strong>${modalState.fileName ? escapeHtml(modalState.fileName) : escapeHtml(tt('stmt.dropPrompt'))}</strong></div>
+              <div class="hint-text">${escapeHtml(tt('stmt.dropSub'))}</div>
               <input id="stmt-file-input" type="file" accept=".xlsx,.csv,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;" />
             </div>
           `
           : `
             <div class="form-grid" style="gap:8px;">
-              <textarea id="stmt-paste-area" class="input" rows="4" style="height:auto; padding:10px; resize:vertical;" placeholder="PDF veya mobil bankacılıktan kopyaladığınız ekstre satırlarını yapıştırın:&#10;18.12.2026 Migros Market -450,50 TL&#10;15.12.2026 Maaş Ödemesi +48.000,00 TL">${escapeHtml(modalState.pasteDraft)}</textarea>
+              <textarea id="stmt-paste-area" class="input" rows="4" style="height:auto; padding:10px; resize:vertical;" placeholder="${escapeHtml(tt('stmt.pastePlaceholder'))}">${escapeHtml(modalState.pasteDraft)}</textarea>
               <div style="display:flex; justify-content:flex-end;">
-                <button type="button" id="stmt-parse-paste-btn" class="btn btn-secondary btn-sm">Satırları Ayıkla</button>
+                <button type="button" id="stmt-parse-paste-btn" class="btn btn-secondary btn-sm">${escapeHtml(tt('stmt.btnParseRows'))}</button>
               </div>
             </div>
           `;
@@ -650,24 +654,24 @@
       root.innerHTML = `
         <div class="form-grid" style="gap:10px;">
           <div class="stmt-privacy-note">
-            🔒 Dosyan hiçbir sunucuya gönderilmez, <strong>%100 kendi tarayıcında</strong> işlenir.
+            ${tt('stmt.privacyNoteHtml')}
           </div>
 
           <div class="stmt-tabs">
-            <button type="button" class="stmt-tab-btn ${modalState.tab === 'file' ? 'active' : ''}" data-stmt-tab="file">Dosya Yükle (.xlsx / .csv)</button>
-            <button type="button" class="stmt-tab-btn ${modalState.tab === 'paste' ? 'active' : ''}" data-stmt-tab="paste">Ekstreden Yapıştır</button>
+            <button type="button" class="stmt-tab-btn ${modalState.tab === 'file' ? 'active' : ''}" data-stmt-tab="file">${escapeHtml(tt('stmt.tabFile'))}</button>
+            <button type="button" class="stmt-tab-btn ${modalState.tab === 'paste' ? 'active' : ''}" data-stmt-tab="paste">${escapeHtml(tt('stmt.tabPaste'))}</button>
           </div>
 
           ${inputTabHtml}
-          ${modalState.loading ? '<div class="hint-text">Dosya tarayıcıda okunuyor...</div>' : ''}
+          ${modalState.loading ? `<div class="hint-text">${escapeHtml(tt('stmt.loadingFile'))}</div>` : ''}
           ${modalState.error ? `<div class="cash-gap-alert compact"><span>${escapeHtml(modalState.error)}</span></div>` : ''}
           ${manualMapperHtml}
           ${previewHtml}
 
           <div class="modal-actions" style="justify-content:space-between;">
-            <button type="button" id="stmt-cancel-btn" class="btn btn-secondary btn-sm">Kapat</button>
+            <button type="button" id="stmt-cancel-btn" class="btn btn-secondary btn-sm">${escapeHtml(tt('stmt.btnClose'))}</button>
             <button type="button" id="stmt-commit-btn" class="btn btn-primary btn-sm" ${totalSelected === 0 ? 'disabled' : ''}>
-              Seçilenleri İçeri Aktar (${totalSelected})
+              ${escapeHtml(tt('stmt.btnImport', { count: totalSelected }))}
             </button>
           </div>
         </div>
@@ -702,11 +706,11 @@
             const text = decodeTextBuffer(buf);
             grid = parseCsvToGrid(text);
           } else {
-            throw new Error('Desteklenmeyen dosya türü. Lütfen .xlsx, .csv veya .tsv dosyası seçin.');
+            throw new Error(tt('stmt.errUnsupportedType'));
           }
 
           if (grid.length === 0) {
-            throw new Error('Dosyada okunabilir satır bulunamadı.');
+            throw new Error(tt('stmt.errEmptyFile'));
           }
 
           modalState.grid = grid;
@@ -718,7 +722,7 @@
             modalState.needsManualMap = true;
           }
         } catch (err) {
-          modalState.error = (err && err.message) || 'Dosya okunamadı.';
+          modalState.error = (err && err.message) || tt('stmt.errReadFail');
         } finally {
           modalState.loading = false;
           render(root, close);
@@ -760,7 +764,7 @@
           modalState.needsManualMap = false;
           modalState.rows = extractRowsFromPastedText(modalState.pasteDraft, App.Store.getState());
           if (modalState.rows.length === 0) {
-            modalState.error = 'Metinden tutar içeren satır ayıklanamadı. Örnek: 18.12.2026 Migros -450,50 TL';
+            modalState.error = tt('stmt.errNoPasteRows');
           }
           render(root, close);
         });
@@ -850,9 +854,9 @@
         close();
         if (addedTotal > 0) {
           App.UI.showToast(
-            `${result.expenseIds.length} gider, ${result.incomeIds.length} gelir içeri aktarıldı.`,
+            tt('stmt.toastImported', { exp: result.expenseIds.length, inc: result.incomeIds.length }),
             {
-              actionLabel: 'Geri Al',
+              actionLabel: tt('stmt.btnUndo'),
               duration: 5000,
               onAction: () => {
                 App.Store.undoStatementImport(
@@ -861,7 +865,7 @@
                   result.prevIncomeMode,
                   result.synthesizedPrimaryId
                 );
-                App.UI.showToast('Ekstre aktarımı geri alındı.');
+                App.UI.showToast(tt('stmt.toastUndone'));
               },
             }
           );
@@ -870,7 +874,7 @@
     }
 
     App.UI.openModal(
-      'Banka Ekstresi İçe Aktar',
+      tt('stmt.modalTitle'),
       '<div id="stmt-root"></div>',
       (root, close) => {
         render(root, close);

@@ -5,22 +5,24 @@
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
-  const SHORT_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
-  const FULL_MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   let selectedMonthIdx = 0;
 
   function formatCompactMoney(tryVal, state) {
     if (App.Utils.isPrivacyMode && App.Utils.isPrivacyMode()) return '•••';
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const val = App.Utils.fromTry(tryVal, state.currency, state.rates);
     const sym = (App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY).symbol;
     const abs = Math.abs(val);
     const sign = val < 0 ? '-' : '';
-    if (abs >= 1000000) return `${sign}${(abs / 1000000).toFixed(1).replace('.', ',')}M ${sym}`;
-    if (abs >= 1000) return `${sign}${Math.round(abs / 1000)}B ${sym}`;
+    if (abs >= 1000000) return `${sign}${(abs / 1000000).toFixed(1)}${tt('life.unitM')} ${sym}`;
+    if (abs >= 1000) return `${sign}${Math.round(abs / 1000)}${tt('life.unitK')} ${sym}`;
     return `${sign}${Math.round(abs)} ${sym}`;
   }
 
   function buildNext12MonthOptions() {
+    const intlLoc = App.I18n ? App.I18n.getIntlLocale() : 'tr-TR';
+    const shortFmt = new Intl.DateTimeFormat(intlLoc, { month: 'short' });
+    const fullFmt = new Intl.DateTimeFormat(intlLoc, { month: 'long', year: 'numeric' });
     const now = new Date();
     const list = [];
     for (let i = 0; i < 12; i++) {
@@ -30,8 +32,8 @@
       const key = `${y}-${String(m + 1).padStart(2, '0')}`;
       list.push({
         key,
-        shortLabel: SHORT_MONTHS[m],
-        fullLabel: `${FULL_MONTHS[m]} ${y}`,
+        shortLabel: shortFmt.format(d),
+        fullLabel: fullFmt.format(d),
         year: y,
         monthIdx: m,
       });
@@ -40,6 +42,7 @@
   }
 
   function compute12MonthForecast(state) {
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const monthsMeta = buildNext12MonthOptions();
     const CF = App.Cashflow;
     const baseMonthlyIncome = CF
@@ -57,7 +60,7 @@
     const cardInstTrackers = (state.cardInstallments || [])
       .filter((ci) => (Number(ci.monthlyAmountTry) || 0) > 0)
       .map((ci) => ({
-        title: ci.title || 'Kart Alışverişi',
+        title: ci.title || tt('life.defaultCardPurchase'),
         monthlyTry: Number(ci.monthlyAmountTry) || 0,
         remainingFuture: Math.max(0, parseInt(ci.remainingInstallments, 10) || 0),
         hasCurrentExp: Boolean(ci.currentExpenseId && expIdSet.has(ci.currentExpenseId)),
@@ -73,7 +76,7 @@
     const finiteInstallments = activeInstallments
       .filter((i) => i.type === 'installment' && (Number(i.remainingMonths) || 0) > 0)
       .map((i) => ({
-        title: i.title || 'Taksit',
+        title: i.title || tt('life.defaultInstallment'),
         monthlyTry: Number(i.monthlyAmountTry) || 0,
         remaining: Math.max(0, Number(i.remainingMonths) || 0),
       }));
@@ -82,7 +85,7 @@
     const debtTrackers = (state.debts || [])
       .filter((d) => (Number(d.remainingTry) || 0) > 0 && (Number(d.monthlyPlannedTry) || 0) > 0)
       .map((d) => ({
-        title: d.title || 'Borç',
+        title: d.title || tt('life.defaultDebt'),
         balance: Number(d.remainingTry) || 0,
         monthlyTry: Number(d.monthlyPlannedTry) || 0,
         rate: Math.max(0, Number(d.monthlyInterestPct) || 0) / 100,
@@ -140,7 +143,7 @@
         } else if (i === ci.remainingFuture + 1) {
           reliefBadges.push({
             monthLabel: meta.shortLabel + ' ' + meta.year,
-            title: ci.title + ' Taksiti',
+            title: tt('life.cardInstSuffix', { title: ci.title }),
             freedTry: ci.monthlyTry,
           });
         }
@@ -202,7 +205,9 @@
 
   function openLifeEventModal(state, existing) {
     const { escapeHtml, fromTry, toTry } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const curr = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
+    const currDisp = curr.code === 'TRY' ? tt('appShell.currTRY') : curr.label;
     const monthOpts = buildNext12MonthOptions();
     const isEdit = Boolean(existing);
     const curMode = isEdit ? existing.mode : 'once_amount';
@@ -215,12 +220,12 @@
     const html = `
       <form id="life-ev-form" class="form-grid">
         <div class="field">
-          <label for="lev-title">Hayat Olayı Adı</label>
-          <input id="lev-title" class="input" type="text" required value="${isEdit ? escapeHtml(existing.title) : ''}" placeholder="Örn: Tatil, Maaş Zammı, İkramiye, Taşınma" />
+          <label for="lev-title">${escapeHtml(tt('life.evTitleLabel'))}</label>
+          <input id="lev-title" class="input" type="text" required value="${isEdit ? escapeHtml(existing.title) : ''}" placeholder="${escapeHtml(tt('life.evTitlePlaceholder'))}" />
         </div>
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="lev-month">Başlangıç / Gerçekleşme Ayı</label>
+            <label for="lev-month">${escapeHtml(tt('life.evMonthLabel'))}</label>
             <select id="lev-month" class="select">
               ${monthOpts
                 .map(
@@ -231,37 +236,37 @@
             </select>
           </div>
           <div class="field">
-            <label for="lev-mode">Etki Türü</label>
+            <label for="lev-mode">${escapeHtml(tt('life.evModeLabel'))}</label>
             <select id="lev-mode" class="select">
-              <option value="once_amount" ${curMode === 'once_amount' ? 'selected' : ''}>Tek Seferlik (+ / − Tutar)</option>
-              <option value="recurring_amount" ${curMode === 'recurring_amount' ? 'selected' : ''}>Sürekli Aylık (+ / − Tutar)</option>
-              <option value="income_pct" ${curMode === 'income_pct' ? 'selected' : ''}>Gelir Değişimi (% Zam/Kesinti)</option>
+              <option value="once_amount" ${curMode === 'once_amount' ? 'selected' : ''}>${escapeHtml(tt('life.modeOnce'))}</option>
+              <option value="recurring_amount" ${curMode === 'recurring_amount' ? 'selected' : ''}>${escapeHtml(tt('life.modeRecurring'))}</option>
+              <option value="income_pct" ${curMode === 'income_pct' ? 'selected' : ''}>${escapeHtml(tt('life.modeIncomePct'))}</option>
             </select>
           </div>
         </div>
         <div class="field">
-          <label id="lev-val-lbl" for="lev-val">Tutar (${escapeHtml(curr.label)}) — Gider için eksi (−) yazın</label>
-          <input id="lev-val" class="input" type="number" step="any" required value="${curValDisp}" placeholder="Örn: -20000 veya +15000" />
+          <label id="lev-val-lbl" for="lev-val">${escapeHtml(tt('life.evValAmtLabel', { curr: currDisp }))}</label>
+          <input id="lev-val" class="input" type="number" step="any" required value="${curValDisp}" placeholder="${escapeHtml(tt('life.evValAmtPlaceholder'))}" />
         </div>
         <div class="modal-actions">
-          <button type="button" id="lev-cancel" class="btn btn-secondary">İptal</button>
-          <button type="submit" class="btn btn-primary">${isEdit ? 'Güncelle' : 'Olayı Ekle'}</button>
+          <button type="button" id="lev-cancel" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(isEdit ? tt('common.update') : tt('life.submitAdd'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal(isEdit ? 'Hayat Olayını Düzenle' : 'Hayat Olayı Ekle', html, (root, close) => {
+    App.UI.openModal(isEdit ? tt('life.modalEdit') : tt('life.modalAdd'), html, (root, close) => {
       const modeSel = root.querySelector('#lev-mode');
       const valLbl = root.querySelector('#lev-val-lbl');
       const valInp = root.querySelector('#lev-val');
 
       function syncLbl() {
         if (modeSel.value === 'income_pct') {
-          valLbl.textContent = 'Gelir Değişimi (%) — Örn: +20 zam için 20';
-          valInp.placeholder = 'Örn: 20';
+          valLbl.textContent = tt('life.evValPctLabel');
+          valInp.placeholder = tt('life.evValPctPlaceholder');
         } else {
-          valLbl.textContent = `Tutar (${curr.label}) — Gider için eksi (−), ek gelir için artı (+) yazın`;
-          valInp.placeholder = 'Örn: -20000 veya 15000';
+          valLbl.textContent = tt('life.evValAmtLabel', { curr: currDisp });
+          valInp.placeholder = tt('life.evValAmtPlaceholder');
         }
       }
       modeSel.addEventListener('change', syncLbl);
@@ -280,10 +285,10 @@
         const value = mode === 'income_pct' ? rawVal : toTry(rawVal, latest.currency, latest.rates);
         if (isEdit) {
           App.Store.updateLifeEvent(existing.id, { title, monthKey, mode, value });
-          App.UI.showToast('Hayat olayı güncellendi.');
+          App.UI.showToast(tt('life.updatedToast'));
         } else {
           App.Store.addLifeEvent({ title, monthKey, mode, value });
-          App.UI.showToast('Hayat olayı 12 aylık çizelgeye eklendi.');
+          App.UI.showToast(tt('life.addedToast'));
         }
         close();
       });
@@ -415,8 +420,9 @@
       })
       .join('');
 
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     return `
-      <svg class="life-tl-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="12 aylık tahmini nakit akışı">
+      <svg class="life-tl-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${App.Utils.escapeHtml(tt('life.chartAria'))}">
         <defs>
           <linearGradient id="ltlAreaGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="var(--accent-600)" stop-opacity="0.24" />
@@ -436,18 +442,22 @@
     const state = App.Store.getState();
     const { escapeHtml, formatMoney } = App.Utils;
     const { renderIcon } = App.Icons;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const fc = compute12MonthForecast(state);
     const events = Array.isArray(state.lifeEvents) ? state.lifeEvents : [];
     if (selectedMonthIdx < 0 || selectedMonthIdx >= fc.months.length) selectedMonthIdx = 0;
     const activeMonth = fc.months[selectedMonthIdx] || fc.months[0];
 
     const tightText = fc.tightest
-      ? `En sıkışık ay: <strong>${escapeHtml(fc.tightest.fullLabel)}</strong> (${fc.tightest.netTry >= 0 ? '+' : ''}${formatMoney(fc.tightest.netTry, state)})`
+      ? tt('life.tightestMonthHtml', {
+          month: escapeHtml(fc.tightest.fullLabel),
+          net: (fc.tightest.netTry >= 0 ? '+' : '') + formatMoney(fc.tightest.netTry, state),
+        })
       : '';
     const reliefHtml = fc.reliefBadges
       .map(
         (r) =>
-          `<span class="sub-badge">🎉 ${escapeHtml(r.monthLabel)}: ${escapeHtml(r.title)} bitiyor (+${formatMoney(r.freedTry, state)}/ay)</span>`
+          `<span class="sub-badge">${escapeHtml(tt('life.reliefBadge', { month: r.monthLabel, title: r.title, freed: formatMoney(r.freedTry, state) }))}</span>`
       )
       .join('');
 
@@ -462,29 +472,29 @@
             }
           </div>
           <div class="ltl-inspector-stats">
-            <span>Gelir: <strong style="color:var(--success);">+${formatMoney(activeMonth.incomeTry, state)}</strong></span>
-            <span>Gider: <strong style="color:var(--danger);">-${formatMoney(activeMonth.expenseTry, state)}</strong></span>
-            <span>Aylık Net: <strong style="color:${activeMonth.netTry >= 0 ? 'var(--success)' : 'var(--danger)'};">${activeMonth.netTry >= 0 ? '+' : ''}${formatMoney(activeMonth.netTry, state)}</strong></span>
-            <span>Birikimli Bakiye: <strong style="color:var(--accent-600);">${formatMoney(activeMonth.cumulativeTry, state)}</strong></span>
+            <span>${escapeHtml(tt('life.statIncome'))} <strong style="color:var(--success);">+${formatMoney(activeMonth.incomeTry, state)}</strong></span>
+            <span>${escapeHtml(tt('life.statExpense'))} <strong style="color:var(--danger);">-${formatMoney(activeMonth.expenseTry, state)}</strong></span>
+            <span>${escapeHtml(tt('life.statNet'))} <strong style="color:${activeMonth.netTry >= 0 ? 'var(--success)' : 'var(--danger)'};">${activeMonth.netTry >= 0 ? '+' : ''}${formatMoney(activeMonth.netTry, state)}</strong></span>
+            <span>${escapeHtml(tt('life.statCum'))} <strong style="color:var(--accent-600);">${formatMoney(activeMonth.cumulativeTry, state)}</strong></span>
           </div>
         </div>`
       : '';
 
     const eventsHtml =
       events.length === 0
-        ? `<div class="hint-text" style="margin-top:8px;">Tatil, zam veya ikramiye gibi bir olay ekleyerek 12 aylık eğriye etkisini anında görebilirsin.</div>`
+        ? `<div class="hint-text" style="margin-top:8px;">${escapeHtml(tt('life.emptyEventsHint'))}</div>`
         : `<div class="life-ev-list">
             ${events
               .map((ev) => {
                 const valTxt =
                   ev.mode === 'income_pct'
-                    ? `${ev.value >= 0 ? '+' : ''}%${ev.value} gelir`
-                    : `${ev.value >= 0 ? '+' : ''}${formatMoney(ev.value, state)}${ev.mode === 'recurring_amount' ? '/ay' : ''}`;
+                    ? tt('life.evPctChip', { sign: ev.value >= 0 ? '+' : '', val: ev.value })
+                    : `${ev.value >= 0 ? '+' : ''}${formatMoney(ev.value, state)}${ev.mode === 'recurring_amount' ? tt('common.perMonth') : ''}`;
                 return `
                   <div class="life-ev-chip">
-                    <span><strong>${escapeHtml(ev.monthKey)}</strong> · ${escapeHtml(ev.title)} (<em>${valTxt}</em>)</span>
-                    <button type="button" class="btn-icon-sm" data-lev-edit="${ev.id}" title="Düzenle" aria-label="Düzenle">${renderIcon('edit', 13)}</button>
-                    <button type="button" class="btn-icon-sm" data-lev-del="${ev.id}" title="Sil" aria-label="Sil">${renderIcon('trash', 13)}</button>
+                    <span><strong>${escapeHtml(ev.monthKey)}</strong> · ${escapeHtml(ev.title)} (<em>${escapeHtml(valTxt)}</em>)</span>
+                    <button type="button" class="btn-icon-sm" data-lev-edit="${ev.id}" title="${escapeHtml(tt('common.edit'))}" aria-label="${escapeHtml(tt('common.edit'))}">${renderIcon('edit', 13)}</button>
+                    <button type="button" class="btn-icon-sm" data-lev-del="${ev.id}" title="${escapeHtml(tt('common.delete'))}" aria-label="${escapeHtml(tt('common.delete'))}">${renderIcon('trash', 13)}</button>
                   </div>
                 `;
               })
@@ -494,17 +504,17 @@
     container.innerHTML = `
       <div class="card-header" style="margin-bottom:8px;">
         <div>
-          <h2 class="card-title">${renderIcon('activity', 18)} 12 Aylık Yaşam Zaman Çizelgesi</h2>
-          <p class="card-subtitle">Detayını görmek için herhangi bir aya tıklayın · Mavi çizgi: birikimli bakiye · Çubuk: aylık net</p>
+          <h2 class="card-title">${renderIcon('activity', 18)} ${escapeHtml(tt('life.title'))}</h2>
+          <p class="card-subtitle">${escapeHtml(tt('life.subtitle'))}</p>
         </div>
         <button type="button" id="btn-add-life-ev" class="btn btn-primary btn-sm">
-          ${renderIcon('plus', 14)} Hayat Olayı Ekle
+          ${renderIcon('plus', 14)} ${escapeHtml(tt('life.addBtn'))}
         </button>
       </div>
 
       <div class="life-tl-badges">
         ${tightText ? `<span class="sub-badge ${fc.tightest && fc.tightest.netTry < 0 ? 'urgent' : 'soon'}">${tightText}</span>` : ''}
-        <span class="sub-badge">12. Ay Sonu Tahmini: <strong>${formatMoney(fc.endBalanceTry, state)}</strong></span>
+        <span class="sub-badge">${escapeHtml(tt('life.endBalanceLabel'))} <strong>${formatMoney(fc.endBalanceTry, state)}</strong></span>
         ${reliefHtml}
       </div>
 
@@ -535,12 +545,12 @@
       btn.addEventListener('click', () => {
         const removed = App.Store.deleteLifeEvent(btn.dataset.levDel);
         if (!removed) return;
-        App.UI.showToast(`"${removed.item.title}" olayı silindi.`, {
-          actionLabel: 'Geri Al',
+        App.UI.showToast(tt('life.deletedToast', { title: removed.item.title }), {
+          actionLabel: tt('common.undo'),
           duration: 5000,
           onAction: () => {
             App.Store.restoreLifeEvent(removed.item, removed.index);
-            App.UI.showToast('Hayat olayı geri yüklendi.');
+            App.UI.showToast(tt('life.restoredToast'));
           },
         });
       });

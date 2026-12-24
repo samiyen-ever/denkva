@@ -4,11 +4,15 @@
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const tCat = (c) => (c ? (App.I18n ? App.I18n.translateCategoryName(c) : c.name) : '');
+  const accSuf = (n) => (App.I18n ? App.I18n.trNumberSuffix(n, 'acc') : "'i");
+
   function renderLeakRadarModule(container) {
     const state = App.Store.getState();
     const { escapeHtml, formatMoney, formatInputNumber, toTry, getPaydayCountdown } = App.Utils;
     const { renderIcon } = App.Icons;
-    const currencyMeta = App.Defaults.CURRENCIES[state.currency];
+    const currencyMeta = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
     const thresholdTry = Number(state.leakThresholdTry) || 250;
 
     // Eşik altındaki küçük harcamaları bul
@@ -18,13 +22,14 @@
 
     // Sık tekrarlanan kalemleri (isim veya kategori bazlı) grupla
     const byTitle = {};
+    const defExpTitle = tt('optLeak.defaultExpenseTitle');
     state.expenses.forEach((e) => {
       const amt = Number(e.amountTry) || 0;
       if (amt <= 0) return;
-      const key = (e.title || 'Harcama').trim().toLowerCase();
+      const key = (e.title || defExpTitle).trim().toLowerCase();
       if (!byTitle[key]) {
         byTitle[key] = {
-          title: (e.title || 'Harcama').trim(),
+          title: (e.title || defExpTitle).trim(),
           categoryId: e.categoryId,
           count: 0,
           totalTry: 0,
@@ -56,8 +61,8 @@
     const groupsHtml =
       repeatedOrSmallGroups.length === 0
         ? `<div class="empty-state">
-            <strong>Şu an sızıntı tespit edilmedi</strong>
-            <p>${formatMoney(thresholdTry, state)} altındaki küçük veya sık tekrarlanan harcamalarınız burada listelenir.</p>
+            <strong>${escapeHtml(tt('optLeak.emptyTitle'))}</strong>
+            <p>${escapeHtml(tt('optLeak.emptyDesc', { amount: formatMoney(thresholdTry, state) }))}</p>
           </div>`
         : `<div class="list-stack">
             ${repeatedOrSmallGroups
@@ -72,10 +77,10 @@
                       <div>
                         <div class="item-title">
                           ${escapeHtml(g.title)}
-                          <span class="sub-badge">${g.count} kez</span>
+                          <span class="sub-badge">${escapeHtml(tt('optLeak.countBadge', { count: g.count }))}</span>
                         </div>
                         <div class="item-meta">
-                          ${escapeHtml(cat.name)} · Ortalama ${formatMoney(g.totalTry / g.count, state)}
+                          ${escapeHtml(tt('optLeak.metaAvg', { cat: tCat(cat), avg: formatMoney(g.totalTry / g.count, state) }))}
                         </div>
                       </div>
                     </div>
@@ -91,14 +96,14 @@
     container.innerHTML = `
       <div class="card-header">
         <div>
-          <h3 class="card-title">${renderIcon('droplet', 18)} Sızıntı Radarı</h3>
-          <p class="card-subtitle">Küçük ve sık tekrarlanan harcamaların dönem sonunda oluşturduğu toplam etkiyi yakalar.</p>
+          <h3 class="card-title">${renderIcon('droplet', 18)} ${escapeHtml(tt('optLeak.title'))}</h3>
+          <p class="card-subtitle">${escapeHtml(tt('optLeak.sub'))}</p>
         </div>
       </div>
 
       <form id="leak-threshold-form" class="leak-threshold-bar">
         <div class="field" style="flex:1; min-width:170px;">
-          <label for="leak-threshold-input">Küçük Harcama Eşiği (${currencyMeta.label})</label>
+          <label for="leak-threshold-input">${escapeHtml(tt('optLeak.lblThreshold', { cur: currencyMeta.label }))}</label>
           <input
             id="leak-threshold-input"
             class="input"
@@ -108,7 +113,7 @@
             value="${formatInputNumber(thresholdTry, state)}"
           />
         </div>
-        <button type="submit" class="btn btn-primary btn-sm" style="height:42px;">Eşiği Uygula</button>
+        <button type="submit" class="btn btn-primary btn-sm" style="height:42px;">${escapeHtml(tt('optLeak.btnApply'))}</button>
       </form>
 
       <div class="filter-chips" style="margin-top:8px;">
@@ -116,7 +121,7 @@
           .map(
             (val) => `
           <button type="button" class="chip ${Math.round(thresholdTry) === val ? 'active' : ''}" data-leak-preset="${val}">
-            ${formatMoney(val, state)} altı
+            ${escapeHtml(tt('optLeak.presetUnder', { amount: formatMoney(val, state) }))}
           </button>
         `
           )
@@ -125,19 +130,19 @@
 
       <div class="proj-stats-row" style="margin-bottom:12px;">
         <div class="proj-stat">
-          <span class="item-meta">Eşik Altı Toplam (${smallExpenses.length} kayıt)</span>
+          <span class="item-meta">${escapeHtml(tt('optLeak.statUnderLabel', { count: smallExpenses.length }))}</span>
           <strong style="color:var(--warning);">${formatMoney(smallTotalTry, state)}</strong>
-          <span class="item-meta">Giderlerin %${smallSharePct}'i</span>
+          <span class="item-meta">${escapeHtml(tt('optLeak.statShare', { pct: smallSharePct, suf: accSuf(smallSharePct) }))}</span>
         </div>
         <div class="proj-stat">
-          <span class="item-meta">Tahmini Dönem Sonu</span>
+          <span class="item-meta">${escapeHtml(tt('optLeak.statCycleLabel'))}</span>
           <strong style="color:var(--danger);">${formatMoney(projectedCycleLeakTry, state)}</strong>
-          <span class="item-meta">Mevcut hızla ay sonu</span>
+          <span class="item-meta">${escapeHtml(tt('optLeak.statCycleSub'))}</span>
         </div>
         <div class="proj-stat">
-          <span class="item-meta">Yıllık Etkisi</span>
+          <span class="item-meta">${escapeHtml(tt('optLeak.statYearlyLabel'))}</span>
           <strong>${formatMoney(projectedYearlyLeakTry, state)}</strong>
-          <span class="item-meta">12 dönemlik projeksiyon</span>
+          <span class="item-meta">${escapeHtml(tt('optLeak.statYearlySub'))}</span>
         </div>
       </div>
 
@@ -150,7 +155,7 @@
       if (!(raw > 0)) return;
       const valTry = toTry(raw, state.currency, state.rates);
       App.Store.setLeakThresholdTry(valTry);
-      App.UI.showToast('Sızıntı eşiği güncellendi.');
+      App.UI.showToast(tt('optLeak.toastUpdated'));
     });
 
     container.querySelectorAll('[data-leak-preset]').forEach((btn) => {

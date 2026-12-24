@@ -3,6 +3,8 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const tCat = (c) => (c ? (App.I18n ? App.I18n.translateCategoryName(c) : c.name) : '');
   let lastRawText = '';
 
   function parseTurkishNumber(numStr) {
@@ -34,7 +36,7 @@
       .filter(Boolean);
 
     const results = [];
-    const amountRegex = /(?:(₺|\$|€)\s*([0-9][0-9.,]*)|([0-9][0-9.,]*)\s*(TL|TRY|₺|USD|\$|EUR|€))/gi;
+    const amountRegex = /(?:(₺|\$|€|₽)\s*([0-9][0-9.,]*)|([0-9][0-9.,]*)\s*(TL|TRY|₺|USD|\$|EUR|€|RUB|₽))/gi;
     const knownBrands = App.Defaults.POPULAR_SUBSCRIPTIONS || [];
 
     lines.forEach((line) => {
@@ -50,6 +52,7 @@
       let currency = 'TRY';
       if (rawSym === '$' || rawSym === 'USD') currency = 'USD';
       else if (rawSym === '€' || rawSym === 'EUR') currency = 'EUR';
+      else if (rawSym === '₽' || rawSym === 'RUB') currency = 'RUB';
 
       const amountTry = App.Utils.toTry(numericVal, currency, rates);
 
@@ -67,17 +70,17 @@
         const cleaned = line
           .replace(match[0], ' ')
           .replace(/\b\d{1,2}[./-]\d{1,2}([./-]\d{2,4})?\b/g, ' ')
-          .replace(/\b(tarihinde|isyeri|işyerinde|harcama|yapildi|yapıldı|tutarinda|tutarında|kartinizla|kartınızla|ile|tl|try|usd|eur|bankasi|bankası|sms)\b/gi, ' ')
+          .replace(/\b(tarihinde|isyeri|işyerinde|harcama|yapildi|yapıldı|tutarinda|tutarında|kartinizla|kartınızla|ile|tl|try|usd|eur|rub|bankasi|bankası|sms)\b/gi, ' ')
           .replace(/[:;,*]+/g, ' ')
           .replace(/\s+/g, ' ')
           .trim();
-        guessTitle = cleaned.slice(0, 36) || 'Metinden Ayrıştırılan Harcama';
+        guessTitle = cleaned.slice(0, 36) || tt('optPaste.defaultParsedTitle');
       }
 
       results.push({
         title: guessTitle,
         amountTry,
-        isLikelySubscription: Boolean(matchedBrand) || /abonelik|yenileme|aylik|aylık/i.test(line),
+        isLikelySubscription: Boolean(matchedBrand) || /abonelik|yenileme|aylik|aylık|subscription|renewal|подписк|продлен/i.test(line),
         brandColor: matchedBrand ? matchedBrand.color : '#6366f1',
       });
     });
@@ -93,8 +96,8 @@
     container.innerHTML = `
       <div class="card-header">
         <div>
-          <h3 class="card-title">${renderIcon('clipboard', 18)} Hızlı Metin Yapıştırma (SMS / Ekstre)</h3>
-          <p class="card-subtitle">Banka SMS'i veya abonelik bildirim metnini yapıştırın; tutar ve açıklamayı otomatik ayıklayalım.</p>
+          <h3 class="card-title">${renderIcon('clipboard', 18)} ${escapeHtml(tt('optPaste.title'))}</h3>
+          <p class="card-subtitle">${escapeHtml(tt('optPaste.sub'))}</p>
         </div>
       </div>
 
@@ -104,16 +107,16 @@
           class="input"
           rows="3"
           style="height:auto; padding:10px 12px; resize:vertical;"
-          placeholder="Örn: 15.12 tarihinde MIGROS işyerinde 845,50 TL harcama yapıldı.&#10;Spotify Premium aylık 59,99 TL yenileme"
+          placeholder="${escapeHtml(tt('optPaste.placeholder'))}"
         >${escapeHtml(lastRawText)}</textarea>
       </div>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center; justify-content:space-between;">
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="chip" id="qp-sample-1">Örnek Market SMS'i</button>
-          <button type="button" class="chip" id="qp-sample-2">Örnek Abonelik Metni</button>
+          <button type="button" class="chip" id="qp-sample-1">${escapeHtml(tt('optPaste.sample1Btn'))}</button>
+          <button type="button" class="chip" id="qp-sample-2">${escapeHtml(tt('optPaste.sample2Btn'))}</button>
         </div>
-        <button type="button" id="qp-parse-btn" class="btn btn-primary btn-sm">Metni Ayrıştır</button>
+        <button type="button" id="qp-parse-btn" class="btn btn-primary btn-sm">${escapeHtml(tt('optPaste.btnParse'))}</button>
       </div>
 
       <div id="qp-results" style="margin-top:14px;"></div>
@@ -130,12 +133,12 @@
         return;
       }
       if (items.length === 0) {
-        resultsBox.innerHTML = `<div class="hint-text">Metinde tutar bulunamadı. Örnek: "450 TL" veya "59,99 ₺" şeklinde bir tutar içermelidir.</div>`;
+        resultsBox.innerHTML = `<div class="hint-text">${escapeHtml(tt('optPaste.noAmountHint'))}</div>`;
         return;
       }
 
       const catOptions = state.categories
-        .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)
+        .map((c) => `<option value="${c.id}">${escapeHtml(tCat(c))}</option>`)
         .join('');
 
       resultsBox.innerHTML = `
@@ -152,10 +155,10 @@
                 <select class="select qp-cat-sel" style="height:34px; width:auto; min-width:150px;">${catOptions}</select>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   <button type="button" class="btn btn-primary btn-sm qp-add-exp">
-                    ${renderIcon('plus', 14)} Gider Ekle
+                    ${renderIcon('plus', 14)} ${escapeHtml(tt('optPaste.btnAddExp'))}
                   </button>
                   <button type="button" class="btn btn-secondary btn-sm qp-add-sub">
-                    ${renderIcon('repeat', 14)} Abonelik Ekle
+                    ${renderIcon('repeat', 14)} ${escapeHtml(tt('optPaste.btnAddSub'))}
                   </button>
                 </div>
               </div>
@@ -178,10 +181,10 @@
             amountTry: item.amountTry,
             categoryId,
             date: App.Utils.getTodayIso(),
-            note: 'Hızlı yapıştırma',
+            note: tt('optPaste.expenseNote'),
           });
           lastRawText = '';
-          App.UI.showToast('Gider olarak eklendi!');
+          App.UI.showToast(tt('optPaste.toastExpAdded'));
         });
 
         cardEl.querySelector('.qp-add-sub').addEventListener('click', () => {
@@ -194,18 +197,18 @@
             color: item.brandColor,
           });
           lastRawText = '';
-          App.UI.showToast('Abonelik olarak eklendi!');
+          App.UI.showToast(tt('optPaste.toastSubAdded'));
         });
       });
     }
 
     container.querySelector('#qp-sample-1').addEventListener('click', () => {
-      textarea.value = '17.12 tarihinde MIGROS işyerinde 1.245,50 TL harcama yapıldı.';
+      textarea.value = tt('optPaste.sample1Text');
       runParse();
     });
 
     container.querySelector('#qp-sample-2').addEventListener('click', () => {
-      textarea.value = 'Spotify Premium aylık 59,99 TL yenileme\nNetflix standart plan 149,99 TL';
+      textarea.value = tt('optPaste.sample2Text');
       runParse();
     });
 

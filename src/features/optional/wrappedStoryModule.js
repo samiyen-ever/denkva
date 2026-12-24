@@ -5,6 +5,9 @@
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const tCat = (c) => (c ? (App.I18n ? App.I18n.translateCategoryName(c) : c.name) : '');
+
   function collectStoryData(state) {
     const snap = App.Hub.getSnapshot();
     const history = Array.isArray(state.periodHistory) ? state.periodHistory : [];
@@ -30,10 +33,10 @@
 
     const base = {
       modeTitle: isLiveOnly
-        ? 'Anlık Dönem Hikayen'
+        ? tt('wrapped.modeLive')
         : isMulti
-        ? `${history.length} Dönemlik Denkva Özeti`
-        : `${history[0].label} Hikayesi`,
+        ? tt('wrapped.modeMulti', { count: history.length })
+        : tt('wrapped.modeSingle', { label: history[0].label }),
       periodCount: history.length,
       isLiveOnly,
       isMulti,
@@ -44,7 +47,7 @@
         ? livePaid
         : history.reduce((s, r) => s + (Number(r.paidTry) || Number(r.totalExpensesTry) || 0), 0),
       savingsRatePct: 0,
-      topCategoryName: liveTopCat ? liveTopCat.name : 'Henüz veri yok',
+      topCategoryName: liveTopCat ? tCat(liveTopCat) : tt('wrapped.noDataYet'),
       topCategoryPct: liveTopCat ? Math.round(liveTopCat.percentOfIncome || liveTopCat.percentOfExpenses || 0) : 0,
       essentialPct: Math.round((liveEssential / expDenom) * 100),
       plannedPct: Math.round((livePlanned / expDenom) * 100),
@@ -159,7 +162,7 @@
     // Üst başlık
     ctx.fillStyle = '#38bdf8';
     ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('DENKVA · DÖNEM HİKAYESİ', 80, 118);
+    ctx.fillText(tt('wrapped.pngBrandHeader'), 80, 118);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 54px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -167,38 +170,38 @@
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(hideAmounts ? 'Gizli Mod · Yalnızca oranlar ve rozetler' : 'Kişisel bütçe ve nakit akışı özeti', 80, 238);
+    ctx.fillText(hideAmounts ? tt('wrapped.pngSubHidden') : tt('wrapped.pngSubFull'), 80, 238);
 
     // 4 özet kutusu
     const boxes = [
       {
-        label: 'TASARRUF / KALAN ORANI',
-        val: (data.savingsRatePct >= 0 ? '+' : '') + '%' + data.savingsRatePct,
+        label: tt('wrapped.boxSavingsLabel'),
+        val: tt('wrapped.pctSigned', { sign: data.savingsRatePct >= 0 ? '+' : '', pct: data.savingsRatePct }),
         sub: hideAmounts
-          ? 'Gelir / Gider dengesi'
-          : `Gelir: ${formatMoney(data.totalIncomeTry, state)}`,
+          ? tt('wrapped.boxSavingsSubHidden')
+          : tt('wrapped.boxSavingsSubFull', { amount: formatMoney(data.totalIncomeTry, state) }),
         color: data.savingsRatePct >= 0 ? '#34d399' : '#f87171',
       },
       {
-        label: 'EN BASKIN KATEGORİ',
+        label: tt('wrapped.boxTopCatLabel'),
         val: data.topCategoryName.slice(0, 16),
-        sub: `Pay: %${data.topCategoryPct}`,
+        sub: tt('wrapped.boxTopCatSub', { pct: data.topCategoryPct }),
         color: '#38bdf8',
       },
       {
-        label: 'HEDEF & TAMPON',
-        val: data.goalsSummary.count > 0 ? `%${data.goalsSummary.overallPct} Hedef` : 'Güvence',
+        label: tt('wrapped.boxGoalsLabel'),
+        val: data.goalsSummary.count > 0 ? tt('wrapped.boxGoalsValPct', { pct: data.goalsSummary.overallPct }) : tt('wrapped.boxGoalsValSafety'),
         sub: hideAmounts
-          ? `${data.goalsSummary.count} hedef kavanozu`
-          : `Tampon: ${formatMoney(data.bufferTry, state)}`,
+          ? tt('wrapped.boxGoalsSubHidden', { count: data.goalsSummary.count })
+          : tt('wrapped.boxGoalsSubFull', { amount: formatMoney(data.bufferTry, state) }),
         color: '#fbbf24',
       },
       {
-        label: data.mostDisciplinedLabel ? 'EN DİSİPLİNLİ DÖNEM' : 'HARCAMA DENGESİ',
-        val: data.mostDisciplinedLabel ? data.mostDisciplinedLabel.slice(0, 16) : `%${data.essentialPct} Zorunlu`,
+        label: data.mostDisciplinedLabel ? tt('wrapped.boxDiscLabel') : tt('wrapped.boxBalanceLabel'),
+        val: data.mostDisciplinedLabel ? data.mostDisciplinedLabel.slice(0, 16) : tt('wrapped.boxBalanceVal', { pct: data.essentialPct }),
         sub: data.mostDisciplinedLabel
-          ? `Keyfi oranı: %${data.mostDisciplinedPct}`
-          : `Planlı %${data.plannedPct} · Keyfi %${data.keyfiPct}`,
+          ? tt('wrapped.boxDiscSub', { pct: data.mostDisciplinedPct })
+          : tt('wrapped.boxBalanceSub', { planned: data.plannedPct, keyfi: data.keyfiPct }),
         color: '#a78bfa',
       },
     ];
@@ -224,7 +227,7 @@
     roundRect(80, 845, 920, 195, 28, 'rgba(15, 23, 42, 0.72)', 'rgba(148, 163, 184, 0.22)');
     ctx.fillStyle = '#e2e8f0';
     ctx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('Etiket Dengesi (Zorunlu / Planlı / Keyfi)', 116, 902);
+    ctx.fillText(tt('wrapped.tagBarTitle'), 116, 902);
 
     const barX = 116;
     const barY = 935;
@@ -240,17 +243,17 @@
 
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(`Zorunlu %${data.essentialPct}   ·   Planlı %${data.plannedPct}   ·   Keyfi %${data.keyfiPct}`, 116, 1008);
+    ctx.fillText(tt('wrapped.tagBarLegend', { ess: data.essentialPct, pln: data.plannedPct, keyfi: data.keyfiPct }), 116, 1008);
 
     // Emek Saati veya Borç özeti
-    let footLine = 'Yerel cihaz verilerinden üretilmiştir · denkva';
+    let footLine = tt('wrapped.footDefault');
     if (data.laborInfo.active && data.keyfiTotalTry > 0) {
       const lbl = App.Hub.formatLaborShort(data.keyfiTotalTry);
-      footLine = `Keyfi harcamaların emek karşılığı: ${lbl}`;
+      footLine = tt('wrapped.footLabor', { labor: lbl });
     } else if (data.debtsSummary.activeCount > 0) {
       footLine = hideAmounts
-        ? `${data.debtsSummary.activeCount} aktif borç takip ediliyor`
-        : `Aktif borç: ${formatMoney(data.debtsSummary.totalRemainingTry, state)}`;
+        ? tt('wrapped.footDebtsHidden', { count: data.debtsSummary.activeCount })
+        : tt('wrapped.footDebtsFull', { amount: formatMoney(data.debtsSummary.totalRemainingTry, state) });
     }
     roundRect(80, 1075, 920, 110, 24, 'rgba(56, 189, 248, 0.12)', 'rgba(56, 189, 248, 0.3)');
     ctx.fillStyle = '#e0f2fe';
@@ -264,7 +267,7 @@
 
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
-    a.download = `Denkva-Hikaye-${App.Utils.getTodayIso()}.png`;
+    a.download = `${tt('wrapped.pngFilePrefix')}-${App.Utils.getTodayIso()}.png`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -286,62 +289,62 @@
 
       return [
         {
-          kicker: data.isLiveOnly ? 'CANLI DÖNEM' : `${data.periodCount} DÖNEMLİK ÖZET`,
+          kicker: data.isLiveOnly ? tt('wrapped.s0KickerLive') : tt('wrapped.s0KickerMulti', { count: data.periodCount }),
           title: data.modeTitle,
-          big: `${data.savingsRatePct >= 0 ? '+' : ''}%${data.savingsRatePct}`,
-          bigSub: 'Tasarruf / Kalan Oranı',
+          big: tt('wrapped.pctSigned', { sign: data.savingsRatePct >= 0 ? '+' : '', pct: data.savingsRatePct }),
+          bigSub: tt('wrapped.s0BigSub'),
           body: hideAmounts
-            ? 'Tutarlar gizli. Gelir-gider dengen ve dönem disiplinin oran bazında özetleniyor.'
-            : `Toplam giren: <strong>${moneyOrMask(data.totalIncomeTry)}</strong> · Toplam çıkan: <strong>${moneyOrMask(data.totalExpenseTry)}</strong>.`,
+            ? escapeHtml(tt('wrapped.s0BodyHidden'))
+            : tt('wrapped.s0BodyFullHtml', { inc: moneyOrMask(data.totalIncomeTry), exp: moneyOrMask(data.totalExpenseTry) }),
           accent: '#38bdf8',
         },
         {
-          kicker: 'HARCAMA & ETİKET DENGESİ',
-          title: `En Baskın: ${data.topCategoryName}`,
-          big: `%${data.topCategoryPct}`,
-          bigSub: 'Toplam harcama içindeki payı',
-          body: `Zorunlu <strong>%${data.essentialPct}</strong> · Planlı <strong>%${data.plannedPct}</strong> · Keyfi <strong>%${data.keyfiPct}</strong>${
-            keyfiLabor ? `<br /><span class="wrapped-pill">Keyfi emek karşılığı: ${escapeHtml(keyfiLabor)}</span>` : ''
+          kicker: tt('wrapped.s1Kicker'),
+          title: tt('wrapped.s1Title', { cat: data.topCategoryName }),
+          big: tt('wrapped.pctPlain', { pct: data.topCategoryPct }),
+          bigSub: tt('wrapped.s1BigSub'),
+          body: `${tt('wrapped.s1BodyHtml', { ess: data.essentialPct, pln: data.plannedPct, keyfi: data.keyfiPct })}${
+            keyfiLabor ? `<br /><span class="wrapped-pill">${escapeHtml(tt('wrapped.s1LaborPill', { labor: keyfiLabor }))}</span>` : ''
           }`,
           accent: '#f59e0b',
         },
         {
-          kicker: 'GÜVENCE & HEDEFLER',
-          title: 'Tampon & Hedef Kavanozları',
-          big: data.goalsSummary.count > 0 ? `%${data.goalsSummary.overallPct}` : data.bufferTry > 0 ? 'Hazır ✓' : 'Başlangıç',
-          bigSub: data.goalsSummary.count > 0 ? `${data.goalsSummary.count} hedefte ortalama doluluk` : 'Kıt günler tamponu',
+          kicker: tt('wrapped.s2Kicker'),
+          title: tt('wrapped.s2Title'),
+          big: data.goalsSummary.count > 0 ? tt('wrapped.pctPlain', { pct: data.goalsSummary.overallPct }) : data.bufferTry > 0 ? tt('wrapped.s2ValReady') : tt('wrapped.s2ValStart'),
+          bigSub: data.goalsSummary.count > 0 ? tt('wrapped.s2BigSubGoals', { count: data.goalsSummary.count }) : tt('wrapped.s2BigSubBuffer'),
           body: hideAmounts
-            ? `${data.goalsSummary.count} hedef kavanozu takip ediliyor; tampon güvencen devrede.`
-            : `Tampon: <strong>${moneyOrMask(data.bufferTry)}</strong> · Hedeflerde biriken: <strong>${moneyOrMask(data.goalsSummary.totalSavedTry)}</strong>.`,
+            ? escapeHtml(tt('wrapped.s2BodyHidden', { count: data.goalsSummary.count }))
+            : tt('wrapped.s2BodyFullHtml', { buf: moneyOrMask(data.bufferTry), saved: moneyOrMask(data.goalsSummary.totalSavedTry) }),
           accent: '#10b981',
         },
         {
-          kicker: 'DİSİPLİN & BORÇ DURUMU',
-          title: data.mostDisciplinedLabel ? `En Disiplinli: ${data.mostDisciplinedLabel}` : 'Borç & Taksit Takibi',
+          kicker: tt('wrapped.s3Kicker'),
+          title: data.mostDisciplinedLabel ? tt('wrapped.s3TitleDisc', { label: data.mostDisciplinedLabel }) : tt('wrapped.s3TitleDebt'),
           big: data.mostDisciplinedLabel
-            ? `%${data.mostDisciplinedPct} Keyfi`
+            ? tt('wrapped.s3BigDisc', { pct: data.mostDisciplinedPct })
             : data.debtsSummary.activeCount > 0
-            ? `${data.debtsSummary.activeCount} Borç`
-            : 'Borçsuz ✓',
+            ? tt('wrapped.s3BigDebt', { count: data.debtsSummary.activeCount })
+            : tt('wrapped.s3BigDebtFree'),
           bigSub: data.mostDisciplinedLabel
-            ? 'En dengeli dönem performansın'
+            ? tt('wrapped.s3BigSubDisc')
             : data.clearedDebtsCount + data.finishedInstCount > 0
-            ? `${data.clearedDebtsCount} kapanan borç · ${data.finishedInstCount} biten taksit`
-            : 'Temiz nakit akışı',
+            ? tt('wrapped.s3BigSubCleared', { debts: data.clearedDebtsCount, insts: data.finishedInstCount })
+            : tt('wrapped.s3BigSubClean'),
           body:
             data.debtsSummary.activeCount > 0
               ? hideAmounts
-                ? `${data.debtsSummary.activeCount} aktif borç planlı şekilde izleniyor.`
-                : `Kalan aktif borç: <strong>${moneyOrMask(data.debtsSummary.totalRemainingTry)}</strong>.`
-              : 'Aktif borç yükün bulunmuyor; birikim ve hedeflere odaklanabilirsin.',
+                ? escapeHtml(tt('wrapped.s3BodyDebtHidden', { count: data.debtsSummary.activeCount }))
+                : tt('wrapped.s3BodyDebtFullHtml', { amount: moneyOrMask(data.debtsSummary.totalRemainingTry) })
+              : escapeHtml(tt('wrapped.s3BodyDebtFree')),
           accent: '#a78bfa',
         },
         {
-          kicker: 'PAYLAŞILABİLİR ÖZET',
-          title: 'Hikayen Hazır!',
+          kicker: tt('wrapped.s4Kicker'),
+          title: tt('wrapped.s4Title'),
           big: '',
-          bigSub: hideAmounts ? 'Tutarlar gizli · Sadece oranlar' : `${data.modeTitle} · Tam özet görseli`,
-          body: 'Aşağıdaki butonla bu hikayenin temiz bir özet kartını cihazına PNG olarak indirebilirsin.',
+          bigSub: hideAmounts ? tt('wrapped.s4BigSubHidden') : tt('wrapped.s4BigSubFull', { title: data.modeTitle }),
+          body: escapeHtml(tt('wrapped.s4Body')),
           accent: '#34d399',
           isFinal: true,
         },
@@ -355,7 +358,7 @@
       const barsHtml = slides
         .map(
           (_, i) =>
-            `<button type="button" class="wrapped-bar ${i < slideIdx ? 'done' : i === slideIdx ? 'active' : ''}" data-w-jump="${i}" aria-label="Kart ${i + 1}"></button>`
+            `<button type="button" class="wrapped-bar ${i < slideIdx ? 'done' : i === slideIdx ? 'active' : ''}" data-w-jump="${i}" aria-label="${escapeHtml(tt('wrapped.cardAria', { num: i + 1 }))}"></button>`
         )
         .join('');
 
@@ -366,7 +369,7 @@
           <div class="wrapped-top-tools">
             <label class="wrapped-hide-toggle">
               <input type="checkbox" id="wrapped-hide-chk" ${hideAmounts ? 'checked' : ''} />
-              <span>👁️ Tutarları Gizle (Sadece Oranlar)</span>
+              <span>${escapeHtml(tt('wrapped.hideToggle'))}</span>
             </label>
             <span class="hint-text">${slideIdx + 1} / ${slides.length}</span>
           </div>
@@ -384,11 +387,11 @@
                     </svg>
                   </div>
                   <div class="wrapped-final-stats">
-                    <span class="wrapped-final-chip">Tasarruf: ${data.savingsRatePct >= 0 ? '+' : ''}%${data.savingsRatePct}</span>
-                    <span class="wrapped-final-chip">${escapeHtml(data.topCategoryName)} (%${data.topCategoryPct})</span>
+                    <span class="wrapped-final-chip">${escapeHtml(tt('wrapped.chipSavings', { sign: data.savingsRatePct >= 0 ? '+' : '', pct: data.savingsRatePct }))}</span>
+                    <span class="wrapped-final-chip">${escapeHtml(tt('wrapped.chipCat', { cat: data.topCategoryName, pct: data.topCategoryPct }))}</span>
                     ${
                       data.goalsSummary.count > 0
-                        ? `<span class="wrapped-final-chip">Hedef: %${data.goalsSummary.overallPct}</span>`
+                        ? `<span class="wrapped-final-chip">${escapeHtml(tt('wrapped.chipGoal', { pct: data.goalsSummary.overallPct }))}</span>`
                         : ''
                     }
                   </div>`
@@ -398,20 +401,20 @@
             <div class="wrapped-body">${s.body}</div>
             ${
               s.isFinal
-                ? `<button type="button" id="wrapped-dl-png" class="btn btn-primary" style="margin-top:12px;">📸 Özet Kartını İndir (.png)</button>`
+                ? `<button type="button" id="wrapped-dl-png" class="btn btn-primary" style="margin-top:12px;">${escapeHtml(tt('wrapped.btnDownloadPng'))}</button>`
                 : ''
             }
           </div>
 
           <div class="wrapped-nav-row">
-            <button type="button" id="wrapped-prev" class="btn btn-secondary btn-sm" ${slideIdx === 0 ? 'disabled' : ''}>← Önceki</button>
+            <button type="button" id="wrapped-prev" class="btn btn-secondary btn-sm" ${slideIdx === 0 ? 'disabled' : ''}>${escapeHtml(tt('wrapped.btnPrev'))}</button>
             ${
               s.isFinal
                 ? ''
-                : '<button type="button" id="wrapped-dl-mini" class="btn btn-secondary btn-sm" title="Özet kartını PNG olarak indir">📸 PNG</button>'
+                : `<button type="button" id="wrapped-dl-mini" class="btn btn-secondary btn-sm" title="${escapeHtml(tt('wrapped.btnMiniPngTitle'))}">${escapeHtml(tt('wrapped.btnMiniPng'))}</button>`
             }
             <button type="button" id="wrapped-next" class="btn btn-primary btn-sm">
-              ${slideIdx === slides.length - 1 ? 'Bitir ✓' : 'Sonraki →'}
+              ${escapeHtml(slideIdx === slides.length - 1 ? tt('wrapped.btnFinish') : tt('wrapped.btnNext'))}
             </button>
           </div>
         </div>
@@ -447,7 +450,7 @@
 
       const dlAction = () => {
         downloadWrappedPng(data, state, hideAmounts);
-        App.UI.showToast('Özet kartı (.png) indirildi!');
+        App.UI.showToast(tt('wrapped.toastDownloaded'));
       };
       const dlMain = root.querySelector('#wrapped-dl-png');
       const dlMini = root.querySelector('#wrapped-dl-mini');
@@ -468,7 +471,7 @@
     }
 
     App.UI.openModal(
-      '✨ Denkva Dönem Hikayen',
+      tt('wrapped.modalTitle'),
       '<div id="wrapped-root"></div>',
       (root, close) => {
         render(root, close);

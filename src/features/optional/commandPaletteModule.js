@@ -13,20 +13,42 @@
   let renderMainFn = null;
   let initialized = false;
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getLocale = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
+  const tCat = (c) => (c ? (App.I18n ? App.I18n.translateCategoryName(c) : c.name) : '');
+
   function normTr(str) {
-    return String(str || '').toLocaleLowerCase('tr-TR').trim();
+    return String(str || '').toLocaleLowerCase(getLocale()).trim();
+  }
+
+  function syncPaletteChrome(backdrop) {
+    if (!backdrop) return;
+    backdrop.setAttribute('aria-label', tt('cmd.ariaLabel'));
+    const inputEl = backdrop.querySelector('#cmd-palette-input');
+    if (inputEl) inputEl.setAttribute('placeholder', tt('cmd.searchPlaceholder'));
+    const footerEl = backdrop.querySelector('.cmd-palette-footer');
+    if (footerEl) {
+      footerEl.innerHTML = `
+        <span><kbd class="cmd-kbd">↑</kbd> <kbd class="cmd-kbd">↓</kbd> ${App.Utils.escapeHtml(tt('cmd.footerSelect'))}</span>
+        <span><kbd class="cmd-kbd">Enter</kbd> ${App.Utils.escapeHtml(tt('cmd.footerRun'))}</span>
+        <span><kbd class="cmd-kbd">Esc</kbd> ${App.Utils.escapeHtml(tt('cmd.footerClose'))}</span>
+      `;
+    }
   }
 
   function ensurePaletteDom() {
     let backdrop = document.getElementById('cmd-palette-backdrop');
-    if (backdrop) return backdrop;
+    if (backdrop) {
+      syncPaletteChrome(backdrop);
+      return backdrop;
+    }
 
     backdrop = document.createElement('div');
     backdrop.id = 'cmd-palette-backdrop';
     backdrop.className = 'cmd-palette-backdrop hidden';
     backdrop.setAttribute('role', 'dialog');
     backdrop.setAttribute('aria-modal', 'true');
-    backdrop.setAttribute('aria-label', 'Hızlı Komut Paleti');
+    backdrop.setAttribute('aria-label', tt('cmd.ariaLabel'));
     backdrop.innerHTML = `
       <div class="cmd-palette-panel">
         <div class="cmd-palette-search-row">
@@ -36,19 +58,16 @@
             class="cmd-palette-input"
             type="text"
             autocomplete="off"
-            placeholder="Aksiyon, sekme veya kayıt ara... (gider, abonelik, hedef, kart)"
+            placeholder=""
           />
           <kbd class="cmd-kbd">Esc</kbd>
         </div>
         <div id="cmd-palette-results" class="cmd-palette-results" role="listbox"></div>
-        <div class="cmd-palette-footer">
-          <span><kbd class="cmd-kbd">↑</kbd> <kbd class="cmd-kbd">↓</kbd> Seç</span>
-          <span><kbd class="cmd-kbd">Enter</kbd> Çalıştır</span>
-          <span><kbd class="cmd-kbd">Esc</kbd> Kapat</span>
-        </div>
+        <div class="cmd-palette-footer"></div>
       </div>
     `;
     document.body.appendChild(backdrop);
+    syncPaletteChrome(backdrop);
 
     backdrop.addEventListener('click', (e) => {
       if (e.target === backdrop) closePalette();
@@ -108,14 +127,18 @@
       }
     };
 
+    const groupActions = tt('cmd.groupActions');
+    const groupTabs = tt('cmd.groupTabs');
+    const groupRecords = tt('cmd.groupRecords');
+
     const actions = [
       {
         id: 'act_add_exp',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '➕',
-        title: 'Hızlı Gider Ekle',
-        subtitle: 'Yeni harcama penceresini aç',
-        keywords: 'harcama masraf yeni gider ekle',
+        title: tt('cmd.actAddExpTitle'),
+        subtitle: tt('cmd.actAddExpSub'),
+        keywords: tt('cmd.actAddExpKw'),
         run: () => {
           if (App.Features.Expenses && App.Features.Expenses.openExpenseModal) {
             App.Features.Expenses.openExpenseModal(null);
@@ -124,11 +147,11 @@
       },
       {
         id: 'act_import_stmt',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '📄',
-        title: 'Ekstre Yükle',
-        subtitle: 'Yerel .xlsx, .csv veya metin ekstresi içe aktar',
-        keywords: 'banka ekstre csv excel yukle ice aktar',
+        title: tt('cmd.actImportStmtTitle'),
+        subtitle: tt('cmd.actImportStmtSub'),
+        keywords: tt('cmd.actImportStmtKw'),
         run: () => {
           if (App.Features.StatementImport) {
             App.Features.StatementImport.openStatementImportModal();
@@ -137,14 +160,14 @@
       },
       {
         id: 'act_refresh_rates',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '💱',
-        title: 'Kurları Güncelle',
-        subtitle: `USD, EUR ve Gram Altın kurlarını yenile`,
-        keywords: 'doviz dolar euro altin kur guncelle yenile',
+        title: tt('cmd.actRefreshRatesTitle'),
+        subtitle: tt('cmd.actRefreshRatesSub'),
+        keywords: tt('cmd.actRefreshRatesKw'),
         run: async () => {
           if (App.RatesService && App.RatesService.fetchLiveRates) {
-            App.UI.showToast('Canlı kurlar güncelleniyor...');
+            App.UI.showToast(tt('cmd.toastRefreshingRates'));
             const curGold = Number(state.rates && state.rates.GOLD) || App.Defaults.DEFAULT_RATES.GOLD;
             const res = await App.RatesService.fetchLiveRates(curGold);
             if (res.ok && res.rates) {
@@ -153,7 +176,7 @@
                 lastUpdatedAt: res.fetchedAt,
                 skipDirty: true,
               });
-              App.UI.showToast(`Kurlar güncellendi (1$=${res.rates.USD}₺, 1€=${res.rates.EUR}₺).`);
+              App.UI.showToast(tt('cmd.toastRatesUpdated', { usd: res.rates.USD, eur: res.rates.EUR }));
               return;
             }
           }
@@ -164,11 +187,11 @@
       },
       {
         id: 'act_print_report',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '📄',
-        title: 'Dönem Raporu Yazdır / PDF',
-        subtitle: 'Sade Kağıt A4 yönetici özeti (koyu temada da temiz baskı)',
-        keywords: 'yazdir pdf rapor donem karnesi print a4',
+        title: tt('cmd.actPrintReportTitle'),
+        subtitle: tt('cmd.actPrintReportSub'),
+        keywords: tt('cmd.actPrintReportKw'),
         run: () => {
           if (App.PrintReport && App.PrintReport.printActivePeriodReport) {
             App.PrintReport.printActivePeriodReport();
@@ -177,11 +200,11 @@
       },
       {
         id: 'act_pin_settings',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '🔐',
-        title: 'Yerel PIN Kilidi Ayarları',
-        subtitle: '4 haneli cihaz içi kilit oluştur, düzenle veya kaldır',
-        keywords: 'pin kilit guvenlik sifre lock',
+        title: tt('cmd.actPinSettingsTitle'),
+        subtitle: tt('cmd.actPinSettingsSub'),
+        keywords: tt('cmd.actPinSettingsKw'),
         run: () => {
           if (App.Features.PinLock && App.Features.PinLock.openPinSettingsModal) {
             App.Features.PinLock.openPinSettingsModal();
@@ -190,11 +213,11 @@
       },
       {
         id: 'act_onboarding_wizard',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '✨',
-        title: 'Hızlı Kurulum Sihirbazını Aç',
-        subtitle: 'Gelir, sabit gider, borç, abonelik ve başlangıç bakiyeni 1 dakikada ayarla',
-        keywords: 'kurulum sihirbaz baslangic onboarding rehber hazirla',
+        title: tt('cmd.actOnbTitle'),
+        subtitle: tt('cmd.actOnbSub'),
+        keywords: tt('cmd.actOnbKw'),
         run: () => {
           if (App.Features.OnboardingWizard && App.Features.OnboardingWizard.openWizard) {
             App.Features.OnboardingWizard.openWizard({ force: true });
@@ -203,11 +226,11 @@
       },
       {
         id: 'act_guided_tour',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '🧭',
-        title: 'Uygulama Keşif Turunu Başlat',
-        subtitle: '30 saniyede 5 duraklı sakin arayüz rehberi',
-        keywords: 'tur kesif rehber spotlight nerede ne var yardim',
+        title: tt('cmd.actTourTitle'),
+        subtitle: tt('cmd.actTourSub'),
+        keywords: tt('cmd.actTourKw'),
         run: () => {
           if (App.Features.GuidedTour && App.Features.GuidedTour.startTour) {
             App.Features.GuidedTour.startTour();
@@ -216,11 +239,11 @@
       },
       {
         id: 'act_appearance_studio',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '🎨',
-        title: 'Görünüm Stüdyosu (Tema & Atmosfer)',
-        subtitle: '6 imza tema, atmosfer hareketi, cam derinliği ve bütçe nabzı ışığı',
-        keywords: 'tema gorunum studyo atmosfer cam derinlik koyu acik kuzey kadife somine altin kis kagit nabiz',
+        title: tt('cmd.actThemeTitle'),
+        subtitle: tt('cmd.actThemeSub'),
+        keywords: tt('cmd.actThemeKw'),
         run: () => {
           if (App.Features.ThemeGallery && App.Features.ThemeGallery.openThemeGalleryModal) {
             App.Features.ThemeGallery.openThemeGalleryModal();
@@ -229,36 +252,36 @@
       },
       {
         id: 'act_privacy',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: isPriv ? '👁️' : '🙈',
-        title: isPriv ? 'Gizlilik (Göz) Modunu Kapat' : 'Gizlilik (Göz) Modunu Aç',
-        subtitle: isPriv ? 'Maskeli tutarları tekrar görünür yap' : 'Tüm tutarları tek tıkla gizle',
-        keywords: 'gizlilik goz modu maskele sakla tutar',
+        title: isPriv ? tt('cmd.actPrivacyOffTitle') : tt('cmd.actPrivacyOnTitle'),
+        subtitle: isPriv ? tt('cmd.actPrivacyOffSub') : tt('cmd.actPrivacyOnSub'),
+        keywords: tt('cmd.actPrivacyKw'),
         run: () => {
           const next = App.Utils.setPrivacyMode(!App.Utils.isPrivacyMode());
           if (typeof renderMainFn === 'function') renderMainFn();
-          App.UI.showToast(next ? 'Gizlilik Modu açıldı (tutarlar gizlendi).' : 'Gizlilik Modu kapatıldı.');
+          App.UI.showToast(next ? tt('cmd.toastPrivacyOn') : tt('cmd.toastPrivacyOff'));
         },
       },
       {
         id: 'act_work_hours',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '⏱️',
-        title: isWorkHours ? 'Emek Saati Modunu Kapat' : 'Emek Saati Modunu Aç',
-        subtitle: `Harcamaların saat/gün emeği karşılığı (${(state.workHours && state.workHours.monthlyHours) || 180} sa/ay)`,
-        keywords: 'emek saati mesai calisma saat',
+        title: isWorkHours ? tt('cmd.actWorkOffTitle') : tt('cmd.actWorkOnTitle'),
+        subtitle: tt('cmd.actWorkSub', { hours: (state.workHours && state.workHours.monthlyHours) || 180 }),
+        keywords: tt('cmd.actWorkKw'),
         run: () => {
           App.Store.setWorkHoursConfig({ enabled: !isWorkHours });
-          App.UI.showToast(!isWorkHours ? 'Emek Saati Modu açıldı.' : 'Emek Saati Modu kapatıldı.');
+          App.UI.showToast(!isWorkHours ? tt('cmd.toastWorkOn') : tt('cmd.toastWorkOff'));
         },
       },
       {
         id: 'act_cat_limits',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '🎯',
-        title: 'Kategori Limitlerini Düzenle',
-        subtitle: 'Dijital Zarf — kategorilere aylık limit belirle',
-        keywords: 'kategori limit zarf dijital butce sinir',
+        title: tt('cmd.actCatLimitsTitle'),
+        subtitle: tt('cmd.actCatLimitsSub'),
+        keywords: tt('cmd.actCatLimitsKw'),
         run: () => {
           if (App.Features.Expenses && App.Features.Expenses.openCategoryLimitsModal) {
             App.Features.Expenses.openCategoryLimitsModal();
@@ -267,44 +290,44 @@
       },
       {
         id: 'act_excel',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '📊',
-        title: 'Excel Raporu İndir (.xlsx)',
-        subtitle: '6 sekmeli formüllü Excel raporu oluştur',
-        keywords: 'excel xlsx rapor indir disari aktar',
+        title: tt('cmd.actExcelTitle'),
+        subtitle: tt('cmd.actExcelSub'),
+        keywords: tt('cmd.actExcelKw'),
         run: async () => {
           if (App.ExcelExport && App.ExcelExport.exportReport) {
             try {
-              App.UI.showToast('Excel raporu hazırlanıyor...');
+              App.UI.showToast(tt('cmd.toastExcelPreparing'));
               const fn = await App.ExcelExport.exportReport();
-              App.UI.showToast('Excel raporu indirildi: ' + fn);
+              App.UI.showToast(tt('cmd.toastExcelDone', { file: fn }));
             } catch (err) {
-              App.UI.showToast((err && err.message) || 'Excel dışa aktarılamadı.');
+              App.UI.showToast((err && err.message) || tt('cmd.toastExcelFail'));
             }
           }
         },
       },
       {
         id: 'act_json_backup',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '💾',
-        title: 'JSON Yedek İndir',
-        subtitle: 'Tüm verilerin tam yedeğini cihaza kaydet',
-        keywords: 'json yedek backup indir kaydet',
+        title: tt('cmd.actJsonTitle'),
+        subtitle: tt('cmd.actJsonSub'),
+        keywords: tt('cmd.actJsonKw'),
         run: () => {
           if (App.Backup && App.Backup.exportJson) {
             App.Backup.exportJson();
-            App.UI.showToast('JSON yedeği indirildi.');
+            App.UI.showToast(tt('cmd.toastJsonDone'));
           }
         },
       },
       {
         id: 'act_vault_backup',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '🔐',
-        title: 'Şifreli Yedek İndir (.denkva)',
-        subtitle: 'AES-GCM 256-bit parola korumalı kasa yedeği oluştur',
-        keywords: 'sifreli kasa denkva maas aes yedek backup guvenli parola',
+        title: tt('cmd.actVaultTitle'),
+        subtitle: tt('cmd.actVaultSub'),
+        keywords: tt('cmd.actVaultKw'),
         run: () => {
           if (App.CryptoBackup && App.CryptoBackup.openExportEncryptedModal) {
             App.CryptoBackup.openExportEncryptedModal();
@@ -313,29 +336,29 @@
       },
       {
         id: 'act_export_ics',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '📅',
-        title: 'Yaklaşan Ödemeleri Takvime Aktar (.ics)',
-        subtitle: 'Kart son ödeme, abonelik ve faturaları telefon takvimine indir',
-        keywords: 'takvim ics hatirlatma odeme calendar indir',
+        title: tt('cmd.actIcsTitle'),
+        subtitle: tt('cmd.actIcsSub'),
+        keywords: tt('cmd.actIcsKw'),
         run: () => {
           if (App.CalendarExport && App.CalendarExport.exportUpcomingPaymentsIcs) {
             const res = App.CalendarExport.exportUpcomingPaymentsIcs();
             if (res && res.ok) {
-              App.UI.showToast(`📅 ${res.count} yaklaşan ödeme takvim dosyası (.ics) olarak indirildi.`);
+              App.UI.showToast(tt('cmd.toastIcsDone', { count: res.count }));
             } else {
-              App.UI.showToast((res && res.error) || 'Aktarılacak yaklaşan ödeme bulunamadı.');
+              App.UI.showToast((res && res.error) || tt('cmd.toastIcsEmpty'));
             }
           }
         },
       },
       {
         id: 'act_wrapped',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '🎬',
-        title: 'Dönem Hikayeni İzle (Wrapped)',
-        subtitle: 'Dönem özeti slaytları & PNG kartı',
-        keywords: 'wrapped hikaye donem ozeti png kart',
+        title: tt('cmd.actWrappedTitle'),
+        subtitle: tt('cmd.actWrappedSub'),
+        keywords: tt('cmd.actWrappedKw'),
         run: () => {
           if (App.Features.WrappedStory && App.Features.WrappedStory.openWrappedStoryModal) {
             App.Features.WrappedStory.openWrappedStoryModal();
@@ -344,11 +367,11 @@
       },
       {
         id: 'act_ai',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '✨',
-        title: 'Asistanı Aç / Kapat',
-        subtitle: 'Denkva Yapay Zeka Asistan çekmecesi',
-        keywords: 'ai yapay zeka asistan sohbet drawer',
+        title: tt('cmd.actAiTitle'),
+        subtitle: tt('cmd.actAiSub'),
+        keywords: tt('cmd.actAiKw'),
         run: () => {
           const bd = document.getElementById('ai-drawer-backdrop');
           if (bd && !bd.classList.contains('hidden')) {
@@ -362,11 +385,11 @@
       },
       {
         id: 'act_demo',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '👀',
-        title: isDemo ? "Demo Modu'ndan Çık" : 'Demo Modu ile Önizle',
-        subtitle: isDemo ? 'Gerçek verilerine geri dön' : 'Gerçek verilerin korunarak örnek verilerle incele',
-        keywords: 'demo onizleme ornek veri',
+        title: isDemo ? tt('cmd.actDemoExitTitle') : tt('cmd.actDemoEnterTitle'),
+        subtitle: isDemo ? tt('cmd.actDemoExitSub') : tt('cmd.actDemoEnterSub'),
+        keywords: tt('cmd.actDemoKw'),
         run: () => {
           if (!App.Features.DemoMode) return;
           if (isDemo) {
@@ -381,11 +404,11 @@
     if (hasByokKey) {
       actions.splice(2, 0, {
         id: 'act_receipt_scan',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '📷',
-        title: 'Fiş / Dekont Oku',
-        subtitle: 'Fotoğraf, sürükle-bırak veya Ctrl+V ekran görüntüsünden kayıt çıkar',
-        keywords: 'fis dekont fatura fotograf kamera tarama ocr',
+        title: tt('cmd.actReceiptTitle'),
+        subtitle: tt('cmd.actReceiptSub'),
+        keywords: tt('cmd.actReceiptKw'),
         run: () => {
           if (App.Features.ReceiptScanner && App.Features.ReceiptScanner.openReceiptScannerModal) {
             App.Features.ReceiptScanner.openReceiptScannerModal();
@@ -397,11 +420,11 @@
     if (App.Features.PinLock && App.Features.PinLock.isEnabled && App.Features.PinLock.isEnabled()) {
       actions.unshift({
         id: 'act_pin_lock_now',
-        group: 'Hızlı Aksiyonlar',
+        group: groupActions,
         icon: '🔒',
-        title: 'Şimdi Kilitle',
-        subtitle: 'Yerel PIN kilit ekranını hemen aç',
-        keywords: 'kilitle pin lock guvenlik',
+        title: tt('cmd.actLockNowTitle'),
+        subtitle: tt('cmd.actLockNowSub'),
+        keywords: tt('cmd.actLockNowKw'),
         run: () => {
           App.Features.PinLock.lockNow();
         },
@@ -409,15 +432,15 @@
     }
 
     const tabs = [
-      { id: 'tab_ov', group: 'Sekme Geçişleri', icon: '🏠', title: 'Özet → Genel Akış', subtitle: 'Ana bütçe, grafikler ve harcamalar', keywords: 'ozet genel akis ana sayfa', run: () => goTab('overview', 'overview') },
-      { id: 'tab_today', group: 'Sekme Geçişleri', icon: '📅', title: 'Özet → Bugün & Yaklaşanlar', subtitle: 'Mini Takvim, Nakit Dip Radarı ve 12 Ay', keywords: 'bugun yaklasanlar takvim dip radar', run: () => goTab('overview', 'today') },
-      { id: 'tab_plan', group: 'Sekme Geçişleri', icon: '🐷', title: 'Özet → Tampon & Plan', subtitle: 'Tampon, Hedef Kavanozları, Borçlar ve Devir', keywords: 'tampon plan hedef kavanoz borc devir', run: () => goTab('overview', 'plan') },
-      { id: 'tab_assets', group: 'Sekme Geçişleri', icon: '💳', title: 'Özet → Varlık & Kartlar', subtitle: 'Net Servet, Hesaplar, Kredi Kartları ve Alacaklarım', keywords: 'varlik kartlar net servet banka nakit altin alacak', run: () => goTab('overview', 'assets') },
-      { id: 'tab_inc', group: 'Sekme Geçişleri', icon: '📈', title: 'Gelir & Maaş', subtitle: 'Maaş, çoklu gelir kalemleri ve takvim', keywords: 'gelir maas odeme', run: () => goTab('income') },
-      { id: 'tab_models', group: 'Sekme Geçişleri', icon: '🎯', title: 'Plan Modelleri', subtitle: '50/30/20, Önce Kendine Öde, Sıfır Tabanlı', keywords: 'plan modelleri 50 30 20 butce kurali', run: () => goTab('plans') },
-      { id: 'tab_subs', group: 'Sekme Geçişleri', icon: '🔁', title: 'Abonelikler', subtitle: 'Aylık/yıllık abonelikler ve zam dedektörü', keywords: 'abonelikler netflix spotify zam', run: () => goTab('subscriptions') },
-      { id: 'tab_cats', group: 'Sekme Geçişleri', icon: '🏷️', title: 'Kategoriler', subtitle: 'Kategori ekle, düzenle, renk/ikon seç', keywords: 'kategoriler renk ikon', run: () => goTab('categories') },
-      { id: 'tab_settings', group: 'Sekme Geçişleri', icon: '⚙️', title: 'Araçlar & Yedekleme', subtitle: 'JSON/Excel yedek, Emek Saati, Gelişmiş Araçlar', keywords: 'ayarlar araclar yedekleme', run: () => goTab('settings') },
+      { id: 'tab_ov', group: groupTabs, icon: '🏠', title: tt('cmd.tabOvTitle'), subtitle: tt('cmd.tabOvSub'), keywords: tt('cmd.tabOvKw'), run: () => goTab('overview', 'overview') },
+      { id: 'tab_today', group: groupTabs, icon: '📅', title: tt('cmd.tabTodayTitle'), subtitle: tt('cmd.tabTodaySub'), keywords: tt('cmd.tabTodayKw'), run: () => goTab('overview', 'today') },
+      { id: 'tab_plan', group: groupTabs, icon: '🐷', title: tt('cmd.tabPlanTitle'), subtitle: tt('cmd.tabPlanSub'), keywords: tt('cmd.tabPlanKw'), run: () => goTab('overview', 'plan') },
+      { id: 'tab_assets', group: groupTabs, icon: '💳', title: tt('cmd.tabAssetsTitle'), subtitle: tt('cmd.tabAssetsSub'), keywords: tt('cmd.tabAssetsKw'), run: () => goTab('overview', 'assets') },
+      { id: 'tab_inc', group: groupTabs, icon: '📈', title: tt('cmd.tabIncTitle'), subtitle: tt('cmd.tabIncSub'), keywords: tt('cmd.tabIncKw'), run: () => goTab('income') },
+      { id: 'tab_models', group: groupTabs, icon: '🎯', title: tt('cmd.tabModelsTitle'), subtitle: tt('cmd.tabModelsSub'), keywords: tt('cmd.tabModelsKw'), run: () => goTab('plans') },
+      { id: 'tab_subs', group: groupTabs, icon: '🔁', title: tt('cmd.tabSubsTitle'), subtitle: tt('cmd.tabSubsSub'), keywords: tt('cmd.tabSubsKw'), run: () => goTab('subscriptions') },
+      { id: 'tab_cats', group: groupTabs, icon: '🏷️', title: tt('cmd.tabCatsTitle'), subtitle: tt('cmd.tabCatsSub'), keywords: tt('cmd.tabCatsKw'), run: () => goTab('categories') },
+      { id: 'tab_settings', group: groupTabs, icon: '⚙️', title: tt('cmd.tabSettingsTitle'), subtitle: tt('cmd.tabSettingsSub'), keywords: tt('cmd.tabSettingsKw'), run: () => goTab('settings') },
     ];
 
     const records = [];
@@ -426,14 +449,15 @@
       // Giderler
       (state.expenses || []).forEach((exp) => {
         const cat = App.Store.getCategoryById(exp.categoryId);
-        const hay = normTr(`${exp.title} ${exp.note || ''} ${cat ? cat.name : ''}`);
+        const catName = tCat(cat);
+        const hay = normTr(`${exp.title} ${exp.note || ''} ${catName}`);
         if (hay.includes(q)) {
           records.push({
             id: 'rec_exp_' + exp.id,
-            group: 'Canlı Kayıtlar',
+            group: groupRecords,
             icon: '🧾',
             title: exp.title,
-            subtitle: `Gider · ${cat ? cat.name : ''} · ${exp.date || ''}`,
+            subtitle: tt('cmd.recExpenseSub', { cat: catName, date: exp.date || '' }),
             rightText: '-' + formatMoney(exp.amountTry, state),
             run: () => goTab('overview', 'overview'),
           });
@@ -445,10 +469,10 @@
         if (normTr(sub.name).includes(q)) {
           records.push({
             id: 'rec_sub_' + sub.id,
-            group: 'Canlı Kayıtlar',
+            group: groupRecords,
             icon: '🔁',
             title: sub.name,
-            subtitle: `Abonelik · ${sub.active ? 'Aktif' : 'Pasif'}`,
+            subtitle: tt('cmd.recSubSub', { status: sub.active ? tt('cmd.statusActive') : tt('cmd.statusInactive') }),
             rightText: formatMoney(sub.amountTry, state),
             run: () => goTab('subscriptions'),
           });
@@ -461,10 +485,10 @@
           const saved = App.Store.getGoalLiveSavedTry ? App.Store.getGoalLiveSavedTry(g, state.rates) : g.savedTry;
           records.push({
             id: 'rec_goal_' + g.id,
-            group: 'Canlı Kayıtlar',
+            group: groupRecords,
             icon: g.icon || '🎯',
             title: g.title,
-            subtitle: `Hedef Kavanozu · Hedef: ${formatMoney(g.targetTry, state)}`,
+            subtitle: tt('cmd.recGoalSub', { target: formatMoney(g.targetTry, state) }),
             rightText: formatMoney(saved, state),
             run: () => goTab('overview', 'plan'),
           });
@@ -476,10 +500,10 @@
         if (normTr(d.title).includes(q)) {
           records.push({
             id: 'rec_debt_' + d.id,
-            group: 'Canlı Kayıtlar',
+            group: groupRecords,
             icon: '📉',
             title: d.title,
-            subtitle: 'Aktif Borç',
+            subtitle: tt('cmd.recDebtSub'),
             rightText: '-' + formatMoney(d.remainingTry, state),
             run: () => goTab('overview', 'plan'),
           });
@@ -496,10 +520,10 @@
               : formatMoney(App.Store.getAccountLiveValueTry(a, state.rates), state);
           records.push({
             id: 'rec_acc_' + a.id,
-            group: 'Canlı Kayıtlar',
+            group: groupRecords,
             icon: accIcons[a.type] || '🏦',
             title: a.name,
-            subtitle: a.type === 'credit_card' ? 'Kredi Kartı (Güncel Borç)' : 'Hesap / Varlık',
+            subtitle: a.type === 'credit_card' ? tt('cmd.recCardSub') : tt('cmd.recAccountSub'),
             rightText: val,
             run: () => goTab('overview', 'assets'),
           });
@@ -531,7 +555,7 @@
     if (activeIndex >= items.length) activeIndex = Math.max(0, items.length - 1);
 
     if (items.length === 0) {
-      listEl.innerHTML = `<div class="cmd-palette-empty">Eşleşen aksiyon, sekme veya kayıt bulunamadı.</div>`;
+      listEl.innerHTML = `<div class="cmd-palette-empty">${escapeHtml(tt('cmd.empty'))}</div>`;
       return;
     }
 

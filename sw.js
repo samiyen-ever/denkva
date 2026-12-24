@@ -1,12 +1,15 @@
 /* ==========================================================================
    Denkva v2 - Çevrimdışı PWA Service Worker (Sıfır Sunucu, Cache-First Kabuk)
    ========================================================================== */
-const CACHE_NAME = 'denkva-shell-v2-2026-12-l';
+const CACHE_NAME = 'denkva-shell-v2-2026-12-p';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './locales/tr.json',
+  './locales/en.json',
+  './locales/ru.json',
   './data/subscription-catalog.json',
   './assets/icons/icon.svg',
   './assets/icons/favicon.png',
@@ -18,6 +21,8 @@ const APP_SHELL_ASSETS = [
   './src/theme/styles.css',
   './src/theme/themes.css',
   './src/data/defaults.js',
+  './src/i18n/localesBundle.js',
+  './src/i18n/i18n.js',
   './src/components/icons.js',
   './src/utils/formatters.js',
   './src/utils/ratesService.js',

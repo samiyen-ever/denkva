@@ -5,6 +5,7 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
 
   const TROY_OUNCE_GRAMS = 31.1034768;
   const FETCH_TIMEOUT_MS = 6000;
@@ -55,11 +56,19 @@
     }
   }
 
-  async function fetchLiveRates(fallbackGoldTry) {
+  function round4(n) {
+    return Math.round(n * 10000) / 10000;
+  }
+
+  async function fetchLiveRates(fallbackGoldTry, fallbackRubTry) {
     const keepGold =
       Number(fallbackGoldTry) > 0
         ? round2(Number(fallbackGoldTry))
         : App.Defaults.DEFAULT_RATES.GOLD;
+    const keepRub =
+      Number(fallbackRubTry) > 0
+        ? round4(Number(fallbackRubTry))
+        : App.Defaults.DEFAULT_RATES.RUB || 0.36;
 
     for (let i = 0; i < SOURCES.length; i++) {
       const src = SOURCES[i];
@@ -68,6 +77,7 @@
         if (src.kind === 'fawaz' && data && data.try && typeof data.try === 'object') {
           const usdInv = safeInverse(data.try.usd);
           const eurInv = safeInverse(data.try.eur);
+          const rubInv = safeInverse(data.try.rub);
           const xauInv = safeInverse(data.try.xau);
           if (usdInv && eurInv) {
             const goldGram = xauInv ? round2(xauInv / TROY_OUNCE_GRAMS) : keepGold;
@@ -78,6 +88,7 @@
               rates: {
                 USD: round2(usdInv),
                 EUR: round2(eurInv),
+                RUB: rubInv ? round4(rubInv) : keepRub,
                 GOLD: goldGram > 0 ? goldGram : keepGold,
               },
               fetchedAt: new Date().toISOString(),
@@ -86,6 +97,7 @@
         } else if (src.kind === 'erapi' && data && data.rates && typeof data.rates === 'object') {
           const usdInv = safeInverse(data.rates.USD);
           const eurInv = safeInverse(data.rates.EUR);
+          const rubInv = safeInverse(data.rates.RUB);
           if (usdInv && eurInv) {
             return {
               ok: true,
@@ -94,6 +106,7 @@
               rates: {
                 USD: round2(usdInv),
                 EUR: round2(eurInv),
+                RUB: rubInv ? round4(rubInv) : keepRub,
                 GOLD: keepGold,
               },
               fetchedAt: new Date().toISOString(),
@@ -107,7 +120,7 @@
 
     return {
       ok: false,
-      error: 'Çevrimdışı veya kur kaynaklarına erişilemedi. Son kayıtlı kurlar korunuyor.',
+      error: tt('storeMsg.ratesOfflineError'),
     };
   }
 
@@ -134,12 +147,14 @@
     autoRefreshInFlight = true;
     try {
       const currentGold = Number(state.rates && state.rates.GOLD) || App.Defaults.DEFAULT_RATES.GOLD;
-      const result = await fetchLiveRates(currentGold);
+      const currentRub = Number(state.rates && state.rates.RUB) || App.Defaults.DEFAULT_RATES.RUB || 0.36;
+      const result = await fetchLiveRates(currentGold, currentRub);
       if (result.ok && result.rates) {
         // Güncelleme sırasında kullanıcı manuel moda geçmediyse uygula
         const latestMeta = App.Store.getState().ratesMeta || {};
         if (latestMeta.source === 'manual' && latestMeta.lastUpdatedAt) return;
         App.Store.setRates(result.rates.USD, result.rates.EUR, result.rates.GOLD, {
+          rub: result.rates.RUB,
           source: 'live',
           lastUpdatedAt: result.fetchedAt,
           skipDirty: true,

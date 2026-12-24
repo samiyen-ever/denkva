@@ -8,6 +8,7 @@
   let selectedDayNum = new Date().getDate();
 
   function collectMonthDayMap(state, year, monthIdx, todayStart) {
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
     const map = {};
     for (let d = 1; d <= daysInMonth; d++) map[d] = [];
@@ -73,9 +74,9 @@
         const isOverdue = isPending && isBeforeToday(h.day);
         push(h.day, {
           kind: 'income',
-          title: inc.title + (h.shifted ? ' (Hafta sonu kaydırması)' : ''),
+          title: inc.title + (h.shifted ? ' (' + tt('mcal.weekendShift') + ')' : ''),
           amountTry: amt,
-          statusLabel: isOverdue ? 'Gecikti' : isPending ? 'Bekleniyor' : 'Alındı',
+          statusLabel: isOverdue ? tt('overview.overdue') : isPending ? tt('common.expected') : tt('common.received'),
           isPending,
           isOverdue,
         });
@@ -95,7 +96,7 @@
           kind: 'expense',
           title: exp.title,
           amountTry: Number(exp.amountTry) || 0,
-          statusLabel: isOverdue ? 'Gecikti' : isPending ? 'Sıradaki' : 'Ödendi',
+          statusLabel: isOverdue ? tt('overview.overdue') : isPending ? tt('common.upcoming') : tt('common.paid'),
           isPending,
           isOverdue,
         });
@@ -112,9 +113,9 @@
         const isOverdue = isPending && isBeforeToday(dNum);
         push(dNum, {
           kind: 'payment',
-          title: sub.name + (sub.billingCycle === 'yearly' ? ' (Yıllık)' : ' (Abonelik)'),
+          title: sub.name + (sub.billingCycle === 'yearly' ? ' (' + tt('subs.cycleYearly') + ')' : ' (' + tt('mcal.subTag') + ')'),
           amountTry: Number(sub.amountTry) || 0,
-          statusLabel: isOverdue ? 'Gecikti' : isPending ? 'Sıradaki' : 'Ödendi',
+          statusLabel: isOverdue ? tt('overview.overdue') : isPending ? tt('common.upcoming') : tt('common.paid'),
           isPending,
           isOverdue,
         });
@@ -130,9 +131,9 @@
           const isOverdue = isPending && isBeforeToday(dNum);
           push(dNum, {
             kind: 'payment',
-            title: inst.title + (inst.type === 'installment' ? ' (Taksit)' : ' (Sabit)'),
+            title: inst.title + (inst.type === 'installment' ? ' (' + tt('mcal.installmentTag') + ')' : ' (' + tt('mcal.fixedTag') + ')'),
             amountTry: Number(inst.monthlyAmountTry) || 0,
-            statusLabel: isOverdue ? 'Gecikti' : isPending ? 'Sıradaki' : 'Ödendi',
+            statusLabel: isOverdue ? tt('overview.overdue') : isPending ? tt('common.upcoming') : tt('common.paid'),
             isPending,
             isOverdue,
           });
@@ -147,9 +148,9 @@
         const isOverdue = isBeforeToday(dNum);
         push(dNum, {
           kind: 'payment',
-          title: '💳 ' + card.name + ' Son Ödeme',
+          title: '💳 ' + tt('mcal.cardDueTitle', { name: card.name }),
           amountTry: Number(card.debtTry) || 0,
-          statusLabel: isOverdue ? 'Gecikti' : 'Son Ödeme',
+          statusLabel: isOverdue ? tt('overview.overdue') : tt('mcal.dueTag'),
           isPending: true,
           isOverdue,
         });
@@ -161,6 +162,8 @@
   function renderMiniCalendar(container) {
     const state = App.Store.getState();
     const { escapeHtml, formatMoney } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+    const intlLoc = App.I18n ? App.I18n.getIntlLocale() : 'tr-TR';
     const now = new Date();
     const todayYear = now.getFullYear();
     const todayMonth = now.getMonth();
@@ -176,7 +179,7 @@
     const monthIdx = viewMonthIdx;
     const isCurrentMonth = year === todayYear && monthIdx === todayMonth;
 
-    const monthTitle = new Intl.DateTimeFormat('tr-TR', {
+    const monthTitle = new Intl.DateTimeFormat(intlLoc, {
       month: 'long',
       year: 'numeric',
     }).format(new Date(year, monthIdx, 1));
@@ -222,7 +225,7 @@
     const selItems = map[selectedDayNum] || [];
     const selDetailsHtml =
       selItems.length === 0
-        ? `<div class="hint-text" style="padding:6px 0;">${selectedDayNum} ${escapeHtml(monthTitle)} için kayıtlı gelir veya ödeme yok.</div>`
+        ? `<div class="hint-text" style="padding:6px 0;">${escapeHtml(tt('mcal.emptyDay', { day: selectedDayNum, month: monthTitle }))}</div>`
         : `<div class="list-stack" style="margin-top:6px;">
             ${selItems
               .map(
@@ -246,30 +249,30 @@
     container.innerHTML = `
       <div class="mcal-header">
         <div class="mcal-nav">
-          <button type="button" class="mcal-nav-btn" data-mcal-nav="-1" aria-label="Önceki ay" title="Önceki ay">‹</button>
+          <button type="button" class="mcal-nav-btn" data-mcal-nav="-1" aria-label="${escapeHtml(tt('mcal.prevMonth'))}" title="${escapeHtml(tt('mcal.prevMonth'))}">‹</button>
           <strong class="mcal-month-title">${escapeHtml(monthTitle)}</strong>
-          <button type="button" class="mcal-nav-btn" data-mcal-nav="1" aria-label="Sonraki ay" title="Sonraki ay">›</button>
+          <button type="button" class="mcal-nav-btn" data-mcal-nav="1" aria-label="${escapeHtml(tt('mcal.nextMonth'))}" title="${escapeHtml(tt('mcal.nextMonth'))}">›</button>
           ${
             !isCurrentMonth || selectedDayNum !== todayDay
-              ? '<button type="button" class="mcal-today-btn" data-mcal-today="1" title="Bugüne dön">Bugün</button>'
+              ? `<button type="button" class="mcal-today-btn" data-mcal-today="1" title="${escapeHtml(tt('mcal.goTodayTitle'))}">${escapeHtml(tt('common.today'))}</button>`
               : ''
           }
         </div>
         <div class="mcal-legend">
-          <span><i class="mcal-dot inc"></i> Gelir</span>
-          <span><i class="mcal-dot pay"></i> Ödeme</span>
-          <span><i class="mcal-dot warn"></i> Geciken</span>
+          <span><i class="mcal-dot inc"></i> ${escapeHtml(tt('mcal.legendIncome'))}</span>
+          <span><i class="mcal-dot pay"></i> ${escapeHtml(tt('mcal.legendPayment'))}</span>
+          <span><i class="mcal-dot warn"></i> ${escapeHtml(tt('mcal.legendOverdue'))}</span>
         </div>
       </div>
 
       <div class="mcal-weekdays">
-        <span>Pzt</span><span>Sal</span><span>Çar</span><span>Per</span><span>Cum</span><span>Cmt</span><span>Paz</span>
+        <span>${escapeHtml(tt('mcal.wdMon'))}</span><span>${escapeHtml(tt('mcal.wdTue'))}</span><span>${escapeHtml(tt('mcal.wdWed'))}</span><span>${escapeHtml(tt('mcal.wdThu'))}</span><span>${escapeHtml(tt('mcal.wdFri'))}</span><span>${escapeHtml(tt('mcal.wdSat'))}</span><span>${escapeHtml(tt('mcal.wdSun'))}</span>
       </div>
       <div class="mcal-grid">${cellsHtml}</div>
 
       <div class="mcal-detail-box">
         <div style="font-size:0.8rem; font-weight:700; color:var(--text-secondary);">
-          ${selectedDayNum} ${escapeHtml(monthTitle)} Detayı (${selItems.length} kayıt)
+          ${escapeHtml(tt('mcal.dayDetailHeader', { day: selectedDayNum, month: monthTitle, count: selItems.length }))}
         </div>
         ${selDetailsHtml}
       </div>

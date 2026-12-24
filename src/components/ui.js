@@ -125,6 +125,7 @@
   function renderEmptyState(opts) {
     const o = opts && typeof opts === 'object' ? opts : {};
     const esc = App.Utils && App.Utils.escapeHtml ? App.Utils.escapeHtml : (s) => String(s || '');
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const ico =
       App.Icons && App.Icons.renderIcon && o.iconName
         ? App.Icons.renderIcon(o.iconName, o.compact ? 18 : 22)
@@ -136,7 +137,7 @@
       <div class="empty-glass-card${o.compact ? ' is-compact' : ''}">
         ${ico ? `<span class="empty-glass-icon" aria-hidden="true">${ico}</span>` : ''}
         <div class="empty-glass-copy">
-          <strong>${esc(o.title || 'Henüz kayıt yok')}</strong>
+          <strong>${esc(o.title || tt('appShell.emptyDefaultTitle'))}</strong>
           ${o.desc ? `<p>${esc(o.desc)}</p>` : ''}
         </div>
         ${actionHtml}

@@ -34,17 +34,50 @@
     return `${y}-${m}-${day}`;
   }
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getLocale = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
+
   function buildRichDemoState() {
     const cur = App.Store.getState();
     const base = App.Defaults.createInitialState();
     const today = App.Utils.getTodayIso();
     const now = new Date();
-    const m1Label = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(
+    const locale = getLocale();
+    const m1Label = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(
       new Date(now.getFullYear(), now.getMonth() - 1, 1)
     );
-    const m2Label = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(
+    const m2Label = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(
       new Date(now.getFullYear(), now.getMonth() - 2, 1)
     );
+
+    const expRentTitle = tt('demo.expRent');
+    const expBillsTitle = tt('demo.expBills');
+    const catRent = tt('demo.catRent');
+    const catMarket = tt('demo.catMarket');
+    const catBills = tt('demo.catBills');
+    const catTransit = tt('demo.catTransit');
+    const catFood = tt('demo.catFood');
+    const catSavings = tt('demo.catSavings');
+
+    const m1CatTotals = {};
+    m1CatTotals[catRent] = 18500;
+    m1CatTotals[catMarket] = 8400;
+    m1CatTotals[catBills] = 2600;
+    m1CatTotals[catTransit] = 2900;
+    m1CatTotals[catFood] = 3400;
+    m1CatTotals[catSavings] = 6000;
+
+    const m2CatTotals = {};
+    m2CatTotals[catRent] = 18500;
+    m2CatTotals[catMarket] = 7100;
+    m2CatTotals[catBills] = 2250;
+    m2CatTotals[catTransit] = 2450;
+    m2CatTotals[catFood] = 3900;
+    m2CatTotals[catSavings] = 5000;
+
+    const m1Baselines = {};
+    m1Baselines[expBillsTitle] = 1850;
+    m1Baselines[expRentTitle] = 18500;
 
     return {
       ...base,
@@ -61,7 +94,7 @@
       incomeItems: [
         {
           id: 'demo_inc_1',
-          title: 'Ana Maaş',
+          title: tt('demo.incPrimary'),
           amountType: 'fixed',
           amountTry: 58000,
           minAmountTry: 0,
@@ -75,7 +108,7 @@
         },
         {
           id: 'demo_inc_2',
-          title: 'Freelance Proje',
+          title: tt('demo.incFreelance'),
           amountType: 'variable',
           amountTry: 9500,
           minAmountTry: 7500,
@@ -89,15 +122,15 @@
         },
       ],
       expenses: [
-        { id: 'demo_exp_1', title: 'Ev Kirası', amountTry: 18500, categoryId: 'cat_kira', date: buildIsoDaysAgo(8), note: 'Aylık kira', tagId: 'tag_zorunlu', status: 'paid', priority: 'critical', accountId: 'demo_acc_bank', isRecurring: true },
-        { id: 'demo_exp_2', title: 'Migros Haftalık Market', amountTry: 4650, categoryId: 'cat_market', date: buildIsoDaysAgo(5), note: 'Mutfak alışverişi', tagId: 'tag_zorunlu', status: 'paid', priority: 'critical', accountId: 'demo_acc_cc' },
-        { id: 'demo_exp_3', title: 'Elektrik & İnternet', amountTry: 2250, categoryId: 'cat_fatura', date: buildIsoDaysAgo(0), note: 'Son ödeme yaklaşıyor', tagId: 'tag_zorunlu', status: 'upcoming', priority: 'critical', accountId: '', isRecurring: true },
-        { id: 'demo_exp_4', title: 'Opet Akaryakıt', amountTry: 2400, categoryId: 'cat_ulasim', date: buildIsoDaysAgo(3), note: '', tagId: 'tag_zorunlu', status: 'paid', priority: 'flexible', accountId: 'demo_acc_cc' },
-        { id: 'demo_exp_5', title: 'Yemeksepeti Akşam', amountTry: 640, categoryId: 'cat_yemek', date: buildIsoDaysAgo(2), note: '', tagId: 'tag_keyfi', status: 'paid', priority: 'flexible', accountId: 'demo_acc_cc' },
-        { id: 'demo_exp_6', title: 'Starbucks Kahve', amountTry: 215, categoryId: 'cat_yemek', date: buildIsoDaysAgo(1), note: '', tagId: 'tag_keyfi', status: 'paid', priority: 'flexible', accountId: 'demo_acc_cash' },
-        { id: 'demo_exp_7', title: 'BİM Market', amountTry: 1380, categoryId: 'cat_market', date: buildIsoDaysAgo(1), note: '', tagId: 'tag_zorunlu', status: 'paid', priority: 'critical', accountId: 'demo_acc_bank' },
-        { id: 'demo_exp_8', title: 'Aylık Yatırım Payı', amountTry: 6500, categoryId: 'cat_birikim', date: buildIsoDaysAgo(6), note: 'Düzenli birikim', tagId: 'tag_planli', status: 'paid', priority: 'flexible', accountId: 'demo_acc_bank' },
-        { id: 'demo_exp_cc_inst', title: 'Akıllı Telefon', amountTry: 2000, categoryId: 'cat_diger', date: buildIsoDaysAgo(4), note: '3/6 taksit', tagId: 'tag_planli', status: 'paid', priority: 'flexible', accountId: 'demo_acc_cc', wasCreditCard: true, cardInstallmentId: 'demo_cci_1', installmentNumber: 3, installmentCount: 6 },
+        { id: 'demo_exp_1', title: expRentTitle, amountTry: 18500, categoryId: 'cat_kira', date: buildIsoDaysAgo(8), note: tt('demo.expRentNote'), tagId: 'tag_zorunlu', status: 'paid', priority: 'critical', accountId: 'demo_acc_bank', isRecurring: true },
+        { id: 'demo_exp_2', title: tt('demo.expGrocery1'), amountTry: 4650, categoryId: 'cat_market', date: buildIsoDaysAgo(5), note: tt('demo.expGrocery1Note'), tagId: 'tag_zorunlu', status: 'paid', priority: 'critical', accountId: 'demo_acc_cc' },
+        { id: 'demo_exp_3', title: expBillsTitle, amountTry: 2250, categoryId: 'cat_fatura', date: buildIsoDaysAgo(0), note: tt('demo.expBillsNote'), tagId: 'tag_zorunlu', status: 'upcoming', priority: 'critical', accountId: '', isRecurring: true },
+        { id: 'demo_exp_4', title: tt('demo.expFuel'), amountTry: 2400, categoryId: 'cat_ulasim', date: buildIsoDaysAgo(3), note: '', tagId: 'tag_zorunlu', status: 'paid', priority: 'flexible', accountId: 'demo_acc_cc' },
+        { id: 'demo_exp_5', title: tt('demo.expDinner'), amountTry: 640, categoryId: 'cat_yemek', date: buildIsoDaysAgo(2), note: '', tagId: 'tag_keyfi', status: 'paid', priority: 'flexible', accountId: 'demo_acc_cc' },
+        { id: 'demo_exp_6', title: tt('demo.expCoffee'), amountTry: 215, categoryId: 'cat_yemek', date: buildIsoDaysAgo(1), note: '', tagId: 'tag_keyfi', status: 'paid', priority: 'flexible', accountId: 'demo_acc_cash' },
+        { id: 'demo_exp_7', title: tt('demo.expGrocery2'), amountTry: 1380, categoryId: 'cat_market', date: buildIsoDaysAgo(1), note: '', tagId: 'tag_zorunlu', status: 'paid', priority: 'critical', accountId: 'demo_acc_bank' },
+        { id: 'demo_exp_8', title: tt('demo.expInvest'), amountTry: 6500, categoryId: 'cat_birikim', date: buildIsoDaysAgo(6), note: tt('demo.expInvestNote'), tagId: 'tag_planli', status: 'paid', priority: 'flexible', accountId: 'demo_acc_bank' },
+        { id: 'demo_exp_cc_inst', title: tt('demo.expPhone'), amountTry: 2000, categoryId: 'cat_diger', date: buildIsoDaysAgo(4), note: tt('demo.expPhoneNote'), tagId: 'tag_planli', status: 'paid', priority: 'flexible', accountId: 'demo_acc_cc', wasCreditCard: true, cardInstallmentId: 'demo_cci_1', installmentNumber: 3, installmentCount: 6 },
       ],
       subscriptions: [
         { id: 'demo_sub_1', templateId: 'tpl_spotify', name: 'Spotify', amountTry: 59.99, billingCycle: 'monthly', renewalDay: 6, renewalMonth: 1, active: true, paymentStatus: 'paid', priority: 'flexible', color: '#1db954', short: 'SP' },
@@ -106,9 +139,9 @@
         { id: 'demo_sub_4', templateId: 'tpl_google_one', name: 'Google One', amountTry: 499.99, billingCycle: 'yearly', renewalDay: 12, renewalMonth: now.getMonth() + 1, active: true, paymentStatus: 'paid', priority: 'flexible', color: '#4285f4', short: 'G1' },
       ],
       installments: [
-        { id: 'demo_inst_1', title: 'Site Aidatı', type: 'fixed', monthlyAmountTry: 1450, totalMonths: 0, remainingMonths: 0, dueDay: 10, active: true, paymentStatus: 'paid', priority: 'critical' },
-        { id: 'demo_inst_2', title: 'Kulaklık Taksiti (Son Ay)', type: 'installment', monthlyAmountTry: 1650, totalMonths: 6, remainingMonths: 1, dueDay: 22, active: true, paymentStatus: 'upcoming', priority: 'critical' },
-        { id: 'demo_inst_3', title: 'Koltuk Takımı Taksiti', type: 'installment', monthlyAmountTry: 3200, totalMonths: 9, remainingMonths: 4, dueDay: 26, active: true, paymentStatus: 'upcoming', priority: 'critical' },
+        { id: 'demo_inst_1', title: tt('demo.instDues'), type: 'fixed', monthlyAmountTry: 1450, totalMonths: 0, remainingMonths: 0, dueDay: 10, active: true, paymentStatus: 'paid', priority: 'critical' },
+        { id: 'demo_inst_2', title: tt('demo.instHeadphones'), type: 'installment', monthlyAmountTry: 1650, totalMonths: 6, remainingMonths: 1, dueDay: 22, active: true, paymentStatus: 'upcoming', priority: 'critical' },
+        { id: 'demo_inst_3', title: tt('demo.instSofa'), type: 'installment', monthlyAmountTry: 3200, totalMonths: 9, remainingMonths: 4, dueDay: 26, active: true, paymentStatus: 'upcoming', priority: 'critical' },
       ],
       buffer: {
         balanceTry: 18500,
@@ -116,13 +149,13 @@
         assetType: 'TRY',
         assetAmount: 0,
         history: [
-          { id: 'demo_buf_1', type: 'deposit', amountTry: 2500, note: 'Geçen dönem artanı', date: buildIsoDaysAgo(4) },
+          { id: 'demo_buf_1', type: 'deposit', amountTry: 2500, note: tt('demo.bufNote'), date: buildIsoDaysAgo(4) },
         ],
       },
       goals: [
         {
           id: 'demo_goal_1',
-          title: 'Acil Durum Altını',
+          title: tt('demo.goalGold'),
           targetTry: 30000,
           savedTry: 4.5 * (Number(cur.rates && cur.rates.GOLD) || base.rates.GOLD),
           assetType: 'GOLD',
@@ -133,7 +166,7 @@
         },
         {
           id: 'demo_goal_2',
-          title: 'Yeni Laptop',
+          title: tt('demo.goalLaptop'),
           targetTry: 42000,
           savedTry: 350 * (Number(cur.rates && cur.rates.USD) || base.rates.USD),
           assetType: 'USD',
@@ -146,7 +179,7 @@
       debts: [
         {
           id: 'demo_debt_1',
-          title: 'Banka Kredi Kartı',
+          title: tt('demo.debtCard'),
           debtType: 'credit_card',
           remainingTry: 14500,
           monthlyPlannedTry: 3500,
@@ -156,7 +189,7 @@
         },
         {
           id: 'demo_debt_2',
-          title: 'İhtiyaç Kredisi',
+          title: tt('demo.debtLoan'),
           debtType: 'loan',
           remainingTry: 36000,
           monthlyPlannedTry: 4800,
@@ -169,7 +202,7 @@
         {
           id: 'demo_acc_bank',
           type: 'bank',
-          name: 'Maaş Bankası (Vadesiz)',
+          name: tt('demo.accBank'),
           balanceTry: 34500,
           assetType: 'TRY',
           assetAmount: 0,
@@ -182,7 +215,7 @@
         {
           id: 'demo_acc_cash',
           type: 'cash',
-          name: 'Nakit Cüzdan',
+          name: tt('demo.accCash'),
           balanceTry: 3250,
           assetType: 'TRY',
           assetAmount: 0,
@@ -195,7 +228,7 @@
         {
           id: 'demo_acc_gold',
           type: 'investment',
-          name: 'Altın Yatırım Hesabı',
+          name: tt('demo.accGold'),
           balanceTry: 6.5 * (Number(cur.rates && cur.rates.GOLD) || base.rates.GOLD),
           assetType: 'GOLD',
           assetAmount: 6.5,
@@ -209,7 +242,7 @@
         {
           id: 'demo_acc_cc',
           type: 'credit_card',
-          name: 'Axess Kredi Kartı',
+          name: tt('demo.accCard'),
           balanceTry: 0,
           assetType: 'TRY',
           assetAmount: 0,
@@ -225,7 +258,7 @@
         {
           id: 'demo_cci_1',
           accountId: 'demo_acc_cc',
-          title: 'Akıllı Telefon',
+          title: tt('demo.expPhone'),
           categoryId: 'cat_diger',
           tagId: 'tag_planli',
           note: '',
@@ -243,7 +276,7 @@
       receivables: [
         {
           id: 'demo_rec_1',
-          title: 'Mert — Ortak Yemek & Konser Payı',
+          title: tt('demo.recFriend'),
           amountTry: 2400,
           expectedDate: buildMonthKeyOffset(0) + '-28',
           status: 'open',
@@ -258,8 +291,8 @@
         cat_yemek: 750, // Demo harcaması 855 TL -> %114 (limit aşıldı)
       },
       lifeEvents: [
-        { id: 'demo_ev_1', title: 'Maaş Zammı', monthKey: buildMonthKeyOffset(2), mode: 'income_pct', value: 20, createdAt: new Date().toISOString() },
-        { id: 'demo_ev_2', title: 'Yaz Tatili', monthKey: buildMonthKeyOffset(6), mode: 'once_amount', value: -18000, createdAt: new Date().toISOString() },
+        { id: 'demo_ev_1', title: tt('demo.evRaise'), monthKey: buildMonthKeyOffset(2), mode: 'income_pct', value: 20, createdAt: new Date().toISOString() },
+        { id: 'demo_ev_2', title: tt('demo.evVacation'), monthKey: buildMonthKeyOffset(6), mode: 'once_amount', value: -18000, createdAt: new Date().toISOString() },
       ],
       periodHistory: [
         {
@@ -277,14 +310,14 @@
           plannedPct: 16,
           discretionaryPct: 14,
           essentialPct: 70,
-          topCategoryName: 'Kira / Ev',
+          topCategoryName: catRent,
           topCategoryAmountTry: 18500,
           topCategoryPct: 29,
-          categoryTotalsTry: { 'Kira / Ev': 18500, 'Market & Gıda': 8400, Faturalar: 2600, Ulaşım: 2900, 'Yeme & İçme': 3400, Birikim: 6000 },
-          itemBaselinesTry: { 'elektrik internet': 1850, 'ev kirası': 18500 },
+          categoryTotalsTry: m1CatTotals,
+          itemBaselinesTry: m1Baselines,
           smallLeakTotalTry: 1850,
           smallLeakCount: 9,
-          topLeakTitle: 'Kahve',
+          topLeakTitle: tt('demo.topLeakCoffee'),
           bufferBalanceTry: 16000,
           bufferPeriodNetTry: 3000,
           netChangeTry: 19200,
@@ -305,13 +338,13 @@
           plannedPct: 14,
           discretionaryPct: 19,
           essentialPct: 67,
-          topCategoryName: 'Kira / Ev',
+          topCategoryName: catRent,
           topCategoryAmountTry: 18500,
           topCategoryPct: 30,
-          categoryTotalsTry: { 'Kira / Ev': 18500, 'Market & Gıda': 7100, Faturalar: 2250, Ulaşım: 2450, 'Yeme & İçme': 3900, Birikim: 5000 },
+          categoryTotalsTry: m2CatTotals,
           smallLeakTotalTry: 2350,
           smallLeakCount: 11,
-          topLeakTitle: 'Kahve',
+          topLeakTitle: tt('demo.topLeakCoffee'),
           bufferBalanceTry: 13000,
           bufferPeriodNetTry: 2000,
           netChangeTry: 19800,
@@ -339,14 +372,14 @@
         App.Features.OnboardingWizard.setFlags({ onboardingCompleted: true });
       }
     } catch (e) {
-      App.UI.showToast('Tarayıcı depolaması kısıtlı olduğu için Demo Modu açılamadı.');
+      App.UI.showToast(tt('demo.toastStorageRestricted'));
       return false;
     }
 
     const demoState = buildRichDemoState();
     App.Store.replaceStateDirect(demoState);
     syncDemoBanner();
-    App.UI.showToast('Demo Modu açıldı! Gerçek verileriniz güvenle yedeklendi.');
+    App.UI.showToast(tt('demo.toastEntered'));
     return true;
   }
 
@@ -372,7 +405,7 @@
     }
 
     syncDemoBanner();
-    App.UI.showToast('Demo Modu kapatıldı, gerçek verilerinize dönüldü.');
+    App.UI.showToast(tt('demo.toastExited'));
   }
 
   function syncDemoBanner() {
@@ -409,6 +442,22 @@
       return App.Features.OnboardingWizard.maybeAutoOpen();
     }
     return false;
+  }
+
+  if (App.I18n && App.I18n.subscribe) {
+    App.I18n.subscribe(() => {
+      if (isDemoMode()) {
+        const cur = App.Store.getState();
+        const fresh = buildRichDemoState();
+        // Kullanıcının Demo içinde seçtiği para birimi, tema ve odak görünümünü koru
+        fresh.currency = cur.currency;
+        fresh.theme = cur.theme;
+        fresh.themeId = cur.themeId;
+        fresh.focusView = cur.focusView;
+        App.Store.replaceStateDirect(fresh);
+        syncDemoBanner();
+      }
+    });
   }
 
   App.Features = App.Features || {};

@@ -5,6 +5,7 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
   const PIN_STORAGE_KEY = 'maas_akisi_pin_lock_v1';
   const MAX_FAILS = 5;
   const LOCKOUT_MS = 30 * 1000;
@@ -185,7 +186,7 @@
 
   async function setPin(pin, timeoutMin) {
     if (!isValidPinFormat(pin)) {
-      return { ok: false, error: 'PIN tam olarak 4 rakamdan oluşmalıdır.' };
+      return { ok: false, error: tt('pin.errFourDigits') };
     }
     const salt = generateSaltHex();
     const res = await hashPin(String(pin), salt);
@@ -239,8 +240,8 @@
       return {
         ok: false,
         error: check.lockedOut
-          ? `Çok fazla deneme — ${check.waitSec} sn bekleyin.`
-          : `Mevcut PIN hatalı (${check.attemptsLeft} deneme kaldı).`,
+          ? tt('pin.errTooManyWait', { sec: check.waitSec })
+          : tt('pin.errWrongCurrent', { left: check.attemptsLeft }),
       };
     }
     clearConfig();
@@ -295,7 +296,10 @@
       const keys = overlayEl.querySelectorAll('[data-pin-key], #pin-key-back');
       if (remMs > 0) {
         const sec = Math.ceil(remMs / 1000);
-        if (errEl) errEl.textContent = `Çok fazla hatalı deneme. ${sec} sn sonra tekrar dene.`;
+        if (errEl) {
+          errEl.dataset.lockout = '1';
+          errEl.textContent = tt('pin.lockoutCountdown', { sec });
+        }
         keys.forEach((k) => {
           k.disabled = true;
         });
@@ -307,7 +311,10 @@
           clearInterval(lockoutTimerId);
           lockoutTimerId = null;
         }
-        if (errEl && errEl.textContent.includes('sn sonra')) errEl.textContent = '';
+        if (errEl && errEl.dataset.lockout === '1') {
+          errEl.textContent = '';
+          delete errEl.dataset.lockout;
+        }
       }
     };
     tick();
@@ -321,16 +328,16 @@
     const res = await verifyPinRaw(pin);
     if (res.ok) {
       removeOverlay();
-      if (App.UI && App.UI.showToast) App.UI.showToast('Kilit açıldı.');
+      if (App.UI && App.UI.showToast) App.UI.showToast(tt('pin.unlockedToast'));
       return { ok: true };
     }
     enteredDigits = '';
     updateDotsUi();
     if (res.lockedOut) {
-      triggerShake(`Çok fazla hatalı deneme. ${res.waitSec} sn bekle.`);
+      triggerShake(tt('pin.errLockedOut', { sec: res.waitSec }));
       syncLockoutCountdown();
     } else {
-      triggerShake(`Hatalı PIN (${res.attemptsLeft} deneme kaldı)`);
+      triggerShake(tt('pin.errWrongPin', { left: res.attemptsLeft }));
     }
     return res;
   }
@@ -366,19 +373,20 @@
     locked = true;
     enteredDigits = '';
 
+    const esc = App.Utils && App.Utils.escapeHtml ? App.Utils.escapeHtml : (s) => String(s);
     overlayEl = document.createElement('div');
     overlayEl.id = 'pin-lock-overlay';
     overlayEl.className = 'pin-lock-overlay';
     overlayEl.setAttribute('role', 'dialog');
     overlayEl.setAttribute('aria-modal', 'true');
-    overlayEl.setAttribute('aria-label', 'Denkva PIN Kilit Ekranı');
+    overlayEl.setAttribute('aria-label', tt('pin.screenAria'));
     overlayEl.innerHTML = `
       <div class="pin-lock-card">
         <div class="pin-lock-ico" aria-hidden="true">🔒</div>
-        <h2 class="pin-lock-title">Denkva Kilitli</h2>
-        <p class="pin-lock-sub">Devam etmek için 4 haneli PIN kodunu gir</p>
+        <h2 class="pin-lock-title">${esc(tt('pin.lockedTitle'))}</h2>
+        <p class="pin-lock-sub">${esc(tt('pin.lockedSub'))}</p>
 
-        <div class="pin-dots" aria-label="Girilen rakam sayısı">
+        <div class="pin-dots" aria-label="${esc(tt('pin.dotsAria'))}">
           <span class="pin-dot"></span>
           <span class="pin-dot"></span>
           <span class="pin-dot"></span>
@@ -387,30 +395,30 @@
 
         <div id="pin-lock-error" class="pin-lock-error" role="alert"></div>
 
-        <div class="pin-keypad" role="group" aria-label="Sayı tuş takımı">
+        <div class="pin-keypad" role="group" aria-label="${esc(tt('pin.keypadAria'))}">
           ${[1, 2, 3, 4, 5, 6, 7, 8, 9]
             .map((n) => `<button type="button" class="pin-key" data-pin-key="${n}">${n}</button>`)
             .join('')}
           <span class="pin-key-spacer" aria-hidden="true"></span>
           <button type="button" class="pin-key" data-pin-key="0">0</button>
-          <button type="button" id="pin-key-back" class="pin-key pin-key-aux" aria-label="Sil">⌫</button>
+          <button type="button" id="pin-key-back" class="pin-key pin-key-aux" aria-label="${esc(tt('pin.backspaceAria'))}">⌫</button>
         </div>
 
         <button type="button" id="pin-forgot-btn" class="tag-reset-btn pin-forgot-btn">
-          PIN'i Unuttum (Yerel Veriyi Sıfırla)
+          ${esc(tt('pin.forgotBtn'))}
         </button>
 
         <div id="pin-forgot-panel" class="pin-forgot-panel hidden">
           <p class="pin-forgot-warn">
-            <strong>Dikkat:</strong> PIN yalnızca bu cihazda tutulduğu için kurtarılamaz. Kilitten çıkmak cihazdaki <strong>tüm yerel verileri kalıcı olarak sıfırlar</strong>.
+            ${tt('pin.forgotWarnHtml')}
           </p>
           <label class="pin-forgot-check">
             <input type="checkbox" id="pin-forgot-confirm-chk" />
-            <span>Yerel verilerimin kalıcı olarak silineceğini anlıyorum.</span>
+            <span>${esc(tt('pin.forgotConfirmLabel'))}</span>
           </label>
           <div class="pin-forgot-actions">
-            <button type="button" id="pin-forgot-cancel" class="btn btn-secondary btn-sm">Vazgeç</button>
-            <button type="button" id="pin-forgot-wipe" class="btn btn-danger-soft btn-sm" disabled>Verileri Sıfırla ve Aç</button>
+            <button type="button" id="pin-forgot-cancel" class="btn btn-secondary btn-sm">${esc(tt('pin.cancelBtn'))}</button>
+            <button type="button" id="pin-forgot-wipe" class="btn btn-danger-soft btn-sm" disabled>${esc(tt('pin.forgotWipeBtn'))}</button>
           </div>
         </div>
       </div>
@@ -450,7 +458,7 @@
         App.Store.resetAllData();
       }
       if (App.UI && App.UI.showToast) {
-        App.UI.showToast('Yerel veriler ve PIN kilidi sıfırlandı.');
+        App.UI.showToast(tt('pin.wipedToast'));
       }
     });
 
@@ -515,20 +523,21 @@
 
   function openPinSettingsModal() {
     const cfg = getConfig();
+    const esc = App.Utils && App.Utils.escapeHtml ? App.Utils.escapeHtml : (s) => String(s);
     const html = cfg.enabled
       ? `
         <div class="form-grid" style="gap:12px;">
           <div class="pin-status-banner">
-            <span>🔒 <strong>PIN Kilidi Aktif</strong></span>
-            <span class="sub-badge">${cfg.timeoutMin > 0 ? cfg.timeoutMin + ' dk hareketsizlik' : 'Yalnızca açılışta'}</span>
+            <span>🔒 <strong>${esc(tt('pin.statusActive'))}</strong></span>
+            <span class="sub-badge">${esc(cfg.timeoutMin > 0 ? tt('pin.timeoutShortMin', { min: cfg.timeoutMin }) : tt('pin.timeoutOnStart'))}</span>
           </div>
 
           <div class="field">
-            <label for="pin-timeout-sel">Otomatik Kilitleme Süresi</label>
+            <label for="pin-timeout-sel">${esc(tt('pin.autoLockDurationLabel'))}</label>
             <select id="pin-timeout-sel" class="select">
-              <option value="0" ${cfg.timeoutMin === 0 ? 'selected' : ''}>Yalnızca açılışta</option>
-              <option value="5" ${cfg.timeoutMin === 5 ? 'selected' : ''}>5 dakika hareketsizlikte</option>
-              <option value="15" ${cfg.timeoutMin === 15 ? 'selected' : ''}>15 dakika hareketsizlikte</option>
+              <option value="0" ${cfg.timeoutMin === 0 ? 'selected' : ''}>${esc(tt('pin.timeoutOnStart'))}</option>
+              <option value="5" ${cfg.timeoutMin === 5 ? 'selected' : ''}>${esc(tt('pin.timeout5m'))}</option>
+              <option value="15" ${cfg.timeoutMin === 15 ? 'selected' : ''}>${esc(tt('pin.timeout15m'))}</option>
             </select>
           </div>
 
@@ -536,13 +545,13 @@
 
           <form id="pin-disable-form" class="form-grid" style="gap:8px;">
             <div class="field">
-              <label for="pin-cur-input">PIN'i Kaldırmak İçin Mevcut PIN (4 rakam)</label>
+              <label for="pin-cur-input">${esc(tt('pin.currentPinToRemoveLabel'))}</label>
               <input id="pin-cur-input" class="input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required />
             </div>
             <div id="pin-set-err" class="pin-lock-error" style="text-align:left;"></div>
             <div class="modal-actions" style="justify-content:space-between; margin-top:4px;">
-              <button type="button" id="pin-lock-now-btn" class="btn btn-secondary btn-sm">🔒 Şimdi Kilitle</button>
-              <button type="submit" class="btn btn-danger-soft btn-sm">PIN Kilidini Kaldır</button>
+              <button type="button" id="pin-lock-now-btn" class="btn btn-secondary btn-sm">${esc(tt('pin.lockNowBtn'))}</button>
+              <button type="submit" class="btn btn-danger-soft btn-sm">${esc(tt('pin.removePinBtn'))}</button>
             </div>
           </form>
         </div>
@@ -550,40 +559,40 @@
       : `
         <form id="pin-enable-form" class="form-grid" style="gap:12px;">
           <div class="pin-warn-box">
-            PIN yalnızca bu cihazda tutulur, unutulursa yerel veriler sıfırlanarak kilitten çıkılabilir; yedek almayı unutma.
+            ${esc(tt('pin.setupWarn'))}
           </div>
           <div class="form-grid cols-2">
             <div class="field">
-              <label for="pin-new-1">4 Haneli PIN</label>
-              <input id="pin-new-1" class="input" type="password" inputmode="numeric" maxlength="4" placeholder="Örn: 2580" required />
+              <label for="pin-new-1">${esc(tt('pin.newPinLabel'))}</label>
+              <input id="pin-new-1" class="input" type="password" inputmode="numeric" maxlength="4" placeholder="${esc(tt('pin.newPinPlaceholder'))}" required />
             </div>
             <div class="field">
-              <label for="pin-new-2">PIN Tekrar</label>
-              <input id="pin-new-2" class="input" type="password" inputmode="numeric" maxlength="4" placeholder="Tekrar gir" required />
+              <label for="pin-new-2">${esc(tt('pin.confirmPinLabel'))}</label>
+              <input id="pin-new-2" class="input" type="password" inputmode="numeric" maxlength="4" placeholder="${esc(tt('pin.confirmPinPlaceholder'))}" required />
             </div>
           </div>
           <div class="field">
-            <label for="pin-timeout-sel">Otomatik Kilitleme</label>
+            <label for="pin-timeout-sel">${esc(tt('pin.autoLockLabel'))}</label>
             <select id="pin-timeout-sel" class="select">
-              <option value="0" selected>Yalnızca açılışta</option>
-              <option value="5">5 dakika hareketsizlikte</option>
-              <option value="15">15 dakika hareketsizlikte</option>
+              <option value="0" selected>${esc(tt('pin.timeoutOnStart'))}</option>
+              <option value="5">${esc(tt('pin.timeout5m'))}</option>
+              <option value="15">${esc(tt('pin.timeout15m'))}</option>
             </select>
           </div>
           <div id="pin-set-err" class="pin-lock-error" style="text-align:left;"></div>
           <div class="modal-actions" style="justify-content:space-between; margin-top:4px;">
-            <button type="button" id="pin-cancel-btn" class="btn btn-secondary">İptal</button>
-            <button type="submit" class="btn btn-primary">🔒 PIN Kilidini Aç</button>
+            <button type="button" id="pin-cancel-btn" class="btn btn-secondary">${esc(tt('common.cancel'))}</button>
+            <button type="submit" class="btn btn-primary">${esc(tt('pin.enablePinBtn'))}</button>
           </div>
         </form>
       `;
 
-    App.UI.openModal('Yerel PIN Kilidi', html, (root, close) => {
+    App.UI.openModal(tt('pin.modalTitle'), html, (root, close) => {
       if (cfg.enabled) {
         const timeoutSel = root.querySelector('#pin-timeout-sel');
         timeoutSel.addEventListener('change', () => {
           setTimeoutMinutes(parseInt(timeoutSel.value, 10) || 0);
-          App.UI.showToast('Kilitleme süresi güncellendi.');
+          App.UI.showToast(tt('pin.timeoutUpdatedToast'));
         });
         root.querySelector('#pin-lock-now-btn').addEventListener('click', () => {
           close();
@@ -598,7 +607,7 @@
             errEl.textContent = res.error;
             return;
           }
-          App.UI.showToast('Yerel PIN kilidi kaldırıldı.');
+          App.UI.showToast(tt('pin.removedToast'));
           close();
         });
       } else {
@@ -610,11 +619,11 @@
           const p2 = root.querySelector('#pin-new-2').value.trim();
           const tMin = parseInt(root.querySelector('#pin-timeout-sel').value, 10) || 0;
           if (!isValidPinFormat(p1)) {
-            errEl.textContent = 'PIN tam olarak 4 rakamdan oluşmalıdır.';
+            errEl.textContent = tt('pin.errFourDigits');
             return;
           }
           if (p1 !== p2) {
-            errEl.textContent = 'Girilen iki PIN birbiriyle eşleşmiyor.';
+            errEl.textContent = tt('pin.errMismatch');
             return;
           }
           const res = await setPin(p1, tMin);
@@ -622,7 +631,7 @@
             errEl.textContent = res.error;
             return;
           }
-          App.UI.showToast('Yerel PIN kilidi etkinleştirildi.');
+          App.UI.showToast(tt('pin.enabledToast'));
           close();
         });
       }

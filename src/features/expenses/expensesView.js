@@ -30,6 +30,11 @@
     } = snap;
     const { escapeHtml, formatMoney, formatDateTr } = App.Utils;
     const { renderIcon } = App.Icons;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+    const trSuf = App.I18n && App.I18n.trNumberSuffix ? App.I18n.trNumberSuffix : () => "'i";
+    const intlLoc = App.I18n ? App.I18n.getIntlLocale() : 'tr-TR';
+    const catLabel = (c) => (App.I18n ? App.I18n.translateCategoryName(c) : c ? c.name : '');
+    const tagLabel = (tg) => (App.I18n ? App.I18n.translateTagName(tg) : tg ? tg.name : '');
 
     const totalIncomeTry = incomeTotals.totalTry;
     const receivedIncomeTry = incomeTotals.receivedTry;
@@ -41,7 +46,7 @@
     const focusView = state.focusView || 'overview';
 
     // Otomatik sistem saati & dönem bitimine kalan gün sayacı
-    const todayLiveLabel = new Intl.DateTimeFormat('tr-TR', {
+    const todayLiveLabel = new Intl.DateTimeFormat(intlLoc, {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
@@ -49,8 +54,8 @@
     }).format(new Date());
     const cycleCountdownLabel =
       health.cycle.daysLeft === 0
-        ? 'Bugün yeni dönem!'
-        : `Dönemin bitmesine ${health.cycle.daysLeft} gün var`;
+        ? tt('focus.paydayToday')
+        : tt('focus.cycleEndsIn', { days: health.cycle.daysLeft });
 
     const liveDateStripHtml = `
       <div class="live-date-strip">
@@ -66,8 +71,8 @@
             <div class="dip-radar-head">
               <div>
                 <h3 class="card-title" style="font-size:0.95rem;">
-                  ${renderIcon('activity', 16)} Nakit Dip Noktası Radarı
-                  <span class="health-pill ${dip.status}">${dip.isNegative ? 'Kritik Dip' : dip.isLow ? 'Daralma' : 'Güvenli'}</span>
+                  ${renderIcon('activity', 16)} ${escapeHtml(tt('today.dipRadarTitle'))}
+                  <span class="health-pill ${dip.status}">${escapeHtml(dip.isNegative ? tt('today.dipCritical') : dip.isLow ? tt('today.dipTight') : tt('today.dipSafe'))}</span>
                 </h3>
                 <p class="card-subtitle">${escapeHtml(dip.dateLabel)} ${escapeHtml(dip.weekdayLabel)} · ${escapeHtml(dip.triggerTitle)}</p>
               </div>
@@ -81,18 +86,18 @@
 
     const focusSwitcherHtml = `
       ${liveDateStripHtml}
-      <div class="focus-bar" role="tablist" aria-label="Odak görünümü">
+      <div class="focus-bar" role="tablist" aria-label="${escapeHtml(tt('today.focusViewAria'))}">
         <button type="button" class="focus-pill ${focusView === 'overview' ? 'active' : ''}" data-focus-view="overview">
-          Genel Akış
+          ${escapeHtml(tt('focus.overview'))}
         </button>
         <button type="button" class="focus-pill ${focusView === 'today' ? 'active' : ''}" data-focus-view="today">
-          Bugün & Yaklaşanlar
+          ${escapeHtml(tt('focus.today'))}
         </button>
         <button type="button" class="focus-pill ${focusView === 'plan' ? 'active' : ''}" data-focus-view="plan">
-          Tampon & Plan
+          ${escapeHtml(tt('focus.plan'))}
         </button>
         <button type="button" class="focus-pill ${focusView === 'assets' ? 'active' : ''}" data-focus-view="assets">
-          Varlık & Kartlar
+          ${escapeHtml(tt('focus.assets'))}
         </button>
       </div>
     `;
@@ -100,9 +105,9 @@
     const estFlowHtml =
       estimatedFlow && estimatedFlow.hasNoEntryToday && receivedIncomeTry > 0
         ? `<div class="estimated-flow-bar">
-            <span class="est-badge">Tahmini</span>
+            <span class="est-badge">${escapeHtml(tt('overview.estimatedBadge'))}</span>
             <span>
-              ${escapeHtml(estimatedFlow.noteText)} · Dönem sonu tahmini:
+              ${escapeHtml(estimatedFlow.noteText)} · ${escapeHtml(tt('overview.estEndLabel'))}
               <strong style="color:${estimatedFlow.estimatedPeriodEndTry < 0 ? 'var(--danger)' : 'var(--text-primary)'};">
                 ${formatMoney(estimatedFlow.estimatedPeriodEndTry, state)}
               </strong>
@@ -118,9 +123,9 @@
       const gap = timeline.cashGapWarning;
 
       const horizonToggleHtml = `
-        <div class="horizon-toggle-bar" role="tablist" aria-label="Zaman ufku">
-          <button type="button" class="horizon-pill ${todayHorizonMode === '30d' ? 'active' : ''}" data-horizon="30d">30 Gün</button>
-          <button type="button" class="horizon-pill ${todayHorizonMode === '12m' ? 'active' : ''}" data-horizon="12m">12 Ay</button>
+        <div class="horizon-toggle-bar" role="tablist" aria-label="${escapeHtml(tt('today.horizonAria'))}">
+          <button type="button" class="horizon-pill ${todayHorizonMode === '30d' ? 'active' : ''}" data-horizon="30d">${escapeHtml(tt('today.horizon30d'))}</button>
+          <button type="button" class="horizon-pill ${todayHorizonMode === '12m' ? 'active' : ''}" data-horizon="12m">${escapeHtml(tt('today.horizon12m'))}</button>
         </div>
       `;
 
@@ -128,8 +133,8 @@
         ${focusSwitcherHtml}
         ${estFlowHtml}
         <div class="hero-real-strip" style="margin:0 0 12px; justify-content:space-between; align-items:center;">
-          <span>Günlük Limit: <strong>${formatMoney(dailySafeLimitTry, state)}</strong> · Fiili Nakit: <strong>${formatMoney(cashOnHandTry, state)}</strong></span>
-          <button type="button" id="today-go-plan-focus" class="tag-reset-btn">Tampon & Plan ›</button>
+          <span>${escapeHtml(tt('today.dailyLimit'))} <strong>${formatMoney(dailySafeLimitTry, state)}</strong> · ${escapeHtml(tt('today.cashOnHand'))} <strong>${formatMoney(cashOnHandTry, state)}</strong></span>
+          <button type="button" id="today-go-plan-focus" class="tag-reset-btn">${escapeHtml(tt('focus.plan'))} ›</button>
         </div>
         ${horizonToggleHtml}
         ${todayHorizonMode === '12m' ? '<section id="today-life-timeline-mount" class="card"></section>' : dipRadarCardHtml}
@@ -140,10 +145,10 @@
                 <div class="cash-gap-alert compact" style="margin:0;">
                   <div class="cash-gap-flex">
                     <div>
-                      <strong>Nakit Sıkışması Riski:</strong>
-                      <span><strong>${escapeHtml(gap.riskDateLabel)}</strong> (${escapeHtml(gap.triggerTitle)}) tarihinde <strong>${formatMoney(gap.shortfallTry, state)}</strong> açık oluşabilir.</span>
+                      <strong>${escapeHtml(tt('today.cashGapRisk'))}</strong>
+                      <span>${tt('today.cashGapBodyHtml', { date: escapeHtml(gap.riskDateLabel), title: escapeHtml(gap.triggerTitle), amount: formatMoney(gap.shortfallTry, state) })}</span>
                     </div>
-                    <button type="button" id="today-open-prio" class="btn btn-secondary btn-sm">Öncelik Sırasını Yönet</button>
+                    <button type="button" id="today-open-prio" class="btn btn-secondary btn-sm">${escapeHtml(tt('today.managePriority'))}</button>
                   </div>
                 </div>
               </section>`
@@ -153,8 +158,8 @@
         <section class="card">
           <div class="card-header" style="margin-bottom:10px;">
             <div>
-              <h2 class="card-title">${renderIcon('calendar', 18)} Mini Takvim</h2>
-              <p class="card-subtitle">Gelir, ödeme ve geciken günleri görmek için herhangi bir güne dokunun</p>
+              <h2 class="card-title">${renderIcon('calendar', 18)} ${escapeHtml(tt('today.miniCalTitle'))}</h2>
+              <p class="card-subtitle">${escapeHtml(tt('today.miniCalSub'))}</p>
             </div>
           </div>
           <div id="today-mini-cal-mount"></div>
@@ -163,25 +168,31 @@
         <section class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">${renderIcon('calendar', 18)} Önümüzdeki 14 Gün</h2>
-              <p class="card-subtitle">Yaklaşan gelir girişleri, abonelikler ve sabit ödemeler</p>
+              <h2 class="card-title">${renderIcon('calendar', 18)} ${escapeHtml(tt('today.next14Title'))}</h2>
+              <p class="card-subtitle">${escapeHtml(tt('today.next14Sub'))}</p>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" id="today-export-ics" class="btn btn-secondary btn-sm" title="Yaklaşan ödemeleri telefon takvimine aktar (.ics)">
-                📅 Takvime Aktar (.ics)
+              <button type="button" id="today-export-ics" class="btn btn-secondary btn-sm" title="${escapeHtml(tt('today.exportIcsTitle'))}">
+                📅 ${escapeHtml(tt('today.exportIcsBtn'))}
               </button>
               <button type="button" id="today-add-exp" class="btn btn-primary btn-sm">
-                ${renderIcon('plus', 15)} Gider Ekle
+                ${renderIcon('plus', 15)} ${escapeHtml(tt('overview.addExpenseBtn'))}
               </button>
             </div>
           </div>
           ${
             upcoming14.length === 0
-              ? `<div class="empty-state"><strong>Önümüzdeki 14 günde planlı hareket yok</strong><p>Gelir veya abonelik eklediğinizde burada kronolojik olarak görünür.</p></div>`
+              ? `<div class="empty-state"><strong>${escapeHtml(tt('today.next14EmptyTitle'))}</strong><p>${escapeHtml(tt('today.next14EmptyDesc'))}</p></div>`
               : `<div class="timeline-list">
                   ${upcoming14
                     .map((ev) => {
                       const isInc = ev.type === 'income';
+                      const dayMeta =
+                        ev.daysLeft === 0
+                          ? tt('common.today')
+                          : ev.daysLeft === 1
+                          ? tt('today.tomorrow')
+                          : tt('today.inDays', { days: ev.daysLeft });
                       return `
                         <div class="timeline-row ${isInc ? 'inflow' : 'outflow'}">
                           <div class="timeline-date-col">
@@ -191,7 +202,7 @@
                           <div class="timeline-dot ${isInc ? 'in' : 'out'}"></div>
                           <div class="timeline-body">
                             <div class="item-title">${escapeHtml(ev.title)}</div>
-                            <div class="item-meta">${ev.daysLeft === 0 ? 'Bugün' : ev.daysLeft === 1 ? 'Yarın' : ev.daysLeft + ' gün sonra'}</div>
+                            <div class="item-meta">${escapeHtml(dayMeta)}</div>
                           </div>
                           <div class="timeline-amount ${isInc ? 'income' : 'expense'}">
                             ${isInc ? '+' : '-'}${formatMoney(ev.amountTry, state)}
@@ -209,8 +220,8 @@
             ? `<section class="card">
                 <div class="card-header">
                   <div>
-                    <h2 class="card-title">Sıradaki (Bekleyen) Harcamalar</h2>
-                    <p class="card-subtitle">Ödediğinizde tek tıkla "Ödendi" yapabilirsiniz</p>
+                    <h2 class="card-title">${escapeHtml(tt('today.upcomingExpTitle'))}</h2>
+                    <p class="card-subtitle">${escapeHtml(tt('today.upcomingExpSub'))}</p>
                   </div>
                 </div>
                 <div class="list-stack">
@@ -219,10 +230,10 @@
                       <div class="list-item">
                         <div>
                           <div class="item-title">${escapeHtml(exp.title)}</div>
-                          <div class="item-meta">${escapeHtml(App.Store.getCategoryById(exp.categoryId).name)} · ${escapeHtml(formatDateTr(exp.date))}</div>
+                          <div class="item-meta">${escapeHtml(catLabel(App.Store.getCategoryById(exp.categoryId)))} · ${escapeHtml(formatDateTr(exp.date))}</div>
                         </div>
                         <div class="list-item-right">
-                          <button type="button" class="status-toggle-pill sm expected" data-action="toggle-exp-status" data-id="${exp.id}">⏳ Sıradaki</button>
+                          <button type="button" class="status-toggle-pill sm expected" data-action="toggle-exp-status" data-id="${exp.id}">⏳ ${escapeHtml(tt('common.upcoming'))}</button>
                           <strong class="item-amount expense">-${formatMoney(exp.amountTry, state)}</strong>
                         </div>
                       </div>
@@ -262,9 +273,9 @@
           if (App.CalendarExport && App.CalendarExport.exportUpcomingPaymentsIcs) {
             const res = App.CalendarExport.exportUpcomingPaymentsIcs();
             if (res && res.ok) {
-              App.UI.showToast(`📅 ${res.count} yaklaşan ödeme takvim dosyası (.ics) olarak indirildi.`);
+              App.UI.showToast(tt('today.icsDownloaded', { count: res.count }));
             } else {
-              App.UI.showToast((res && res.error) || 'Aktarılacak yaklaşan ödeme bulunamadı.');
+              App.UI.showToast((res && res.error) || tt('today.icsEmpty'));
             }
           }
         });
@@ -283,8 +294,8 @@
           ? `<section class="card">
               <div class="card-header">
                 <div>
-                  <h2 class="card-title">Önceki Dönemden Hatırlatmalar</h2>
-                  <p class="card-subtitle">Kapatılan dönem karnelerinizden otomatik çıkarılan kısa notlar</p>
+                  <h2 class="card-title">${escapeHtml(tt('planTab.memoryTitle'))}</h2>
+                  <p class="card-subtitle">${escapeHtml(tt('planTab.memorySub'))}</p>
                 </div>
               </div>
               <div class="memory-hints-list">
@@ -305,24 +316,24 @@
             ? `<section class="card">
                 <div class="card-header">
                   <div>
-                    <h2 class="card-title">${renderIcon('activity', 18)} Dönem Sonu Projeksiyonu</h2>
-                    <p class="card-subtitle">Mevcut harcama hızınızla sonraki maaşa kadar durumunuz</p>
+                    <h2 class="card-title">${renderIcon('activity', 18)} ${escapeHtml(tt('planTab.projTitle'))}</h2>
+                    <p class="card-subtitle">${escapeHtml(tt('planTab.projSub'))}</p>
                   </div>
-                  <button type="button" id="focus-go-plans" class="btn btn-secondary btn-sm">Plan Modellerine Git</button>
+                  <button type="button" id="focus-go-plans" class="btn btn-secondary btn-sm">${escapeHtml(tt('planTab.goPlans'))}</button>
                 </div>
                 <div class="proj-stats-row">
                   <div class="proj-stat">
-                    <span class="item-meta">Günlük Harcama Hızı</span>
-                    <strong>${formatMoney(projection.dailyBurnTry, state)}/gün</strong>
+                    <span class="item-meta">${escapeHtml(tt('planTab.dailyBurn'))}</span>
+                    <strong>${formatMoney(projection.dailyBurnTry, state)}${escapeHtml(tt('common.perDay'))}</strong>
                   </div>
                   <div class="proj-stat">
-                    <span class="item-meta">Dayanma Durumu</span>
+                    <span class="item-meta">${escapeHtml(tt('planTab.runwayLabel'))}</span>
                     <strong style="color:${projection.willRunOutEarly ? 'var(--danger)' : 'var(--success)'};">
-                      ${projection.willRunOutEarly ? projection.daysCanLast + ' gün' : 'Maaş gününe yeter'}
+                      ${escapeHtml(projection.willRunOutEarly ? tt('planTab.daysCount', { days: projection.daysCanLast }) : tt('planTab.lastsToPayday'))}
                     </strong>
                   </div>
                   <div class="proj-stat">
-                    <span class="item-meta">Tahmini Dönem Sonu</span>
+                    <span class="item-meta">${escapeHtml(tt('planTab.estPeriodEnd'))}</span>
                     <strong style="color:${projection.projectedEndBalanceTry < 0 ? 'var(--danger)' : 'var(--success)'};">
                       ${formatMoney(projection.projectedEndBalanceTry, state)}
                     </strong>
@@ -373,21 +384,15 @@
     const memoryBannerHtml =
       memoryHints.length > 0
         ? `<div class="memory-inline-note">
-            <strong>Dönem Hafızası:</strong> ${escapeHtml(memoryHints[0].text)}
+            <strong>${escapeHtml(tt('overview.periodMemory'))}</strong> ${escapeHtml(memoryHints[0].text)}
           </div>`
         : '';
 
     const nextInPillText = nextIn
       ? nextIn.daysLeft === 0
-        ? `Bugün: ${formatMoney(nextIn.amountTry, state)} (${nextIn.title})`
-        : `Sıradaki: ${nextIn.daysLeft} gün · ${formatMoney(nextIn.amountTry, state)}`
-      : `Ayın ${state.payday}'i · Maaş Günü`;
-
-    const expenseParts = [`${state.expenses.length} harcama`];
-    const activeSubsTry = App.Store.getActiveSubscriptionsTry();
-    const activeInstTry = App.Store.getActiveInstallmentsTry();
-    if (activeSubsTry > 0) expenseParts.push(`${formatMoney(activeSubsTry, state)} abonelik`);
-    if (activeInstTry > 0) expenseParts.push(`${formatMoney(activeInstTry, state)} sabit/taksit`);
+        ? tt('overview.todayPill', { amount: formatMoney(nextIn.amountTry, state), title: nextIn.title })
+        : tt('overview.nextIncomePill', { days: nextIn.daysLeft, amount: formatMoney(nextIn.amountTry, state) })
+      : tt('overview.paydayPill', { day: state.payday });
 
     // Eğer seçili filtre kategorisi silindiyse sıfırla
     if (
@@ -398,7 +403,7 @@
     }
 
     function computeFilteredExpenses() {
-      const nq = activeSearchQuery.trim().toLocaleLowerCase('tr-TR');
+      const nq = activeSearchQuery.trim().toLocaleLowerCase(intlLoc);
       const list = state.expenses
         .filter((exp) => {
           const catOk = activeCategoryFilter === 'ALL' || exp.categoryId === activeCategoryFilter;
@@ -407,7 +412,7 @@
           if (!catOk || !tagOk || !statusOk) return false;
           if (!nq) return true;
           const cat = App.Store.getCategoryById(exp.categoryId);
-          const hay = `${exp.title || ''} ${exp.note || ''} ${cat ? cat.name : ''}`.toLocaleLowerCase('tr-TR');
+          const hay = `${exp.title || ''} ${exp.note || ''} ${cat ? catLabel(cat) : ''} ${cat ? cat.name : ''}`.toLocaleLowerCase(intlLoc);
           return hay.includes(nq);
         })
         .slice()
@@ -448,18 +453,18 @@
       tagBreakdownList.length > 0
         ? `<div class="tag-summary-box">
             <div class="tag-summary-head">
-              <span>Etiket Dağılımı</span>
+              <span>${escapeHtml(tt('overview.tagBreakdown'))}</span>
               ${
                 activeTagFilter !== 'ALL'
-                  ? '<button type="button" class="tag-reset-btn" data-tag-filter="ALL">Filtreyi Temizle</button>'
-                  : '<span class="hint-text">Filtrelemek için etikete dokunun</span>'
+                  ? `<button type="button" class="tag-reset-btn" data-tag-filter="ALL">${escapeHtml(tt('overview.clearFilters'))}</button>`
+                  : `<span class="hint-text">${escapeHtml(tt('overview.tagFilterHint'))}</span>`
               }
             </div>
             <div class="tag-summary-bar">
               ${tagBreakdownList
                 .map(
                   (t) =>
-                    `<span style="width:${t.pct}%; background:${escapeHtml(t.color)};" title="${escapeHtml(t.name)} %${t.pct}"></span>`
+                    `<span style="width:${t.pct}%; background:${escapeHtml(t.color)};" title="${escapeHtml(tagLabel(t))} ${t.pct}%"></span>`
                 )
                 .join('')}
             </div>
@@ -469,8 +474,8 @@
                   (t) => `
                 <button type="button" class="tag-stat-pill ${activeTagFilter === t.id ? 'active' : ''}" data-tag-filter="${t.id}">
                   <span class="chip-dot" style="background:${escapeHtml(t.color)};"></span>
-                  <span>${escapeHtml(t.name)}</span>
-                  <strong>%${t.pct}</strong>
+                  <span>${escapeHtml(tagLabel(t))}</span>
+                  <strong>${t.pct}%</strong>
                   <span class="item-meta">(${formatMoney(t.amountTry, state)})</span>
                 </button>
               `
@@ -493,36 +498,38 @@
         ? `<details class="cat-limits-strip ${catLimits.exceededCount > 0 ? 'has-exceeded' : catLimits.warningCount > 0 ? 'has-warning' : ''}" ${catLimits.exceededCount > 0 || catLimits.warningCount > 0 ? 'open' : ''}>
             <summary class="cat-limits-summary">
               <span class="cat-limits-summary-left">
-                <strong>🎯 Dijital Zarflar</strong>
-                <span class="sub-badge">${catLimits.count} limit</span>
+                <strong>${renderIcon('target', 14)} ${escapeHtml(tt('overview.digitalEnvelopes'))}</strong>
+                <span class="sub-badge">${escapeHtml(tt('overview.limitCount', { count: catLimits.count }))}</span>
                 ${
                   catLimits.exceededCount > 0
-                    ? `<span class="cat-limit-badge exceeded">${catLimits.exceededCount} aşıldı</span>`
+                    ? `<span class="cat-limit-badge exceeded">${escapeHtml(tt('overview.limitExceededBadge', { count: catLimits.exceededCount }))}</span>`
                     : ''
                 }
                 ${
                   catLimits.warningCount > 0
-                    ? `<span class="cat-limit-badge warning">${catLimits.warningCount} sınıra yakın</span>`
+                    ? `<span class="cat-limit-badge warning">${escapeHtml(tt('overview.limitWarnBadge', { count: catLimits.warningCount }))}</span>`
                     : ''
                 }
               </span>
-              <span class="plan-guide-chevron">Detay ▾</span>
+              <span class="plan-guide-chevron">${escapeHtml(tt('overview.detailsToggle'))} ▾</span>
             </summary>
             <div class="cat-limits-list">
               ${catLimits.items
                 .map((lim) => {
+                  const limCat = App.Store.getCategoryById(lim.categoryId);
+                  const limName = limCat ? catLabel(limCat) : lim.name;
                   const statusLabel =
                     lim.status === 'exceeded'
-                      ? `Limit aşıldı · +${formatMoney(lim.overTry, state)}`
+                      ? tt('overview.limitExceededLine', { over: formatMoney(lim.overTry, state) })
                       : lim.status === 'warning'
-                      ? `Limitin %${lim.pct}'indesin · ${lim.monthDaysLeft} gün kaldı`
-                      : `Kalan: ${formatMoney(lim.remainingTry, state)} · %${lim.pct}`;
+                      ? tt('overview.limitWarnLine', { pct: lim.pct, suf: trSuf(lim.pct, 'loc') + 'sin', days: lim.monthDaysLeft })
+                      : tt('overview.limitOkLine', { rem: formatMoney(lim.remainingTry, state), pct: lim.pct });
                   return `
-                    <button type="button" class="cat-limit-row status-${lim.status}" data-limit-cat-filter="${lim.categoryId}" title="Bu kategoriye göre filtrele">
+                    <button type="button" class="cat-limit-row status-${lim.status}" data-limit-cat-filter="${lim.categoryId}">
                       <div class="cat-limit-row-top">
                         <span class="cat-limit-name">
                           <span class="chip-dot" style="background:${escapeHtml(lim.color)};"></span>
-                          <strong>${escapeHtml(lim.name)}</strong>
+                          <strong>${escapeHtml(limName)}</strong>
                         </span>
                         <span class="cat-limit-nums">
                           ${formatMoney(lim.spentTry, state)} / ${formatMoney(lim.limitTry, state)}
@@ -552,46 +559,46 @@
                 id="exp-search-input"
                 class="input exp-search-input"
                 type="search"
-                placeholder="Gider ara (ad, kategori, not)..."
+                placeholder="${escapeHtml(tt('overview.searchPlaceholder'))}"
                 value="${escapeHtml(activeSearchQuery)}"
                 autocomplete="off"
               />
             </div>
-            <select id="exp-cat-filter-sel" class="select exp-cat-select" aria-label="Kategori filtresi">
-              <option value="ALL" ${activeCategoryFilter === 'ALL' ? 'selected' : ''}>Tüm Kategoriler</option>
+            <select id="exp-cat-filter-sel" class="select exp-cat-select" aria-label="${escapeHtml(tt('overview.allCategories'))}">
+              <option value="ALL" ${activeCategoryFilter === 'ALL' ? 'selected' : ''}>${escapeHtml(tt('overview.allCategories'))}</option>
               ${state.categories
                 .map(
                   (c) =>
-                    `<option value="${c.id}" ${activeCategoryFilter === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+                    `<option value="${c.id}" ${activeCategoryFilter === c.id ? 'selected' : ''}>${escapeHtml(catLabel(c))}</option>`
                 )
                 .join('')}
             </select>
-            <button type="button" id="open-cat-limits-btn" class="btn btn-secondary btn-sm exp-limits-btn" title="Kategori bazlı aylık limitleri düzenle">
-              🎯 Limitler${catLimits && catLimits.count > 0 ? ` (${catLimits.count})` : ''}
+            <button type="button" id="open-cat-limits-btn" class="btn btn-secondary btn-sm exp-limits-btn">
+              ${renderIcon('target', 14)} ${escapeHtml(tt('overview.limitsBtn'))}${catLimits && catLimits.count > 0 ? ` (${catLimits.count})` : ''}
             </button>
           </div>
           <div class="filter-chips">
             <button type="button" class="chip ${!hasActiveExpFilter ? 'active' : ''}" data-exp-quick="ALL">
-              Tümü (${state.expenses.length})
+              ${escapeHtml(tt('common.all'))} (${state.expenses.length})
             </button>
             <button type="button" class="chip ${activeStatusFilter === 'upcoming' ? 'active' : ''}" data-exp-status="upcoming">
-              Sıradaki (${upcomingCount})
+              ${escapeHtml(tt('common.upcoming'))} (${upcomingCount})
             </button>
             <button type="button" class="chip ${activeTagFilter === 'tag_keyfi' ? 'active' : ''}" data-tag-filter="tag_keyfi">
-              Keyfi${keyfiLaborTxt ? ` · ${escapeHtml(keyfiLaborTxt)}` : ''}
+              ${escapeHtml(tt('categories.tags.tag_keyfi'))}${keyfiLaborTxt ? ` · ${escapeHtml(keyfiLaborTxt)}` : ''}
             </button>
             <button type="button" class="chip ${activeTagFilter === 'tag_zorunlu' ? 'active' : ''}" data-tag-filter="tag_zorunlu">
-              Zorunlu
+              ${escapeHtml(tt('categories.tags.tag_zorunlu'))}
             </button>
             <button type="button" class="chip ${activeTagFilter === 'tag_planli' ? 'active' : ''}" data-tag-filter="tag_planli">
-              Planlı
+              ${escapeHtml(tt('categories.tags.tag_planli'))}
             </button>
           </div>
           <div id="exp-filter-summary-slot">${
             hasActiveExpFilter
               ? `<div class="exp-filter-summary">
-                  <span><strong>${filteredExpenses.length}</strong> kayıt gösteriliyor · Filtre toplamı: <strong>${formatMoney(filteredSumTry, state)}</strong></span>
-                  <button type="button" id="exp-filter-clear-btn" class="tag-reset-btn">Temizle</button>
+                  <span>${escapeHtml(tt('overview.showingFiltered', { count: filteredExpenses.length, sum: formatMoney(filteredSumTry, state) }))}</span>
+                  <button type="button" id="exp-filter-clear-btn" class="tag-reset-btn">${escapeHtml(tt('overview.filterClear'))}</button>
                 </div>`
               : ''
           }</div>
@@ -605,17 +612,17 @@
         return isFiltered
           ? App.UI.renderEmptyState({
               iconName: 'search',
-              title: 'Aramanla eşleşen gider bulunamadı',
-              desc: 'Farklı bir kelime deneyebilir veya aktif filtreleri temizleyebilirsin.',
-              actionLabel: 'Filtreleri Temizle',
+              title: tt('overview.noFilterTitle'),
+              desc: tt('overview.noFilterDesc'),
+              actionLabel: tt('overview.clearFilters'),
               actionAttr: 'data-exp-clear-inline="1"',
             })
           : App.UI.renderEmptyState({
               iconName: 'plus',
-              title: 'Henüz harcama eklenmedi',
-              desc: 'İlk harcamanı ekleyerek bütçe temponu ve günlük limitini canlı izleyebilirsin.',
+              title: tt('overview.noExpensesTitle'),
+              desc: tt('overview.noExpensesDesc'),
               actionId: 'empty-add-exp-btn',
-              actionLabel: '+ İlk Gideri Ekle',
+              actionLabel: tt('overview.addFirstExpense'),
               actionClass: 'btn-primary',
             });
       }
@@ -625,24 +632,23 @@
                 const cat = App.Store.getCategoryById(exp.categoryId);
                 const tag = App.Store.getTagById(exp.tagId);
                 const linkedAcc = exp.accountId && App.Store.getAccountById ? App.Store.getAccountById(exp.accountId) : null;
-                const accIconMap = { bank: '🏦', cash: '💵', investment: '📈', credit_card: '💳' };
                 const accBadgeHtml = linkedAcc
-                  ? `<span class="exp-account-pill" title="Bağlı hesap / kart">${accIconMap[linkedAcc.type] || '🏦'} ${escapeHtml(linkedAcc.name)}</span>`
+                  ? `<span class="exp-account-pill">${renderIcon('credit-card', 11)} ${escapeHtml(linkedAcc.name)}</span>`
                   : '';
                 const hikeInfo = priceHikes && priceHikes.byExpId ? priceHikes.byExpId[exp.id] : null;
                 const hikeBadgeHtml = hikeInfo
-                  ? `<span class="price-hike-badge" title="Önceki dönem (${escapeHtml(hikeInfo.comparedLabel || '')}) tutarına göre artış">📈 +%${hikeInfo.pct} zam (önceki: ${formatMoney(hikeInfo.previousAmountTry, state)})</span>`
+                  ? `<span class="price-hike-badge">${renderIcon('alert-triangle', 11)} ${escapeHtml(tt('overview.hikeBadge', { pct: hikeInfo.pct, prev: formatMoney(hikeInfo.previousAmountTry, state) }))}</span>`
                   : '';
                 const isOverdueExp = exp.status === 'upcoming' && exp.date && exp.date < App.Utils.getTodayIso();
                 const recurringBadgeHtml = exp.isRecurring
-                  ? '<span class="exp-account-pill" title="Her dönem tekrarlanır (Devir Sihirbazı ile taşınır)">🔁 Her dönem</span>'
+                  ? `<span class="exp-account-pill">${renderIcon('repeat', 11)} ${escapeHtml(tt('overview.recurringBadge'))}</span>`
                   : '';
                 const instBadgeHtml =
                   exp.installmentCount > 1 && exp.installmentNumber > 0
-                    ? `<span class="exp-inst-pill" title="Kredi kartı taksitli harcama (${exp.installmentNumber}/${exp.installmentCount})">💳 ${exp.installmentNumber}/${exp.installmentCount} Taksit</span>`
+                    ? `<span class="exp-inst-pill">${renderIcon('credit-card', 11)} ${escapeHtml(tt('overview.installmentBadge', { cur: exp.installmentNumber, total: exp.installmentCount }))}</span>`
                     : '';
                 const tagPillHtml = tag
-                  ? `<span class="exp-tag-pill" style="background:${escapeHtml(tag.color)}20; color:${escapeHtml(tag.color)};">${escapeHtml(tag.name)}</span>`
+                  ? `<span class="exp-tag-pill" style="background:${escapeHtml(tag.color)}20; color:${escapeHtml(tag.color)};">${escapeHtml(tagLabel(tag))}</span>`
                   : '';
                 return `
                   <div class="list-item">
@@ -653,7 +659,7 @@
                       <div style="min-width:0;">
                         <div class="item-title">
                           ${escapeHtml(exp.title)}
-                          <span class="row-date-badge ${isOverdueExp ? 'overdue' : ''}">${escapeHtml(formatDateTr(exp.date))}${isOverdueExp ? ' · Gecikti' : ''}</span>
+                          <span class="row-date-badge ${isOverdueExp ? 'overdue' : ''}">${escapeHtml(formatDateTr(exp.date))}${isOverdueExp ? ' · ' + escapeHtml(tt('overview.overdue')) : ''}</span>
                           ${tagPillHtml}
                           ${instBadgeHtml}
                           ${recurringBadgeHtml}
@@ -661,7 +667,7 @@
                           ${hikeBadgeHtml}
                         </div>
                         <div class="item-meta">
-                          ${escapeHtml(cat.name)}${exp.note ? ' · ' + escapeHtml(exp.note) : ''}
+                          ${escapeHtml(catLabel(cat))}${exp.note ? ' · ' + escapeHtml(exp.note) : ''}
                         </div>
                       </div>
                     </div>
@@ -671,9 +677,8 @@
                         class="status-toggle-pill sm ${exp.status === 'upcoming' ? 'expected' : 'received'}"
                         data-action="toggle-exp-status"
                         data-id="${exp.id}"
-                        title="Durumu değiştir (Ödendi / Sıradaki)"
                       >
-                        ${exp.status === 'upcoming' ? '⏳ Sıradaki' : '✓ Ödendi'}
+                        ${exp.status === 'upcoming' ? escapeHtml(tt('common.upcoming')) : '✓ ' + escapeHtml(tt('common.paid'))}
                       </button>
                       <div class="exp-amount-col">
                         <span class="item-amount expense">-${formatMoney(exp.amountTry, state)}</span>
@@ -683,10 +688,10 @@
                             : ''
                         }
                       </div>
-                      <button type="button" class="btn-icon-sm" data-action="edit-exp" data-id="${exp.id}" title="Düzenle">
+                      <button type="button" class="btn-icon-sm" data-action="edit-exp" data-id="${exp.id}" title="${escapeHtml(tt('common.edit'))}">
                         ${renderIcon('edit', 16)}
                       </button>
-                      <button type="button" class="btn-icon-sm danger" data-action="delete-exp" data-id="${exp.id}" title="Sil">
+                      <button type="button" class="btn-icon-sm danger" data-action="delete-exp" data-id="${exp.id}" title="${escapeHtml(tt('common.delete'))}">
                         ${renderIcon('trash', 16)}
                       </button>
                     </div>
@@ -699,7 +704,7 @@
             hiddenCount > 0
               ? `<div style="text-align:center; margin-top:12px;">
                   <button type="button" id="load-more-expenses-btn" class="btn btn-secondary btn-sm">
-                    Daha Fazla Göster (+30 · kalan ${hiddenCount} kayıt)
+                    ${escapeHtml(tt('overview.showMore', { count: hiddenCount }))}
                   </button>
                 </div>`
               : ''
@@ -710,7 +715,7 @@
 
     const paceMarkerHtml =
       totalIncomeTry > 0 && health.cycleProgressPct > 0
-        ? `<div class="pace-marker" style="left:${health.cycleProgressPct}%;" title="Maaş döneminin %${health.cycleProgressPct}'i geçti">
+        ? `<div class="pace-marker" style="left:${health.cycleProgressPct}%;" title="${escapeHtml(tt('today.paceMarkerTitle', { pct: health.cycleProgressPct }))}">
             <span class="pace-marker-dot"></span>
           </div>`
         : '';
@@ -725,29 +730,35 @@
       ? `<section class="card onboarding-card">
           <div class="card-header" style="margin-bottom:10px;">
             <div>
-              <h2 class="card-title">${renderIcon('sparkles', 18)} Denkva'ya Hoş Geldin — Hızlı Başla</h2>
-              <p class="card-subtitle">Kendi gelirini hemen girebilir veya 1 tıkla gerçekçi bir taslak seçip tüm grafikleri anında deneyebilirsin.</p>
+              <h2 class="card-title">${renderIcon('sparkles', 18)} ${escapeHtml(tt('overview.welcomeTitle'))}</h2>
+              <p class="card-subtitle">${escapeHtml(tt('overview.welcomeSub'))}</p>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" id="onb-wizard-start-btn" class="btn btn-primary btn-sm">✨ Kurulum Sihirbazı</button>
-              <button type="button" id="onb-manual-btn" class="btn btn-secondary btn-sm">Kendi Gelirimi Gireyim</button>
+              <button type="button" id="onb-wizard-start-btn" class="btn btn-primary btn-sm">${renderIcon('sparkles', 14)} ${escapeHtml(tt('overview.startWizard'))}</button>
+              <button type="button" id="onb-manual-btn" class="btn btn-secondary btn-sm">${escapeHtml(tt('overview.enterOwnIncome'))}</button>
             </div>
           </div>
           <div class="profiles-grid">
             ${(App.Defaults.LIFE_PROFILES || [])
               .map(
-                (p) => `
+                (p) => {
+                  const pNameKey = 'today.profile_' + p.id + '_name';
+                  const pTagKey = 'today.profile_' + p.id + '_tagline';
+                  const pName = tt(pNameKey) !== pNameKey ? tt(pNameKey) : p.name;
+                  const pTag = tt(pTagKey) !== pTagKey ? tt(pTagKey) : p.tagline;
+                  return `
               <div class="profile-card">
                 <div class="profile-card-head">
                   <span class="profile-dot" style="background:${escapeHtml(p.color)};"></span>
-                  <strong>${escapeHtml(p.name)}</strong>
+                  <strong>${escapeHtml(pName)}</strong>
                 </div>
-                <p class="profile-tagline">${escapeHtml(p.tagline)}</p>
+                <p class="profile-tagline">${escapeHtml(pTag)}</p>
                 <button type="button" class="btn btn-secondary btn-sm" style="width:100%; margin-top:auto;" data-quick-start="${p.id}">
-                  Tek Tıkla Dene
+                  ${escapeHtml(tt('overview.tryOneClick'))}
                 </button>
               </div>
-            `
+            `;
+                }
               )
               .join('')}
           </div>
@@ -760,39 +771,39 @@
       ? formatMoney(nextOutflow.amountTry, state)
       : hasUpcomingBills
       ? formatMoney(payBreak.upcomingTry, state)
-      : 'Yok';
+      : tt('common.none');
     const nextBillSub = nextOutflow
       ? `${nextOutflow.title} · ${nextOutflow.dateLabel}`
       : hasUpcomingBills
-      ? 'Sıradaki ödemeler toplamı'
-      : 'Yaklaşan ödeme görünmüyor';
+      ? tt('overview.qNextBillTotal')
+      : tt('overview.qNextBillNone');
 
     // Eyleme dönük Nakit Sıkışması Uyarısı
     const gap = timeline.cashGapWarning;
     const canCoverFromBuffer = gap && bufferBal > 0 ? Math.min(gap.shortfallTry, bufferBal) : 0;
     const gapActionAdvice = gap
       ? canCoverFromBuffer > 0
-        ? `<strong>${formatMoney(canCoverFromBuffer, state)}</strong> kadarını Tampon'dan çekebilir veya esnek bir kalemi erteleyebilirsin.`
-        : `Öncelik sırasından esnek bir kalemi erteleyebilir veya bütçeyi dengeleyebilirsin.`
+        ? tt('today.gapAdviceBufferHtml', { amount: formatMoney(canCoverFromBuffer, state) })
+        : escapeHtml(tt('today.gapAdviceFlex'))
       : '';
 
     const heroGapHtml = gap
       ? `<div class="cash-gap-alert compact" style="margin-top:10px;">
           <div class="cash-gap-flex">
             <div>
-              <strong>Öneri — Nakit Sıkışması:</strong>
+              <strong>${escapeHtml(tt('today.gapHeading'))}</strong>
               <span>
-                <strong>${escapeHtml(gap.riskDateLabel)}</strong> tarihindeki <strong>${escapeHtml(gap.triggerTitle)}</strong> için elde <strong>${formatMoney(gap.shortfallTry, state)}</strong> eksik kalıyor; ${gapActionAdvice}
+                ${tt('today.gapSummaryHtml', { date: escapeHtml(gap.riskDateLabel), title: escapeHtml(gap.triggerTitle), amount: formatMoney(gap.shortfallTry, state) })} ${gapActionAdvice}
               </span>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               ${
                 canCoverFromBuffer > 0
-                  ? `<button type="button" id="hero-draw-buffer-btn" class="btn btn-primary btn-sm">Tampondan ${formatMoney(canCoverFromBuffer, state)} Çek</button>`
+                  ? `<button type="button" id="hero-draw-buffer-btn" class="btn btn-primary btn-sm">${escapeHtml(tt('today.drawFromBufferBtn', { amount: formatMoney(canCoverFromBuffer, state) }))}</button>`
                   : ''
               }
               <button type="button" id="hero-open-priority-btn" class="btn btn-secondary btn-sm">
-                Öncelik Sırasını Yönet
+                ${escapeHtml(tt('today.managePriority'))}
               </button>
             </div>
           </div>
@@ -802,8 +813,8 @@
     const dueNoticeHtml =
       dueIncomes.length > 0
         ? `<div class="due-income-mini" id="hero-due-notice">
-            <span><strong>${escapeHtml(dueIncomes[0].title)}</strong> (${formatMoney(dueIncomes[0].amountTry, state)}) günü geldi — henüz "Bekleniyor" görünüyor.</span>
-            <button type="button" class="btn btn-secondary btn-sm" id="go-due-income-btn">Kontrol Et</button>
+            <span>${tt('today.dueIncomeHtml', { title: escapeHtml(dueIncomes[0].title), amount: formatMoney(dueIncomes[0].amountTry, state) })}</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="go-due-income-btn">${escapeHtml(tt('today.checkBtn'))}</button>
           </div>`
         : '';
 
@@ -815,9 +826,9 @@
       ? `<div class="backup-guard-strip" role="status">
           <span class="backup-guard-text">💾 ${escapeHtml(smartBackupGuard.message)}</span>
           <div class="backup-guard-actions">
-            <button type="button" id="ov-bkp-vault-btn" class="btn btn-primary btn-sm">🔒 Şifreli Yedek (.denkva)</button>
-            <button type="button" id="ov-bkp-json-btn" class="btn btn-secondary btn-sm">JSON İndir</button>
-            <button type="button" id="ov-bkp-snooze-btn" class="tag-reset-btn">7 Gün Ertele</button>
+            <button type="button" id="ov-bkp-vault-btn" class="btn btn-primary btn-sm">🔒 ${escapeHtml(tt('today.encryptedBackupBtn'))}</button>
+            <button type="button" id="ov-bkp-json-btn" class="btn btn-secondary btn-sm">${escapeHtml(tt('today.downloadJsonBtn'))}</button>
+            <button type="button" id="ov-bkp-snooze-btn" class="tag-reset-btn">${escapeHtml(tt('today.snooze7dBtn'))}</button>
           </div>
         </div>`
       : '';
@@ -830,11 +841,11 @@
       <section class="hero-budget-card status-${health.level}">
         <div class="hero-top-row">
           <div class="hero-status-group">
-            <span class="hero-kicker">Anlık Durum</span>
+            <span class="hero-kicker">${escapeHtml(tt('overview.liveStatus'))}</span>
             <span class="health-pill ${health.level}">${escapeHtml(health.badge)}</span>
           </div>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <button type="button" id="go-income-btn" class="hero-payday-pill" title="Gelir ve nakit takvimini aç">
+            <button type="button" id="go-income-btn" class="hero-payday-pill">
               ${renderIcon('calendar', 14)}
               <span>${escapeHtml(nextInPillText)}</span>
             </button>
@@ -844,15 +855,15 @@
         <!-- 3 Temel Soru Tek Bakışta -->
         <div class="hero-three-questions">
           <div class="hero-balance-box primary">
-            <span class="hero-balance-label">Şu an cebimde ne var?</span>
+            <span class="hero-balance-label">${escapeHtml(tt('overview.qCashOnHand'))}</span>
             <strong class="hero-balance-num" style="${cashOnHandTry < 0 ? 'color:var(--danger);' : ''}">
               ${formatMoney(cashOnHandTry, state)}
             </strong>
-            <span class="hero-balance-sub">Alınan gelir − ödenenler</span>
+            <span class="hero-balance-sub">${escapeHtml(tt('overview.qCashSub'))}</span>
           </div>
 
           <div class="hero-balance-box secondary">
-            <span class="hero-balance-label">Sıradaki ödeme ne?</span>
+            <span class="hero-balance-label">${escapeHtml(tt('overview.qNextBill'))}</span>
             <strong class="hero-balance-num" style="${nextOutflow || hasUpcomingBills ? 'color:var(--warning);' : ''}">
               ${escapeHtml(nextBillMain)}
             </strong>
@@ -860,12 +871,12 @@
           </div>
 
           <div class="hero-balance-box flex-box">
-            <span class="hero-balance-label">Ne kadar esneyebilirim?</span>
+            <span class="hero-balance-label">${escapeHtml(tt('overview.qFlex'))}</span>
             <strong class="hero-balance-num" style="${freeAfterUpcomingTry < 0 ? 'color:var(--danger);' : 'color:var(--success);'}">
               ${formatMoney(freeAfterUpcomingTry, state)}
             </strong>
             <span class="hero-balance-sub">
-              Günlük: ${formatMoney(dailySafeLimitTry, state)}/gün${hasExpected ? ' · Bekl: +' + formatMoney(expectedIncomeTry, state) : ''}
+              ${escapeHtml(tt('overview.qFlexDaily', { amount: formatMoney(dailySafeLimitTry, state) }))}${hasExpected ? ' · ' + escapeHtml(tt('overview.qFlexExpected', { amount: formatMoney(expectedIncomeTry, state) })) : ''}
             </span>
           </div>
         </div>
@@ -873,34 +884,34 @@
         ${
           bufferBal > 0 || hasExpected
             ? `<div class="hero-real-strip">
-                ${hasExpected ? `<span>Beklenenler Dahil Tahmini: <strong>${formatMoney(projectedRemainingTry, state)}</strong></span>` : ''}
-                ${bufferBal > 0 ? `<span>Tampon Kavanozu: <strong style="color:#0d9488;">${formatMoney(bufferBal, state)}</strong></span>` : ''}
+                ${hasExpected ? `<span>${escapeHtml(tt('overview.projectedWithExpected'))}: <strong>${formatMoney(projectedRemainingTry, state)}</strong></span>` : ''}
+                ${bufferBal > 0 ? `<span>${escapeHtml(tt('overview.bufferJar'))}: <strong style="color:#0d9488;">${formatMoney(bufferBal, state)}</strong></span>` : ''}
               </div>`
             : ''
         }
 
         <div class="hero-stats-strip">
           <button type="button" id="hero-income-stat" class="hero-stat-box">
-            <span class="hero-stat-label">${hasExpected ? 'Alınan / Toplam Gelir' : 'Toplam Gelir'}</span>
+            <span class="hero-stat-label">${escapeHtml(hasExpected ? tt('overview.receivedTotalIncome') : tt('overview.totalIncome'))}</span>
             <strong class="hero-stat-val income">${formatMoney(receivedIncomeTry, state)}</strong>
             ${
               hasExpected
-                ? `<span class="hero-stat-sub">Toplam: ${formatMoney(totalIncomeTry, state)}</span>`
+                ? `<span class="hero-stat-sub">${escapeHtml(tt('overview.totalIncome'))}: ${formatMoney(totalIncomeTry, state)}</span>`
                 : ''
             }
           </button>
           <div class="hero-stat-divider"></div>
           <div class="hero-stat-box">
-            <span class="hero-stat-label">Ödenen / Sıradaki Gider</span>
+            <span class="hero-stat-label">${escapeHtml(tt('overview.paidUpcomingExpense'))}</span>
             <strong class="hero-stat-val expense">${formatMoney(totalExpensesTry, state)}</strong>
-            <span class="hero-stat-sub">Ödenen: ${formatMoney(payBreak.paidTry, state)} · Sıradaki: ${formatMoney(payBreak.upcomingTry, state)}</span>
+            <span class="hero-stat-sub">${escapeHtml(tt('overview.paidLabel'))}: ${formatMoney(payBreak.paidTry, state)} · ${escapeHtml(tt('overview.upcomingLabel'))}: ${formatMoney(payBreak.upcomingTry, state)}</span>
           </div>
         </div>
 
         <div class="hero-pace-block">
           <div class="hero-pace-labels">
-            <span>Harcama: <strong>%${health.rawSpendPct || 0}</strong></span>
-            <span>Dönem İlerlemesi: <strong>%${health.cycleProgressPct}</strong></span>
+            <span>${escapeHtml(tt('overview.spendLabel'))}: <strong>${health.rawSpendPct || 0}%</strong></span>
+            <span>${escapeHtml(tt('overview.cycleProgress'))}: <strong>${health.cycleProgressPct}%</strong></span>
           </div>
           <div class="pace-track">
             <div class="pace-fill status-${health.level}" style="width:${health.spendPct}%;"></div>
@@ -925,18 +936,18 @@
       <section class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">${renderIcon('wallet', 18)} Giderler & Harcamalar</h2>
-            <p class="card-subtitle">Tüm değişiklikler cihazınıza otomatik kaydedilir.</p>
+            <h2 class="card-title">${renderIcon('wallet', 18)} ${escapeHtml(tt('overview.expensesTitle'))}</h2>
+            <p class="card-subtitle">${escapeHtml(tt('overview.expensesSub'))}</p>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             ${
               state.expenses.length === 0
-                ? `<button type="button" id="open-cat-limits-btn" class="btn btn-secondary btn-sm">🎯 Limitler${catLimits && catLimits.count > 0 ? ` (${catLimits.count})` : ''}</button>`
+                ? `<button type="button" id="open-cat-limits-btn" class="btn btn-secondary btn-sm">${renderIcon('target', 14)} ${escapeHtml(tt('overview.limitsBtn'))}${catLimits && catLimits.count > 0 ? ` (${catLimits.count})` : ''}</button>`
                 : ''
             }
             <button type="button" id="add-expense-btn" class="btn btn-primary btn-sm">
               ${renderIcon('plus', 16)}
-              Gider Ekle
+              ${escapeHtml(tt('overview.addExpenseBtn'))}
             </button>
           </div>
         </div>
@@ -995,12 +1006,12 @@
         btn.addEventListener('click', () => {
           const removed = App.Store.deleteExpense(btn.dataset.id);
           if (!removed) return;
-          App.UI.showToast('Harcama silindi.', {
-            actionLabel: 'Geri Al',
+          App.UI.showToast(tt('overview.expenseDeleted'), {
+            actionLabel: tt('common.undo'),
             duration: 5000,
             onAction: () => {
               App.Store.restoreExpense(removed.item, removed.index);
-              App.UI.showToast('Harcama geri yüklendi.');
+              App.UI.showToast(tt('overview.expenseRestored'));
             },
           });
         });
@@ -1036,8 +1047,8 @@
       if (sumSlot) {
         sumSlot.innerHTML = res.active
           ? `<div class="exp-filter-summary">
-              <span><strong>${res.list.length}</strong> kayıt gösteriliyor · Filtre toplamı: <strong>${formatMoney(res.sumTry, state)}</strong></span>
-              <button type="button" id="exp-filter-clear-btn" class="tag-reset-btn">Temizle</button>
+              <span>${escapeHtml(tt('overview.showingFiltered', { count: res.list.length, sum: formatMoney(res.sumTry, state) }))}</span>
+              <button type="button" id="exp-filter-clear-btn" class="tag-reset-btn">${escapeHtml(tt('overview.filterClear'))}</button>
             </div>`
           : '';
         bindFilterSummaryActions();
@@ -1132,15 +1143,15 @@
     container.querySelectorAll('[data-quick-start]').forEach((btn) => {
       btn.addEventListener('click', () => {
         App.Store.applyLifeProfile(btn.dataset.quickStart, 'full_sample');
-        App.UI.showToast('Hazır başlangıç taslağı yüklendi! Dilediğiniz gibi düzenleyebilirsiniz.');
+        App.UI.showToast(tt('today.presetLoadedToast'));
       });
     });
 
     const drawBufBtn = container.querySelector('#hero-draw-buffer-btn');
     if (drawBufBtn && canCoverFromBuffer > 0) {
       drawBufBtn.addEventListener('click', () => {
-        App.Store.withdrawFromBuffer(canCoverFromBuffer, gap.triggerTitle + ' nakit desteği');
-        App.UI.showToast('Tampondan nakit desteği çekildi!');
+        App.Store.withdrawFromBuffer(canCoverFromBuffer, tt('today.bufferSupportNote', { title: gap.triggerTitle }));
+        App.UI.showToast(tt('today.bufferDrawnToast'));
       });
     }
 
@@ -1172,14 +1183,14 @@
     if (ovBkpJson) {
       ovBkpJson.addEventListener('click', () => {
         App.Backup.exportJson();
-        App.UI.showToast('JSON yedek dosyası indirildi.');
+        App.UI.showToast(tt('today.jsonBackupToast'));
       });
     }
     const ovBkpSnooze = container.querySelector('#ov-bkp-snooze-btn');
     if (ovBkpSnooze) {
       ovBkpSnooze.addEventListener('click', () => {
         App.Store.snoozeBackupReminder(7);
-        App.UI.showToast('Yedek hatırlatması 7 gün ertelendi.');
+        App.UI.showToast(tt('today.backupSnoozedToast'));
       });
     }
 
@@ -1211,7 +1222,12 @@
   function openExpenseModal(existingExpense) {
     const state = App.Store.getState();
     const isEdit = Boolean(existingExpense);
-    const currencyMeta = App.Defaults.CURRENCIES[state.currency];
+    const { escapeHtml } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+    const catLabel = (c) => (App.I18n ? App.I18n.translateCategoryName(c) : c ? c.name : '');
+    const tagLabel = (tg) => (App.I18n ? App.I18n.translateTagName(tg) : tg ? tg.name : '');
+    const currencyMeta = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
+    const currDisp = currencyMeta.code === 'TRY' ? tt('appShell.currTRY') : currencyMeta.label;
     const selectedCatId = existingExpense
       ? existingExpense.categoryId
       : state.categories[0].id;
@@ -1219,62 +1235,62 @@
     const catOptions = state.categories
       .map(
         (c) =>
-          `<option value="${c.id}" ${c.id === selectedCatId ? 'selected' : ''}>${App.Utils.escapeHtml(c.name)}</option>`
+          `<option value="${c.id}" ${c.id === selectedCatId ? 'selected' : ''}>${escapeHtml(catLabel(c))}</option>`
       )
       .join('');
 
     const selectedTagId = existingExpense ? existingExpense.tagId || '' : '';
     const tagOptions =
-      '<option value="">Etiket yok (İsteğe bağlı)</option>' +
+      `<option value="">${escapeHtml(tt('expModal.noTag'))}</option>` +
       (state.tags || [])
         .map(
           (t) =>
-            `<option value="${t.id}" ${t.id === selectedTagId ? 'selected' : ''}>${App.Utils.escapeHtml(t.name)}</option>`
+            `<option value="${t.id}" ${t.id === selectedTagId ? 'selected' : ''}>${escapeHtml(tagLabel(t))}</option>`
         )
         .join('');
 
     const selectedAccountId = existingExpense ? existingExpense.accountId || '' : '';
     const accIcons = { bank: '🏦', cash: '💵', investment: '📈', credit_card: '💳' };
     const accountOptions =
-      '<option value="">Belirtilmedi (Sadece bütçe kaydı)</option>' +
+      `<option value="">${escapeHtml(tt('expModal.noAccount'))}</option>` +
       (state.accounts || [])
         .map(
           (a) =>
-            `<option value="${a.id}" ${a.id === selectedAccountId ? 'selected' : ''}>${accIcons[a.type] || '🏦'} ${App.Utils.escapeHtml(a.name)}</option>`
+            `<option value="${a.id}" ${a.id === selectedAccountId ? 'selected' : ''}>${accIcons[a.type] || '🏦'} ${escapeHtml(a.name)}</option>`
         )
         .join('');
 
     const html = `
       <form id="expense-form" class="form-grid">
         <div class="field">
-          <label for="exp-title">Harcama Adı</label>
+          <label for="exp-title">${escapeHtml(tt('expModal.titleLabel'))}</label>
           <input
             id="exp-title"
             class="input"
             type="text"
-            placeholder="Örn: Market alışverişi, Elektrik faturası"
+            placeholder="${escapeHtml(tt('expModal.titlePlaceholder'))}"
             required
-            value="${existingExpense ? App.Utils.escapeHtml(existingExpense.title) : ''}"
+            value="${existingExpense ? escapeHtml(existingExpense.title) : ''}"
           />
         </div>
 
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="exp-amount">Tutar (${currencyMeta.label})</label>
+            <label for="exp-amount">${escapeHtml(tt('expModal.amountLabel', { curr: currDisp }))}</label>
             <input
               id="exp-amount"
               class="input"
               type="number"
               min="0.01"
               step="any"
-              placeholder="Örn: 750"
+              placeholder="${escapeHtml(tt('expModal.amountPlaceholder'))}"
               required
               value="${existingExpense ? App.Utils.formatInputNumber(existingExpense.amountTry, state) : ''}"
             />
             <span id="exp-amount-preview" class="hint-text" style="font-size:0.74rem; min-height:1em;"></span>
           </div>
           <div class="field">
-            <label for="exp-date">Tarih</label>
+            <label for="exp-date">${escapeHtml(tt('expModal.dateLabel'))}</label>
             <input
               id="exp-date"
               class="input"
@@ -1287,50 +1303,50 @@
 
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="exp-cat">Kategori</label>
+            <label for="exp-cat">${escapeHtml(tt('expModal.categoryLabel'))}</label>
             <select id="exp-cat" class="select">${catOptions}</select>
           </div>
           <div class="field">
-            <label for="exp-tag">Etiket (İsteğe bağlı)</label>
+            <label for="exp-tag">${escapeHtml(tt('expModal.tagLabel'))}</label>
             <select id="exp-tag" class="select">${tagOptions}</select>
           </div>
         </div>
 
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="exp-status">Ödeme Durumu</label>
+            <label for="exp-status">${escapeHtml(tt('expModal.statusLabel'))}</label>
             <select id="exp-status" class="select">
-              <option value="paid" ${!existingExpense || existingExpense.status !== 'upcoming' ? 'selected' : ''}>✓ Ödendi</option>
-              <option value="upcoming" ${existingExpense && existingExpense.status === 'upcoming' ? 'selected' : ''}>⏳ Sıradaki (Bekleyen)</option>
+              <option value="paid" ${!existingExpense || existingExpense.status !== 'upcoming' ? 'selected' : ''}>✓ ${escapeHtml(tt('common.paid'))}</option>
+              <option value="upcoming" ${existingExpense && existingExpense.status === 'upcoming' ? 'selected' : ''}>⏳ ${escapeHtml(tt('expModal.statusUpcoming'))}</option>
             </select>
           </div>
           <div class="field">
-            <label for="exp-priority">Öncelik</label>
+            <label for="exp-priority">${escapeHtml(tt('expModal.priorityLabel'))}</label>
             <select id="exp-priority" class="select">
-              <option value="critical" ${existingExpense && existingExpense.priority === 'critical' ? 'selected' : ''}>Kritik / Öncelikli</option>
-              <option value="flexible" ${!existingExpense || existingExpense.priority !== 'critical' ? 'selected' : ''}>Esnek / Ertelenebilir</option>
+              <option value="critical" ${existingExpense && existingExpense.priority === 'critical' ? 'selected' : ''}>${escapeHtml(tt('expModal.priorityCritical'))}</option>
+              <option value="flexible" ${!existingExpense || existingExpense.priority !== 'critical' ? 'selected' : ''}>${escapeHtml(tt('expModal.priorityFlexible'))}</option>
             </select>
           </div>
         </div>
 
         <div class="field">
-          <label for="exp-account">Hesap / Kart (İsteğe bağlı)</label>
+          <label for="exp-account">${escapeHtml(tt('expModal.accountLabel'))}</label>
           <select id="exp-account" class="select">${accountOptions}</select>
           <span class="hint-text" style="font-size:0.74rem;">
-            ${
+            ${escapeHtml(
               (state.accounts || []).length > 0
-                ? 'Banka/Nakit seçilirse bakiyeden düşer; Kredi Kartı seçilirse dönem borcuna eklenir.'
-                : 'Varlık & Kartlar alt sekmesinden hesap veya kredi kartı eklediğinizde burada seçebilirsiniz.'
-            }
+                ? tt('expModal.accountHintHas')
+                : tt('expModal.accountHintEmpty')
+            )}
           </span>
         </div>
 
         ${
           !isEdit
             ? `<div class="field hidden" id="exp-cc-inst-wrap">
-                <label>Taksit</label>
-                <div class="cc-inst-chips-row" role="group" aria-label="Taksit sayısı seçimi">
-                  <button type="button" class="cc-inst-chip active" data-inst-pick="1">Peşin</button>
+                <label>${escapeHtml(tt('expModal.installmentLabel'))}</label>
+                <div class="cc-inst-chips-row" role="group" aria-label="${escapeHtml(tt('expModal.installmentAria'))}">
+                  <button type="button" class="cc-inst-chip active" data-inst-pick="1">${escapeHtml(tt('expModal.installmentSingle'))}</button>
                   <button type="button" class="cc-inst-chip" data-inst-pick="2">2</button>
                   <button type="button" class="cc-inst-chip" data-inst-pick="3">3</button>
                   <button type="button" class="cc-inst-chip" data-inst-pick="6">6</button>
@@ -1343,42 +1359,42 @@
                     min="2"
                     max="36"
                     step="1"
-                    placeholder="Özel"
-                    aria-label="Özel taksit sayısı"
+                    placeholder="${escapeHtml(tt('expModal.installmentCustom'))}"
+                    aria-label="${escapeHtml(tt('expModal.installmentCustomAria'))}"
                   />
                 </div>
                 <input id="exp-cc-installments" type="hidden" value="1" />
                 <span id="exp-cc-inst-preview" class="cc-inst-preview">
-                  Tek çekim (peşin) — kart dönem borcuna tamamı eklenir.
+                  ${escapeHtml(tt('expModal.instPreviewSingle'))}
                 </span>
               </div>`
             : ''
         }
 
         <div class="field">
-          <label for="exp-new-tag">Veya Yeni Özel Etiket Oluştur</label>
+          <label for="exp-new-tag">${escapeHtml(tt('expModal.newTagLabel'))}</label>
           <input
             id="exp-new-tag"
             class="input"
             type="text"
-            placeholder="Örn: İş Gideri, Tatil, Hediye (boş bırakılabilir)"
+            placeholder="${escapeHtml(tt('expModal.newTagPlaceholder'))}"
           />
         </div>
 
         <div class="field">
-          <label for="exp-note">Not (İsteğe bağlı)</label>
+          <label for="exp-note">${escapeHtml(tt('expModal.noteLabel'))}</label>
           <input
             id="exp-note"
             class="input"
             type="text"
-            placeholder="Kısa bir not ekleyebilirsiniz"
-            value="${existingExpense ? App.Utils.escapeHtml(existingExpense.note || '') : ''}"
+            placeholder="${escapeHtml(tt('expModal.notePlaceholder'))}"
+            value="${existingExpense ? escapeHtml(existingExpense.note || '') : ''}"
           />
         </div>
 
         <label class="exp-opt-toggle-row">
           <input id="exp-is-recurring" type="checkbox" ${existingExpense && existingExpense.isRecurring ? 'checked' : ''} />
-          <span>🔁 <strong>Her dönem tekrarla</strong> <small class="hint-text">(Kira, aidat, fatura — Devir Sihirbazı yeni döneme "Sıradaki" taşır)</small></span>
+          <span>🔁 <strong>${escapeHtml(tt('expModal.recurringTitle'))}</strong> <small class="hint-text">${escapeHtml(tt('expModal.recurringHint'))}</small></span>
         </label>
 
         ${
@@ -1386,16 +1402,16 @@
             ? `<div class="exp-split-box">
                 <label class="exp-opt-toggle-row">
                   <input id="exp-split-toggle" type="checkbox" />
-                  <span>🤝 <strong>Ortak masraf</strong> <small class="hint-text">(Bir kısmını Alacaklarım listesine otomatik ekle)</small></span>
+                  <span>🤝 <strong>${escapeHtml(tt('expModal.splitTitle'))}</strong> <small class="hint-text">${escapeHtml(tt('expModal.splitHint'))}</small></span>
                 </label>
                 <div id="exp-split-fields" class="form-grid cols-2 hidden" style="margin-top:8px;">
                   <div class="field">
-                    <label for="exp-split-amount">Alacak Tutarı (${currencyMeta.label})</label>
-                    <input id="exp-split-amount" class="input" type="number" min="0.01" step="any" placeholder="Örn: 600" />
+                    <label for="exp-split-amount">${escapeHtml(tt('expModal.splitAmountLabel', { curr: currDisp }))}</label>
+                    <input id="exp-split-amount" class="input" type="number" min="0.01" step="any" placeholder="${escapeHtml(tt('expModal.splitAmountPlaceholder'))}" />
                   </div>
                   <div class="field">
-                    <label for="exp-split-who">Kişi / Açıklama</label>
-                    <input id="exp-split-who" class="input" type="text" placeholder="Örn: Mert — yemek payı" />
+                    <label for="exp-split-who">${escapeHtml(tt('expModal.splitWhoLabel'))}</label>
+                    <input id="exp-split-who" class="input" type="text" placeholder="${escapeHtml(tt('expModal.splitWhoPlaceholder'))}" />
                   </div>
                 </div>
               </div>`
@@ -1403,14 +1419,14 @@
         }
 
         <div class="modal-actions" style="justify-content:space-between;">
-          <button type="button" id="exp-cancel-btn" class="btn btn-secondary">İptal</button>
-          <button type="submit" class="btn btn-primary">${isEdit ? 'Güncelle' : 'Harcamayı Kaydet'}</button>
+          <button type="button" id="exp-cancel-btn" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(isEdit ? tt('common.update') : tt('expModal.submitAdd'))}</button>
         </div>
       </form>
     `;
 
     App.UI.openModal(
-      isEdit ? 'Harcamayı Düzenle' : 'Yeni Gider / Harcama Ekle',
+      isEdit ? tt('expModal.modalEdit') : tt('expModal.modalAdd'),
       html,
       (root, close) => {
         root.querySelector('#exp-cancel-btn').addEventListener('click', close);
@@ -1487,11 +1503,15 @@
               if (cnt > 1 && rawVal > 0) {
                 const totalTry = App.Utils.toTry(rawVal, state.currency, state.rates);
                 const monthlyTry = Math.round((totalTry / cnt) * 100) / 100;
-                instPrev.textContent = `${cnt} × ${App.Utils.formatMoney(monthlyTry, state, { unmasked: true })}/ay · Toplam ${App.Utils.formatMoney(totalTry, state, { unmasked: true })} kart limitinden bloke edilir.`;
+                instPrev.textContent = tt('expModal.instPreviewMulti', {
+                  count: cnt,
+                  monthly: App.Utils.formatMoney(monthlyTry, state, { unmasked: true }),
+                  total: App.Utils.formatMoney(totalTry, state, { unmasked: true }),
+                });
               } else if (cnt > 1) {
-                instPrev.textContent = `${cnt} taksit seçildi — tutar girildiğinde aylık ödeme ve limit blokesi burada görünür.`;
+                instPrev.textContent = tt('expModal.instPreviewNoAmt', { count: cnt });
               } else {
-                instPrev.textContent = 'Tek çekim (peşin) — kart dönem borcuna tamamı eklenir.';
+                instPrev.textContent = tt('expModal.instPreviewSingle');
               }
             }
           }
@@ -1553,7 +1573,7 @@
 
           if (isEdit) {
             App.Store.updateExpense(existingExpense.id, payload);
-            App.UI.showToast('Harcama güncellendi.');
+            App.UI.showToast(tt('expModal.updatedToast'));
           } else if (instCount > 1 && accountId && App.Store.addCreditCardInstallmentPurchase) {
             const res = App.Store.addCreditCardInstallmentPurchase({
               ...payload,
@@ -1561,41 +1581,44 @@
             });
             if (res) {
               App.UI.showToast(
-                `💳 ${res.count} taksit (${App.Utils.formatMoney(res.monthlyTry, App.Store.getState())}/ay) eklendi — limit blokesi güncellendi.`,
+                tt('expModal.instAddedToast', {
+                  count: res.count,
+                  monthly: App.Utils.formatMoney(res.monthlyTry, App.Store.getState()),
+                }),
                 {
-                  actionLabel: 'Geri Al',
+                  actionLabel: tt('common.undo'),
                   duration: 5000,
                   onAction: () => {
                     App.Store.undoCreditCardInstallmentPurchase(res.undo);
-                    App.UI.showToast('Taksitli harcama ve 1. taksit kaydı geri alındı.');
+                    App.UI.showToast(tt('expModal.instUndoneToast'));
                   },
                 }
               );
             } else {
               App.Store.addExpense(payload);
-              App.UI.showToast('Harcama eklendi.');
+              App.UI.showToast(tt('expModal.addedToast'));
             }
           } else {
             App.Store.addExpense(payload);
             const addedExp = (App.Store.getState().expenses || [])[0];
             if (splitOn && Number.isFinite(rawSplitAmt) && rawSplitAmt > 0 && App.Store.addReceivable) {
               const splitTry = App.Utils.toTry(rawSplitAmt, state.currency, state.rates);
-              const recTitle = splitWho || `${title.trim() || 'Ortak Masraf'} (Ortak pay)`;
+              const recTitle = splitWho || tt('expModal.sharedRecTitle', { title: title.trim() || tt('expModal.sharedExpenseDefault') });
               const addedRec = App.Store.addReceivable({ title: recTitle, amountTry: splitTry, expectedDate: '' });
               App.UI.showToast(
-                `Harcama eklendi · ${App.Utils.formatMoney(splitTry, App.Store.getState())} Alacaklarım'a işlendi.`,
+                tt('expModal.addedWithSplitToast', { amount: App.Utils.formatMoney(splitTry, App.Store.getState()) }),
                 {
-                  actionLabel: 'Geri Al',
+                  actionLabel: tt('common.undo'),
                   duration: 5000,
                   onAction: () => {
                     if (addedExp) App.Store.deleteExpense(addedExp.id);
                     if (addedRec) App.Store.deleteReceivable(addedRec.id);
-                    App.UI.showToast('Harcama ve alacak kaydı geri alındı.');
+                    App.UI.showToast(tt('expModal.splitUndoneToast'));
                   },
                 }
               );
             } else {
-              App.UI.showToast('Harcama eklendi.');
+              App.UI.showToast(tt('expModal.addedToast'));
             }
           }
           close();
@@ -1608,7 +1631,10 @@
     const state = App.Store.getState();
     const { escapeHtml, formatInputNumber, toTry } = App.Utils;
     const { renderIcon } = App.Icons;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+    const catLabel = (c) => (App.I18n ? App.I18n.translateCategoryName(c) : c ? c.name : '');
     const currencyMeta = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
+    const currDisp = currencyMeta.code === 'TRY' ? tt('appShell.currTRY') : currencyMeta.label;
     const limits = state.categoryLimits || {};
 
     const rowsHtml = (state.categories || [])
@@ -1618,7 +1644,7 @@
           <div class="cat-limit-modal-row">
             <div class="cat-limit-modal-info">
               <span class="cat-badge-icon sm" style="background:${escapeHtml(cat.color)};">${renderIcon(cat.icon, 14)}</span>
-              <span class="cat-limit-modal-name">${escapeHtml(cat.name)}</span>
+              <span class="cat-limit-modal-name">${escapeHtml(catLabel(cat))}</span>
             </div>
             <div class="cat-limit-modal-ctrl">
               <input
@@ -1627,10 +1653,10 @@
                 step="any"
                 class="input cat-limit-input"
                 data-limit-cat-id="${cat.id}"
-                placeholder="Limit yok"
+                placeholder="${escapeHtml(tt('limitsModal.noLimitPlaceholder'))}"
                 value="${limTry > 0 ? formatInputNumber(limTry, state) : ''}"
               />
-              <button type="button" class="btn-icon-sm cat-limit-clear-btn${limTry > 0 ? '' : ' is-empty'}" data-clear-limit="${cat.id}" title="Limiti kaldır" tabindex="${limTry > 0 ? '0' : '-1'}" aria-hidden="${limTry > 0 ? 'false' : 'true'}">
+              <button type="button" class="btn-icon-sm cat-limit-clear-btn${limTry > 0 ? '' : ' is-empty'}" data-clear-limit="${cat.id}" title="${escapeHtml(tt('limitsModal.clearTitle'))}" tabindex="${limTry > 0 ? '0' : '-1'}" aria-hidden="${limTry > 0 ? 'false' : 'true'}">
                 ${renderIcon('x', 14)}
               </button>
             </div>
@@ -1642,17 +1668,17 @@
     const html = `
       <form id="cat-limits-form" class="form-grid" style="gap:10px;">
         <p class="hint-text" style="margin:0;">
-          Yalnızca takip etmek istediğin kategorilere aylık limit (${escapeHtml(currencyMeta.label)}) yaz. Boş bırakılan kategorilerde ek uyarı veya çubuk gösterilmez.
+          ${escapeHtml(tt('limitsModal.hint', { curr: currDisp }))}
         </p>
         <div class="cat-limits-modal-list">${rowsHtml}</div>
         <div class="modal-actions" style="justify-content:space-between;">
-          <button type="button" id="cat-limits-cancel" class="btn btn-secondary">İptal</button>
-          <button type="submit" class="btn btn-primary">Limitleri Kaydet</button>
+          <button type="button" id="cat-limits-cancel" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(tt('limitsModal.saveBtn'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal('🎯 Kategori Limitleri (Dijital Zarf)', html, (root, close) => {
+    App.UI.openModal(`🎯 ${tt('limitsModal.modalTitle')}`, html, (root, close) => {
       root.querySelector('#cat-limits-cancel').addEventListener('click', close);
 
       function syncClearBtn(catId) {
@@ -1691,7 +1717,7 @@
         });
         App.Store.setCategoryLimitsMap(nextMap);
         const count = Object.keys(nextMap).length;
-        App.UI.showToast(count > 0 ? `${count} kategori limiti kaydedildi.` : 'Tüm kategori limitleri kaldırıldı.');
+        App.UI.showToast(count > 0 ? tt('limitsModal.savedToast', { count }) : tt('limitsModal.clearedToast'));
         close();
       });
     });

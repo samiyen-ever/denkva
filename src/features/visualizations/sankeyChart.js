@@ -6,6 +6,8 @@
 
   function renderSankey(container, state, breakdown, health) {
     const { escapeHtml, formatMoney } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+    const catLabel = (c) => (App.I18n ? App.I18n.translateCategoryName(c) : c ? c.name : '');
     const {
       receivedIncomeTry,
       expectedIncomeTry,
@@ -20,8 +22,8 @@
     if (receivedIncomeTry <= 0 && totalExpensesTry <= 0) {
       container.innerHTML = `
         <div class="empty-state">
-          <strong>${expectedIncomeTry > 0 ? 'Fiili akış için alınan gelir bekleniyor (Beklenen: ' + formatMoney(expectedIncomeTry, state) + ')' : 'Akış şeması için veri bekleniyor'}</strong>
-          <p>Geliriniz "Alındı" olarak işaretlendiğinde veya harcama eklediğinizde fiili para akışı burada oluşur.</p>
+          <strong>${escapeHtml(tt('viz.waitingData'))}${expectedIncomeTry > 0 ? ' (' + escapeHtml(formatMoney(expectedIncomeTry, state)) + ')' : ''}</strong>
+          <p>${escapeHtml(tt('viz.waitingDesc'))}</p>
         </div>
       `;
       return;
@@ -40,7 +42,7 @@
     if (overspendTry > 0) {
       leftNodes.push({
         id: 'overspend_node',
-        label: 'Bütçe Aşımı',
+        label: tt('viz.overspendNode'),
         amountTry: overspendTry,
         color: '#ef4444',
         isPending: false,
@@ -48,23 +50,24 @@
     }
 
     // Sağ düğümler (Kategoriler + Kalan Bütçe)
-    const rightNodes = categoryFlows.map((cat) => ({
-      id: cat.id,
-      label:
-        (cat.isPending ? '⏳ ' : '') +
-        (cat.alertLevel === 'danger' ? cat.name + ' !' : cat.name),
-      amountTry: cat.amountTry,
-      color: cat.alertLevel === 'danger' ? '#ef4444' : cat.color,
-      alertLevel: cat.alertLevel || 'normal',
-      isPending: Boolean(cat.isPending),
-    }));
+    const rightNodes = categoryFlows.map((cat) => {
+      const dispName = catLabel(cat);
+      return {
+        id: cat.id,
+        label: cat.alertLevel === 'danger' ? dispName + ' !' : dispName,
+        amountTry: cat.amountTry,
+        color: cat.alertLevel === 'danger' ? '#ef4444' : cat.color,
+        alertLevel: cat.alertLevel || 'normal',
+        isPending: Boolean(cat.isPending),
+      };
+    });
 
     if (remainingTry > 0) {
       const remColor =
         h.level === 'danger' ? '#ef4444' : h.level === 'warning' ? '#f59e0b' : '#10b981';
       rightNodes.push({
         id: 'remaining_node',
-        label: 'Kalan Bütçe',
+        label: tt('viz.remainingNode'),
         amountTry: remainingTry,
         color: remColor,
         alertLevel: h.level === 'danger' ? 'danger' : h.level === 'warning' ? 'warning' : 'normal',
@@ -156,9 +159,9 @@
             d="${d}"
             fill="${escapeHtml(ln.color)}"
             ${ln.isPending ? `stroke="${escapeHtml(ln.color)}" stroke-dasharray="5 4" stroke-width="1.2"` : ''}
-            data-label="${escapeHtml(ln.label)} → Toplam Havuz${ln.isPending ? ' (Bekleniyor)' : ''}"
+            data-label="${escapeHtml(ln.label)} → ${escapeHtml(tt('viz.totalPool'))}${ln.isPending ? ' (' + escapeHtml(tt('common.expected')) + ')' : ''}"
             data-amount="${escapeHtml(formatMoney(ln.amountTry, state))}"
-            data-pct="%${pct}"
+            data-pct="${escapeHtml(tt('appShell.pct', { pct }))}"
             data-idx="l_${idx}"
           />
         `;
@@ -184,9 +187,9 @@
             d="${d}"
             fill="${escapeHtml(rn.color)}"
             ${rn.isPending ? `stroke="${escapeHtml(rn.color)}" stroke-dasharray="5 4" stroke-width="1.2"` : ''}
-            data-label="Toplam Havuz → ${escapeHtml(rn.label)}${rn.isPending ? ' (Sıradaki)' : ''}"
+            data-label="${escapeHtml(tt('viz.totalPool'))} → ${escapeHtml(rn.label)}${rn.isPending ? ' (' + escapeHtml(tt('common.upcoming')) + ')' : ''}"
             data-amount="${escapeHtml(formatMoney(rn.amountTry, state))}"
-            data-pct="%${pct}"
+            data-pct="${escapeHtml(tt('appShell.pct', { pct }))}"
             data-idx="r_${idx}"
           />
         `;
@@ -195,7 +198,7 @@
 
       midNodeSvg = `
         <rect x="${hubX}" y="${hubY}" width="${nodeWidth}" height="${hubH}" rx="4" fill="var(--accent-600)" />
-        <text x="${hubX + nodeWidth / 2}" y="${hubY - 6}" text-anchor="middle" class="sankey-hub-label">Toplam Havuz</text>
+        <text x="${hubX + nodeWidth / 2}" y="${hubY - 6}" text-anchor="middle" class="sankey-hub-label">${escapeHtml(tt('viz.totalPool'))}</text>
       `;
     } else {
       // 2 sütunlu doğrudan akış: Tek Gelir -> Kategoriler & Kalan
@@ -219,9 +222,9 @@
             d="${d}"
             fill="${escapeHtml(rn.color)}"
             ${isPend ? `stroke="${escapeHtml(rn.color)}" stroke-dasharray="5 4" stroke-width="1.2"` : ''}
-            data-label="${escapeHtml(src.label)} → ${escapeHtml(rn.label)}${rn.isPending ? ' (Sıradaki)' : src.isPending ? ' (Beklenen gelir)' : ''}"
+            data-label="${escapeHtml(src.label)} → ${escapeHtml(rn.label)}${rn.isPending ? ' (' + escapeHtml(tt('common.upcoming')) + ')' : src.isPending ? ' (' + escapeHtml(tt('appShell.expectedIncomeParen')) + ')' : ''}"
             data-amount="${escapeHtml(formatMoney(rn.amountTry, state))}"
-            data-pct="%${pct}"
+            data-pct="${escapeHtml(tt('appShell.pct', { pct }))}"
             data-idx="r_${idx}"
           />
         `;
@@ -252,28 +255,28 @@
         return `
           <rect x="${rn.x}" y="${rn.y}" width="${nodeWidth}" height="${rn.h}" rx="4" fill="${escapeHtml(rn.color)}" class="${alertClass}" ${rn.isPending ? `fill-opacity="0.4" stroke="${escapeHtml(rn.color)}" stroke-width="1.8" stroke-dasharray="3 2"` : ''} />
           <text x="${rn.x + nodeWidth + 10}" y="${midY - 3}" text-anchor="start" class="sankey-node-title${alertClass}${rn.isPending ? ' sankey-pending-text' : ''}">${escapeHtml(truncate(rn.label, 18))}</text>
-          <text x="${rn.x + nodeWidth + 10}" y="${midY + 12}" text-anchor="start" class="sankey-node-value">${escapeHtml(formatMoney(rn.amountTry, state))} (%${pct})</text>
+          <text x="${rn.x + nodeWidth + 10}" y="${midY + 12}" text-anchor="start" class="sankey-node-value">${escapeHtml(formatMoney(rn.amountTry, state))} (${escapeHtml(tt('appShell.pct', { pct }))})</text>
         `;
       })
       .join('');
 
     const defaultInfoHtml =
       h.level !== 'empty'
-        ? `<span><strong>${escapeHtml(h.headline)}</strong> · Akış detayları için şeritlere dokunun.</span>
-           <span class="health-pill ${h.level}">Dönem %${h.cycleProgressPct} · Harcama %${h.rawSpendPct || 0}</span>`
-        : `<span>Detay görmek için herhangi bir akış şeridinin üzerine gelin veya dokunun.</span>`;
+        ? `<span><strong>${escapeHtml(h.headline)}</strong> · ${escapeHtml(tt('viz.tapHint'))}</span>
+           <span class="health-pill ${h.level}">${escapeHtml(tt('viz.cycleSpendPill', { cycle: h.cycleProgressPct, spend: h.rawSpendPct || 0 }))}</span>`
+        : `<span>${escapeHtml(tt('viz.tapHint'))}</span>`;
 
     const legendPendingHtml = hasAnyPending
       ? `<div class="sankey-legend-strip">
-          <span><i class="sankey-swatch solid"></i> Kesinleşmiş (Alındı / Ödendi)</span>
-          <span><i class="sankey-swatch pending"></i> Bekleniyor / Sıradaki</span>
+          <span><i class="sankey-swatch solid"></i> ${escapeHtml(tt('viz.legendSolid'))}</span>
+          <span><i class="sankey-swatch pending"></i> ${escapeHtml(tt('viz.legendPending'))}</span>
         </div>`
       : '';
 
     const expectedStripHtml =
       expectedIncomeTry > 0
         ? `<div class="hero-expected-note" style="margin:0 0 8px;">
-            <span>⏳ <strong>Beklenen Gelir (Fiili akışa dahil değil):</strong></span>
+            <span><strong>${escapeHtml(tt('viz.expectedExcluded'))}</strong></span>
             <strong>+${formatMoney(expectedIncomeTry, state)}</strong>
           </div>`
         : '';
@@ -285,7 +288,7 @@
       </div>
       ${legendPendingHtml}
       <div class="sankey-scroll">
-        <svg class="sankey-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Gelir ve gider akış şeması">
+        <svg class="sankey-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(tt('appShell.sankeyAria'))}">
           <g class="sankey-ribbons">${ribbonsSvg}</g>
           <g class="sankey-nodes">
             ${leftNodesSvg}

@@ -3,11 +3,13 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
 
   function renderToolsAndBackupView(container, onNavigateFocus) {
     const state = App.Store.getState();
     const mods = state.modules || {};
     const { renderIcon } = App.Icons;
+    const { escapeHtml } = App.Utils;
 
     const activeAdvCount = [
       'projection',
@@ -21,7 +23,7 @@
     const backupInfo =
       App.Backup && App.Backup.getBackupStatusInfo
         ? App.Backup.getBackupStatusInfo(state)
-        : { level: 'empty', badgeText: 'Henüz yedek alınmadı', message: null };
+        : { level: 'empty', badgeText: tt('backup.notBackedUpYet'), message: null };
     const smartReminder =
       App.Backup && App.Backup.getSmartBackupReminder
         ? App.Backup.getSmartBackupReminder(state)
@@ -35,11 +37,11 @@
       ${
         smartReminder.shouldNotify
           ? `<section class="card smart-backup-banner" role="status">
-              <span class="smart-backup-text">💾 ${App.Utils.escapeHtml(smartReminder.message)}</span>
+              <span class="smart-backup-text">💾 ${escapeHtml(smartReminder.message)}</span>
               <div class="smart-backup-actions">
-                <button type="button" id="smart-rem-json" class="btn btn-primary btn-sm">JSON İndir</button>
-                <button type="button" id="smart-rem-vault" class="btn btn-secondary btn-sm">🔐 Şifreli İndir</button>
-                <button type="button" id="smart-rem-dismiss" class="tag-reset-btn">7 Gün Ertele</button>
+                <button type="button" id="smart-rem-json" class="btn btn-primary btn-sm">${escapeHtml(tt('tools.smartJsonBtn'))}</button>
+                <button type="button" id="smart-rem-vault" class="btn btn-secondary btn-sm">${escapeHtml(tt('tools.smartVaultBtn'))}</button>
+                <button type="button" id="smart-rem-dismiss" class="tag-reset-btn">${escapeHtml(tt('tools.smartDismissBtn'))}</button>
               </div>
             </section>`
           : ''
@@ -47,20 +49,27 @@
       <section class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">${renderIcon('download', 18)} Veri Yedekleme, Geri Yükleme & Sıfırlama</h2>
+            <h2 class="card-title">${renderIcon('download', 18)} ${escapeHtml(tt('tools.backupTitle'))}</h2>
             <p class="card-subtitle">
-              Şema v${state.schemaVersion || 2} · ${(state.expenses || []).length} harcama · ${(state.subscriptions || []).length} abonelik · ${(state.periodHistory || []).length} dönem karnesi. Bozuk dosya yüklense bile mevcut verileriniz korunur.
+              ${escapeHtml(
+                tt('tools.backupSub', {
+                  ver: state.schemaVersion || 2,
+                  expenses: (state.expenses || []).length,
+                  subs: (state.subscriptions || []).length,
+                  history: (state.periodHistory || []).length,
+                })
+              )}
             </p>
           </div>
           <span class="health-pill ${backupInfo.level}">
-            ${App.Utils.escapeHtml(backupInfo.badgeText)}
+            ${escapeHtml(backupInfo.badgeText)}
           </span>
         </div>
 
         ${
           backupInfo.message
             ? `<div class="backup-reminder-strip status-${backupInfo.level}">
-                <span>${backupInfo.level === 'good' ? '✓' : '💾'} ${App.Utils.escapeHtml(backupInfo.message)}</span>
+                <span>${backupInfo.level === 'good' ? '✓' : '💾'} ${escapeHtml(backupInfo.message)}</span>
               </div>`
             : ''
         }
@@ -68,38 +77,38 @@
         <div class="backup-actions-grid">
           <button type="button" id="btn-export-json" class="btn btn-primary">
             ${renderIcon('download', 16)}
-            JSON Yedek İndir
+            ${escapeHtml(tt('tools.exportJsonBtn'))}
           </button>
 
           <button type="button" id="btn-export-vault" class="btn btn-primary">
-            🔐 Şifreli Yedek İndir (.denkva)
+            ${escapeHtml(tt('tools.exportVaultBtn'))}
           </button>
 
           <button type="button" id="btn-export-xlsx" class="btn btn-secondary">
             ${renderIcon('download', 16)}
-            Excel Raporu İndir (.xlsx)
+            ${escapeHtml(tt('tools.exportXlsxBtn'))}
           </button>
 
           <button type="button" id="btn-print-report" class="btn btn-secondary">
-            📄 Dönem Raporu Yazdır / PDF
+            ${escapeHtml(tt('tools.printReportBtn'))}
           </button>
 
           <button type="button" id="btn-import-json" class="btn btn-secondary">
             ${renderIcon('upload', 16)}
-            Yedek Yükle (.json / .denkva / .maas)
+            ${escapeHtml(tt('tools.importBackupBtn'))}
           </button>
 
           <button type="button" id="btn-reset-all" class="btn btn-danger-soft">
             ${renderIcon('rotate-ccw', 16)}
-            Tüm Verileri Sıfırla
+            ${escapeHtml(tt('tools.resetAllBtn'))}
           </button>
         </div>
 
         <div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
           <button type="button" id="btn-toggle-demo" class="btn btn-secondary btn-sm">
-            ${isDemo ? "Demo'dan Çık & Gerçek Verilerime Dön" : '👀 Demo Modu ile Önizle'}
+            ${escapeHtml(isDemo ? tt('tools.exitDemoBtn') : tt('tools.previewDemoBtn'))}
           </button>
-          <button type="button" id="btn-export-csv" class="tag-reset-btn" title="Ham veri, UTF-8 BOM'lu CSV">Ham CSV (UTF-8) indir</button>
+          <button type="button" id="btn-export-csv" class="tag-reset-btn" title="${escapeHtml(tt('tools.exportCsvTitle'))}">${escapeHtml(tt('tools.exportCsvBtn'))}</button>
         </div>
 
         <input id="json-file-input" type="file" accept=".json,.denkva,.maas,application/json" style="display:none;" />
@@ -107,15 +116,15 @@
 
       <!-- Hızlı Bağlamsal Atlama Satırı (Tek Sahip Kuralı) -->
       <section class="card quick-links-strip">
-        <span class="hint-text">Aradığın araç kendi yerinde:</span>
+        <span class="hint-text">${escapeHtml(tt('tools.quickLinksHint'))}</span>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="chip" id="link-to-themes">🎨 Görünüm Stüdyosu</button>
-          <button type="button" class="chip" id="link-to-ai">✨ Asistan & API</button>
-          <button type="button" class="chip" id="link-to-buffer">🐷 Tampon & Dönem Kapat</button>
-          <button type="button" class="chip" id="link-to-cal">📅 Mini Takvim & Dip Noktası</button>
-          <button type="button" class="chip" id="link-to-cmd-palette" title="Her ekrandan Ctrl+K veya Cmd+K ile açılır">⌘ Komut Paleti (Ctrl+K)</button>
-          <button type="button" class="chip" id="link-to-onboarding-wizard">✨ Hızlı Kurulum Sihirbazını Aç</button>
-          <button type="button" class="chip" id="link-to-guided-tour">🧭 Uygulama Keşif Turunu Başlat</button>
+          <button type="button" class="chip" id="link-to-themes">${escapeHtml(tt('tools.linkThemes'))}</button>
+          <button type="button" class="chip" id="link-to-ai">${escapeHtml(tt('tools.linkAi'))}</button>
+          <button type="button" class="chip" id="link-to-buffer">${escapeHtml(tt('tools.linkBuffer'))}</button>
+          <button type="button" class="chip" id="link-to-cal">${escapeHtml(tt('tools.linkCal'))}</button>
+          <button type="button" class="chip" id="link-to-cmd-palette" title="${escapeHtml(tt('tools.linkCmdPaletteTitle'))}">${escapeHtml(tt('tools.linkCmdPalette'))}</button>
+          <button type="button" class="chip" id="link-to-onboarding-wizard">${escapeHtml(tt('tools.linkWizard'))}</button>
+          <button type="button" class="chip" id="link-to-guided-tour">${escapeHtml(tt('tools.linkTour'))}</button>
         </div>
       </section>
 
@@ -125,19 +134,21 @@
           <div class="list-item-left" style="flex:1; min-width:200px;">
             <span class="cat-badge-icon" style="background:#0ea5e9;">⏱️</span>
             <div>
-              <div class="item-title">Emek Saati Modu</div>
+              <div class="item-title">${escapeHtml(tt('tools.workHoursTitle'))}</div>
               <div class="item-meta">
                 ${
                   laborSnap && laborSnap.active
-                    ? `Saatlik net emeğin: <strong>${App.Utils.formatMoney(laborSnap.hourlyNetTry, state)}/sa</strong>`
-                    : 'Harcamaların kaç saat emeğine denk geldiğini sessizce gösterir.'
+                    ? tt('tools.workHoursRateHtml', {
+                        rate: escapeHtml(App.Utils.formatMoney(laborSnap.hourlyNetTry, state)),
+                      })
+                    : escapeHtml(tt('tools.workHoursDesc'))
                 }
               </div>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; color:var(--text-secondary);">
-              <span>Aylık saat:</span>
+              <span>${escapeHtml(tt('tools.monthlyHoursLabel'))}</span>
               <input id="work-hours-input" class="input" type="number" min="1" max="744" value="${wh.monthlyHours || 180}" style="width:74px; height:32px; padding:0 8px; text-align:center;" />
             </label>
             <label class="switch">
@@ -155,26 +166,26 @@
             <span class="cat-badge-icon" style="background:var(--accent-600); color:var(--accent-contrast);">🔒</span>
             <div>
               <div class="item-title">
-                Yerel PIN Kilidi
+                ${escapeHtml(tt('tools.pinTitle'))}
                 ${
                   App.Features.PinLock && App.Features.PinLock.isEnabled()
-                    ? '<span class="sub-badge" style="margin-left:6px;">Aktif</span>'
+                    ? `<span class="sub-badge" style="margin-left:6px;">${escapeHtml(tt('tools.pinActiveBadge'))}</span>`
                     : ''
                 }
               </div>
               <div class="item-meta">
-                İsteğe bağlı 4 haneli cihaz içi kilit. PIN düz metin saklanmaz; tuzlu SHA-256 özeti tutulur.
+                ${escapeHtml(tt('tools.pinDesc'))}
               </div>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             ${
               App.Features.PinLock && App.Features.PinLock.isEnabled()
-                ? '<button type="button" id="btn-pin-lock-now" class="btn btn-secondary btn-sm">🔒 Şimdi Kilitle</button>'
+                ? `<button type="button" id="btn-pin-lock-now" class="btn btn-secondary btn-sm">${escapeHtml(tt('tools.pinLockNowBtn'))}</button>`
                 : ''
             }
             <button type="button" id="btn-pin-settings" class="btn btn-primary btn-sm">
-              ${App.Features.PinLock && App.Features.PinLock.isEnabled() ? 'PIN Ayarları' : 'PIN Oluştur'}
+              ${escapeHtml(App.Features.PinLock && App.Features.PinLock.isEnabled() ? tt('tools.pinSettingsBtn') : tt('tools.pinCreateBtn'))}
             </button>
           </div>
         </div>
@@ -185,10 +196,10 @@
         <summary class="adv-tools-summary">
           <div style="display:flex; align-items:center; gap:8px;">
             ${renderIcon('settings', 18)}
-            <strong>Gelişmiş Araçlar</strong>
-            <span class="sub-badge">${activeAdvCount} açık</span>
+            <strong>${escapeHtml(tt('tools.advToolsTitle'))}</strong>
+            <span class="sub-badge">${escapeHtml(tt('tools.advActiveCount', { count: activeAdvCount }))}</span>
           </div>
-          <span class="plan-guide-chevron">Aç / Kapat ▾</span>
+          <span class="plan-guide-chevron">${escapeHtml(tt('tools.toggleOpenClose'))}</span>
         </summary>
 
         <div class="adv-tools-body">
@@ -197,8 +208,8 @@
               <div class="list-item-left">
                 <span class="cat-badge-icon" style="background:#2563eb;">${renderIcon('activity', 17)}</span>
                 <div>
-                  <div class="item-title">"Maaşım Ne Kadar Dayanır?" Projeksiyonu</div>
-                  <div class="item-meta">Mevcut hızınızla sonraki maaşa kadar gidişat grafiği.</div>
+                  <div class="item-title">${escapeHtml(tt('tools.modProjectionTitle'))}</div>
+                  <div class="item-meta">${escapeHtml(tt('tools.modProjectionDesc'))}</div>
                 </div>
               </div>
               <label class="switch">
@@ -211,8 +222,8 @@
               <div class="list-item-left">
                 <span class="cat-badge-icon" style="background:#f59e0b;">${renderIcon('scale', 17)}</span>
                 <div>
-                  <div class="item-title">"A vs. B" Karşılaştırmalı Senaryo</div>
-                  <div class="item-meta">İki farklı harcama veya taksit kararını yan yana kıyaslayın.</div>
+                  <div class="item-title">${escapeHtml(tt('tools.modAbCompareTitle'))}</div>
+                  <div class="item-meta">${escapeHtml(tt('tools.modAbCompareDesc'))}</div>
                 </div>
               </div>
               <label class="switch">
@@ -225,8 +236,8 @@
               <div class="list-item-left">
                 <span class="cat-badge-icon" style="background:#ec4899;">${renderIcon('droplet', 17)}</span>
                 <div>
-                  <div class="item-title">Sızıntı Radarı</div>
-                  <div class="item-meta">Küçük ve sık tekrarlanan harcamaların dönem sonu etkisini yakalar.</div>
+                  <div class="item-title">${escapeHtml(tt('tools.modLeakRadarTitle'))}</div>
+                  <div class="item-meta">${escapeHtml(tt('tools.modLeakRadarDesc'))}</div>
                 </div>
               </div>
               <label class="switch">
@@ -239,8 +250,8 @@
               <div class="list-item-left">
                 <span class="cat-badge-icon" style="background:#0891b2;">${renderIcon('credit-card', 17)}</span>
                 <div>
-                  <div class="item-title">Sabit Gider & Taksit Takibi</div>
-                  <div class="item-meta">Kalan ay sayılı taksitleri ve sabit ödemeleri bütçeye dahil edin.</div>
+                  <div class="item-title">${escapeHtml(tt('tools.modInstallmentsTitle'))}</div>
+                  <div class="item-meta">${escapeHtml(tt('tools.modInstallmentsDesc'))}</div>
                 </div>
               </div>
               <label class="switch">
@@ -253,8 +264,8 @@
               <div class="list-item-left">
                 <span class="cat-badge-icon" style="background:#10b981;">${renderIcon('clipboard', 17)}</span>
                 <div>
-                  <div class="item-title">Hızlı Metin Yapıştırma (SMS / Ekstre)</div>
-                  <div class="item-meta">Banka SMS veya ekstre metninden tutar ayıklayıp tek tıkla ekleyin.</div>
+                  <div class="item-title">${escapeHtml(tt('tools.modQuickPasteTitle'))}</div>
+                  <div class="item-meta">${escapeHtml(tt('tools.modQuickPasteDesc'))}</div>
                 </div>
               </div>
               <label class="switch">
@@ -267,8 +278,8 @@
               <div class="list-item-left">
                 <span class="cat-badge-icon" style="background:#ef4444;">${renderIcon('layers', 17)}</span>
                 <div>
-                  <div class="item-title">Harcama Öncelik Sırası</div>
-                  <div class="item-meta">Sıradaki ödemeleri Kritik ve Ertelenebilir olarak düzenleyin.</div>
+                  <div class="item-title">${escapeHtml(tt('tools.modPriorityTitle'))}</div>
+                  <div class="item-meta">${escapeHtml(tt('tools.modPriorityDesc'))}</div>
                 </div>
               </div>
               <label class="switch">
@@ -291,9 +302,9 @@
         <summary class="adv-tools-summary">
           <div style="display:flex; align-items:center; gap:8px;">
             ${renderIcon('user', 18)}
-            <strong>Hazır Hayat Profilleri</strong>
+            <strong>${escapeHtml(tt('tools.profilesTitle'))}</strong>
           </div>
-          <span class="plan-guide-chevron">İncele ▾</span>
+          <span class="plan-guide-chevron">${escapeHtml(tt('tools.exploreChevron'))}</span>
         </summary>
         <div class="adv-tools-body">
           <div id="profiles-mount"></div>
@@ -341,7 +352,7 @@
           enabled: whToggle.checked,
           monthlyHours: parseInt(whInput.value, 10) || 180,
         });
-        App.UI.showToast(whToggle.checked ? 'Emek Saati Modu açıldı.' : 'Emek Saati Modu kapatıldı.');
+        App.UI.showToast(whToggle.checked ? tt('tools.workHoursOnToast') : tt('tools.workHoursOffToast'));
       });
     }
     if (whInput) {
@@ -357,7 +368,7 @@
     container.querySelectorAll('[data-toggle-mod]').forEach((chk) => {
       chk.addEventListener('change', () => {
         App.Store.toggleModule(chk.dataset.toggleMod);
-        App.UI.showToast(chk.checked ? 'Araç açıldı.' : 'Araç kapatıldı.');
+        App.UI.showToast(chk.checked ? tt('tools.modOnToast') : tt('tools.modOffToast'));
       });
     });
 
@@ -391,7 +402,7 @@
     if (smartJsonBtn) {
       smartJsonBtn.addEventListener('click', () => {
         App.Backup.exportJson();
-        App.UI.showToast('JSON yedek dosyası indirildi.');
+        App.UI.showToast(tt('tools.jsonDownloadedToast'));
       });
     }
     const smartVaultBtn = container.querySelector('#smart-rem-vault');
@@ -404,7 +415,7 @@
     if (smartDismissBtn) {
       smartDismissBtn.addEventListener('click', () => {
         App.Store.snoozeBackupReminder(7);
-        App.UI.showToast('Yedek hatırlatması 7 gün ertelendi.');
+        App.UI.showToast(tt('tools.reminderSnoozedToast'));
       });
     }
 
@@ -431,7 +442,7 @@
     // Yedekleme butonları
     container.querySelector('#btn-export-json').addEventListener('click', () => {
       App.Backup.exportJson();
-      App.UI.showToast('JSON yedek dosyası indirildi.');
+      App.UI.showToast(tt('tools.jsonDownloadedToast'));
     });
 
     const vaultBtn = container.querySelector('#btn-export-vault');
@@ -444,17 +455,19 @@
     const xlsxBtn = container.querySelector('#btn-export-xlsx');
     xlsxBtn.addEventListener('click', async () => {
       if (!App.ExcelExport) {
-        App.UI.showToast('Excel modülü yüklenemedi, sayfayı yenileyin.');
+        App.UI.showToast(tt('tools.excelMissingToast'));
         return;
       }
       const originalHtml = xlsxBtn.innerHTML;
       xlsxBtn.disabled = true;
-      xlsxBtn.textContent = 'Rapor hazırlanıyor...';
+      xlsxBtn.textContent = tt('tools.excelPreparing');
       try {
         const fileName = await App.ExcelExport.exportReport();
-        App.UI.showToast('Excel raporu indirildi: ' + fileName);
+        App.UI.showToast(tt('tools.excelDownloadedToast', { fileName }));
       } catch (err) {
-        App.UI.showToast('Excel raporu oluşturulamadı: ' + ((err && err.message) || 'Bilinmeyen hata'));
+        App.UI.showToast(
+          tt('tools.excelFailedToast', { error: (err && err.message) || tt('tools.unknownError') })
+        );
       } finally {
         if (xlsxBtn.isConnected) {
           xlsxBtn.disabled = false;
@@ -476,7 +489,7 @@
 
     container.querySelector('#btn-export-csv').addEventListener('click', () => {
       App.Backup.exportCsv();
-      App.UI.showToast('CSV dökümü indirildi.');
+      App.UI.showToast(tt('tools.csvDownloadedToast'));
     });
 
     const fileInput = container.querySelector('#json-file-input');
@@ -497,22 +510,22 @@
       const html = `
         <div class="form-grid">
           <p style="margin:0; font-size:0.9rem; color:var(--text-secondary);">
-            Bu işlem cihazınızda kayıtlı <strong>tüm gelir, gider, kategori, abonelik ve taksit verilerini</strong> kalıcı olarak siler ve uygulamayı başlangıç haline döndürür.
+            ${tt('tools.resetModalBodyHtml')}
           </p>
           <p class="hint-text" style="margin:0;">
-            Devam etmeden önce isterseniz "JSON Yedek İndir" ile yedeğinizi alabilirsiniz.
+            ${escapeHtml(tt('tools.resetModalHint'))}
           </p>
           <div class="modal-actions">
-            <button type="button" id="reset-cancel-btn" class="btn btn-secondary">Vazgeç</button>
-            <button type="button" id="reset-confirm-btn" class="btn btn-danger-soft">Evet, Tümünü Sıfırla</button>
+            <button type="button" id="reset-cancel-btn" class="btn btn-secondary">${escapeHtml(tt('tools.resetCancelBtn'))}</button>
+            <button type="button" id="reset-confirm-btn" class="btn btn-danger-soft">${escapeHtml(tt('tools.resetConfirmBtn'))}</button>
           </div>
         </div>
       `;
-      App.UI.openModal('Tüm Verileri Sıfırla?', html, (root, close) => {
+      App.UI.openModal(tt('tools.resetModalTitle'), html, (root, close) => {
         root.querySelector('#reset-cancel-btn').addEventListener('click', close);
         root.querySelector('#reset-confirm-btn').addEventListener('click', () => {
           App.Store.resetAllData();
-          App.UI.showToast('Tüm veriler sıfırlandı.');
+          App.UI.showToast(tt('tools.resetDoneToast'));
           close();
         });
       });

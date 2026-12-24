@@ -23,6 +23,10 @@
     );
   }
 
+  function getActiveLocale() {
+    return App.I18n && App.I18n.getIntlLocale ? App.I18n.getIntlLocale() : 'tr-TR';
+  }
+
   // TL cinsinden tutarı aktif para birimine çevirir
   function fromTry(amountTry, currency, rates) {
     const val = Number(amountTry) || 0;
@@ -32,6 +36,10 @@
     }
     if (currency === 'EUR') {
       const r = Number(rates && rates.EUR) || 39;
+      return r > 0 ? val / r : val;
+    }
+    if (currency === 'RUB') {
+      const r = Number(rates && rates.RUB) || 0.36;
       return r > 0 ? val / r : val;
     }
     return val;
@@ -46,6 +54,10 @@
     }
     if (currency === 'EUR') {
       const r = Number(rates && rates.EUR) || 39;
+      return val * r;
+    }
+    if (currency === 'RUB') {
+      const r = Number(rates && rates.RUB) || 0.36;
       return val * r;
     }
     return val;
@@ -79,12 +91,12 @@
     const currency = state.currency || 'TRY';
     const converted = fromTry(amountTry, currency, state.rates);
     const meta = App.Defaults.CURRENCIES[currency] || App.Defaults.CURRENCIES.TRY;
-    const formatted = new Intl.NumberFormat('tr-TR', {
+    const formatted = new Intl.NumberFormat(getActiveLocale(), {
       minimumFractionDigits: 0,
-      maximumFractionDigits: currency === 'TRY' ? 0 : 2,
+      maximumFractionDigits: currency === 'TRY' || currency === 'RUB' ? 0 : 2,
     }).format(converted);
 
-    if (currency === 'TRY') {
+    if (currency === 'TRY' || currency === 'RUB') {
       return formatted + ' ' + meta.symbol;
     }
     return meta.symbol + formatted;
@@ -98,11 +110,12 @@
       : String(Math.round(converted * 100) / 100);
   }
 
-  // Kavanoz varlık türü (TRY / USD / EUR / GOLD) için 1 birimin TL karşılığı
+  // Kavanoz varlık türü (TRY / USD / EUR / RUB / GOLD) için 1 birimin TL karşılığı
   function getAssetUnitTry(assetType, rates) {
     const r = rates || App.Defaults.DEFAULT_RATES;
     if (assetType === 'USD') return Number(r.USD) > 0 ? Number(r.USD) : 36;
     if (assetType === 'EUR') return Number(r.EUR) > 0 ? Number(r.EUR) : 39;
+    if (assetType === 'RUB') return Number(r.RUB) > 0 ? Number(r.RUB) : 0.36;
     if (assetType === 'GOLD') return Number(r.GOLD) > 0 ? Number(r.GOLD) : 3350;
     return 1;
   }
@@ -112,10 +125,14 @@
       return '•••';
     }
     const n = Number(amount) || 0;
-    const fmt = n.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const fmt = n.toLocaleString(getActiveLocale(), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     if (assetType === 'USD') return '$' + fmt;
     if (assetType === 'EUR') return '€' + fmt;
-    if (assetType === 'GOLD') return fmt + ' gr Altın';
+    if (assetType === 'RUB') return fmt + ' ₽';
+    if (assetType === 'GOLD') {
+      const unit = App.I18n ? App.I18n.t('common.goldUnit', null, 'gr Altın') : 'gr Altın';
+      return fmt + ' ' + unit;
+    }
     return fmt + ' ₺';
   }
 
@@ -132,7 +149,7 @@
     const parts = isoDate.split('-');
     if (parts.length !== 3) return isoDate;
     const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(getActiveLocale(), {
       day: 'numeric',
       month: 'short',
     }).format(d);
@@ -157,7 +174,7 @@
     const diffMs = nextPayday.getTime() - today.getTime();
     const daysLeft = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
-    const dateLabel = new Intl.DateTimeFormat('tr-TR', {
+    const dateLabel = new Intl.DateTimeFormat(getActiveLocale(), {
       day: 'numeric',
       month: 'long',
     }).format(nextPayday);

@@ -3,6 +3,7 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
 
   const CURRENT_SCHEMA_VERSION = 2;
   const PRE_MIGRATION_BACKUP_KEY = 'maas_akisi_pre_migration_backup';
@@ -33,7 +34,7 @@
       .filter((item) => item && typeof item === 'object')
       .map((item, idx) => ({
         id: String(item.id || App.Utils.createId('inc')),
-        title: String(item.title || 'Gelir Kalemi').trim() || 'Gelir Kalemi',
+        title: String(item.title || '').trim() || tt('storeMsg.defaultIncomeItem'),
         amountType: item.amountType === 'variable' ? 'variable' : 'fixed',
         amountTry: safePosNumber(item.amountTry, 0),
         minAmountTry: safePosNumber(item.minAmountTry, 0),
@@ -60,7 +61,7 @@
       .filter((e) => e && typeof e === 'object')
       .map((e) => ({
         id: String(e.id || App.Utils.createId('exp')),
-        title: String(e.title || 'Harcama').trim() || 'Harcama',
+        title: String(e.title || '').trim() || tt('storeMsg.defaultExpenseName'),
         amountTry: safePosNumber(e.amountTry, 0),
         categoryId: String(e.categoryId || 'cat_diger'),
         date: typeof e.date === 'string' && e.date ? e.date : todayIso,
@@ -86,7 +87,7 @@
     if (!Array.isArray(list)) return [];
     const allowedCycles = ['monthly', 'quarterly', 'yearly'];
     const allowedStatuses = ['active', 'trial', 'paused'];
-    const allowedCurr = ['TRY', 'USD', 'EUR'];
+    const allowedCurr = ['TRY', 'USD', 'EUR', 'RUB'];
     return list
       .filter((s) => s && typeof s === 'object')
       .map((s) => {
@@ -128,7 +129,7 @@
         return {
           id: String(s.id || App.Utils.createId('sub')),
           templateId: s.templateId || null,
-          name: String(s.name || 'Abonelik').trim() || 'Abonelik',
+          name: String(s.name || '').trim() || tt('storeMsg.defaultSubName'),
           planName: typeof s.planName === 'string' ? s.planName.trim() : '',
           serviceCategory:
             typeof s.serviceCategory === 'string' && s.serviceCategory.trim()
@@ -183,7 +184,7 @@
             : Math.min(totalMonths, Math.max(0, parseInt(i.remainingMonths, 10) || 0));
         return {
           id: String(i.id || App.Utils.createId('inst')),
-          title: String(i.title || 'Sabit Gider').trim() || 'Sabit Gider',
+          title: String(i.title || '').trim() || tt('storeMsg.defaultFixedExpense'),
           monthlyAmountTry: safePosNumber(i.monthlyAmountTry, 0),
           type,
           totalMonths,
@@ -333,7 +334,7 @@
         return {
           id: ci.id ? String(ci.id) : `cci_${Date.now()}_${idx}`,
           accountId: String(ci.accountId).trim(),
-          title: String(ci.title || 'Taksitli Alışveriş').trim() || 'Taksitli Alışveriş',
+          title: String(ci.title || '').trim() || tt('storeMsg.defaultCardInstTitle'),
           categoryId: typeof ci.categoryId === 'string' && ci.categoryId ? ci.categoryId : 'cat_diger',
           tagId: typeof ci.tagId === 'string' ? ci.tagId : '',
           note: typeof ci.note === 'string' ? ci.note : '',
@@ -407,7 +408,7 @@
       : 'balanced';
     const resolvedBudgetPulseLight = Boolean(rawParsed.budgetPulseLight);
 
-    const validCurrency = ['TRY', 'USD', 'EUR'].includes(rawParsed.currency)
+    const validCurrency = ['TRY', 'USD', 'EUR', 'RUB'].includes(rawParsed.currency)
       ? rawParsed.currency
       : 'TRY';
 
@@ -441,6 +442,7 @@
       rates: {
         USD: safeRate(rawParsed.rates && rawParsed.rates.USD, fallback.rates.USD),
         EUR: safeRate(rawParsed.rates && rawParsed.rates.EUR, fallback.rates.EUR),
+        RUB: safeRate(rawParsed.rates && rawParsed.rates.RUB, fallback.rates.RUB || 0.36),
         GOLD: safeRate(rawParsed.rates && rawParsed.rates.GOLD, fallback.rates.GOLD),
       },
       ratesMeta: {
@@ -550,7 +552,7 @@
   // İçe aktarılan JSON yedeğini mevcut veriye dokunmadan önce katı biçimde doğrular
   function validateImportedPayload(parsed) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { ok: false, error: 'Dosya yapısı geçersiz (JSON nesnesi bekleniyor).' };
+      return { ok: false, error: tt('storeMsg.importInvalidStructure') };
     }
     const candidate =
       parsed.data && typeof parsed.data === 'object' && !Array.isArray(parsed.data)
@@ -565,32 +567,32 @@
       'singleIncomeTry' in candidate;
 
     if (!hasKnownKey) {
-      return { ok: false, error: 'Bu dosya bir Denkva yedeği gibi görünmüyor.' };
+      return { ok: false, error: tt('storeMsg.importNotDenkva') };
     }
 
     if (candidate.expenses != null && !Array.isArray(candidate.expenses)) {
-      return { ok: false, error: 'Harcama listesi bozuk (dizi formatında değil).' };
+      return { ok: false, error: tt('storeMsg.importBadExpenses') };
     }
     if (candidate.subscriptions != null && !Array.isArray(candidate.subscriptions)) {
-      return { ok: false, error: 'Abonelik listesi bozuk (dizi formatında değil).' };
+      return { ok: false, error: tt('storeMsg.importBadSubs') };
     }
     if (candidate.categories != null && !Array.isArray(candidate.categories)) {
-      return { ok: false, error: 'Kategori listesi bozuk (dizi formatında değil).' };
+      return { ok: false, error: tt('storeMsg.importBadCategories') };
     }
     if (candidate.rates != null && typeof candidate.rates !== 'object') {
-      return { ok: false, error: 'Kur bilgisi bozuk.' };
+      return { ok: false, error: tt('storeMsg.importBadRates') };
     }
     if (candidate.accounts != null && !Array.isArray(candidate.accounts)) {
-      return { ok: false, error: 'Hesap ve kart listesi bozuk (dizi formatında değil).' };
+      return { ok: false, error: tt('storeMsg.importBadAccounts') };
     }
     if (candidate.receivables != null && !Array.isArray(candidate.receivables)) {
-      return { ok: false, error: 'Alacak listesi bozuk (dizi formatında değil).' };
+      return { ok: false, error: tt('storeMsg.importBadReceivables') };
     }
     if (
       candidate.categoryLimits != null &&
       (typeof candidate.categoryLimits !== 'object' || Array.isArray(candidate.categoryLimits))
     ) {
-      return { ok: false, error: 'Kategori limitleri bozuk (nesne formatında değil).' };
+      return { ok: false, error: tt('storeMsg.importBadCatLimits') };
     }
 
     return { ok: true, data: candidate };

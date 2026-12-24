@@ -4,17 +4,21 @@
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getLocale = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
+
   function formatCompactAxisTry(tryVal, state) {
     if (App.Utils.isPrivacyMode && App.Utils.isPrivacyMode()) return '•••';
     const val = App.Utils.fromTry(tryVal, state.currency, state.rates);
     const sym = (App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY).symbol;
     const abs = Math.abs(val);
     const sign = val < 0 ? '-' : '';
-    if (abs >= 1000000) return `${sign}${(abs / 1000000).toFixed(1).replace('.', ',')}M ${sym}`;
+    const decSep = getLocale() === 'en-US' ? '.' : ',';
+    if (abs >= 1000000) return `${sign}${(abs / 1000000).toFixed(1).replace('.', decSep)}${tt('optProj.unitM')} ${sym}`;
     if (abs >= 1000) {
       const k = abs / 1000;
-      const kStr = k >= 10 ? String(Math.round(k)) : k.toFixed(1).replace('.0', '').replace('.', ',');
-      return `${sign}${kStr}B ${sym}`;
+      const kStr = k >= 10 ? String(Math.round(k)) : k.toFixed(1).replace('.0', '').replace('.', decSep);
+      return `${sign}${kStr}${tt('optProj.unitK')} ${sym}`;
     }
     return `${sign}${Math.round(abs)} ${sym}`;
   }
@@ -22,7 +26,7 @@
   function formatShortDateOffset(daysOffset) {
     const d = new Date();
     d.setDate(d.getDate() + daysOffset);
-    return new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' }).format(d);
+    return new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'short' }).format(d);
   }
 
   // Hem bu modül hem de "A vs. B" karşılaştırması için ortak projeksiyon hesabı (fiili alınan gelir bazlı)
@@ -93,7 +97,7 @@
     if (willRunOutEarly && runOutDayOffset !== null) {
       const d = new Date();
       d.setDate(d.getDate() + runOutDayOffset);
-      runOutDateLabel = new Intl.DateTimeFormat('tr-TR', {
+      runOutDateLabel = new Intl.DateTimeFormat(getLocale(), {
         day: 'numeric',
         month: 'long',
       }).format(d);
@@ -248,7 +252,7 @@
     `;
 
     // "Bugün · X ₺" yüzen rozet (noktanın üstünde — Dönem Başı ile asla çakışmaz)
-    const todayBadgeText = `Bugün · ${formatMoney(proj.remainingTry, state)}`;
+    const todayBadgeText = tt('optProj.todayBadge', { amount: formatMoney(proj.remainingTry, state) });
     const badgeW = Math.min(188, Math.max(96, todayBadgeText.length * 6.8 + 18));
     const badgeX = Math.min(w - padR - badgeW / 2, Math.max(padL + badgeW / 2, todayX));
     const badgeY = Math.max(15, todayY - 22);
@@ -258,7 +262,7 @@
     let runOutPoint = null;
     if (proj.willRunOutEarly && proj.remainingTry > 0 && proj.dailyBurnTry > 0 && cross2 !== null) {
       const zx = cross2;
-      const alertLabel = `Bitiş: ${proj.runOutDateLabel || formatShortDateOffset(proj.daysCanLast)}`;
+      const alertLabel = tt('optProj.runOutBadge', { date: proj.runOutDateLabel || formatShortDateOffset(proj.daysCanLast) });
       const alertW = Math.min(146, Math.max(88, alertLabel.length * 6.5 + 14));
       const alertX = Math.min(w - padR - alertW / 2, Math.max(padL + alertW / 2, zx));
       // Bugün rozetiyle yatay ve dikey yakınsa sıfır çizgisinin ALTINA koy
@@ -277,10 +281,10 @@
         y: zeroY,
         r: 5,
         fill: '#ef4444',
-        title: 'Tahmini Bitiş',
+        title: tt('optProj.ptRunOutTitle'),
         date: proj.runOutDateLabel || formatShortDateOffset(proj.daysCanLast),
         amount: formatMoney(0, state),
-        sub: `Yaklaşık ${proj.daysCanLast} gün dayanır`,
+        sub: tt('optProj.ptRunOutSub', { days: proj.daysCanLast }),
       };
     }
 
@@ -294,10 +298,10 @@
         y: startY,
         r: 4.5,
         fill: 'var(--accent-600)',
-        title: 'Dönem Başı',
+        title: tt('optProj.ptStartTitle'),
         date: startDateLabel,
         amount: formatMoney(proj.totalIncomeTry, state),
-        sub: 'Alınan dönem geliri',
+        sub: tt('optProj.ptStartSub'),
       },
       {
         id: 'today',
@@ -305,10 +309,10 @@
         y: todayY,
         r: 5.5,
         fill: 'var(--accent-600)',
-        title: 'Bugün',
+        title: tt('optProj.ptTodayTitle'),
         date: todayDateLabel,
         amount: formatMoney(proj.remainingTry, state),
-        sub: `Günlük hız: ${formatMoney(proj.dailyBurnTry, state)}/gün`,
+        sub: tt('optProj.ptTodaySub', { daily: formatMoney(proj.dailyBurnTry, state) }),
       },
     ];
     if (runOutPoint) points.push(runOutPoint);
@@ -318,17 +322,17 @@
       y: endY,
       r: 5,
       fill: projColor,
-      title: 'Tahmini Dönem Sonu',
+      title: tt('optProj.ptEndTitle'),
       date: proj.cycle.dateLabel,
       amount: formatMoney(proj.projectedEndBalanceTry, state),
-      sub: proj.projectedEndBalanceTry < 0 ? 'Tahmini açık' : 'Tahmini kalan',
+      sub: proj.projectedEndBalanceTry < 0 ? tt('optProj.ptEndSubDeficit') : tt('optProj.ptEndSubSurplus'),
     });
 
     const uid = 'proj_' + Math.random().toString(36).slice(2, 7);
 
     const svgHtml = `
       <div class="proj-svg-stage">
-        <svg class="proj-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Maaş dayanma gidişat grafiği">
+        <svg class="proj-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHtml(tt('optProj.svgAria'))}">
           <defs>
             <linearGradient id="${uid}_pos" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#10b981" stop-opacity="0.26" />
@@ -384,8 +388,8 @@
             .join('')}
 
           <!-- Alt Eksen (Yalnızca Başlangıç ve Bitiş — sıfır çakışma) -->
-          <text x="${startX.toFixed(1)}" y="${h - 10}" text-anchor="start" class="proj-svg-axis">Dönem Başı (${escapeHtml(startDateLabel)})</text>
-          <text x="${endX.toFixed(1)}" y="${h - 10}" text-anchor="end" class="proj-svg-axis">Maaş (${escapeHtml(proj.cycle.dateLabel)})</text>
+          <text x="${startX.toFixed(1)}" y="${h - 10}" text-anchor="start" class="proj-svg-axis">${escapeHtml(tt('optProj.axisStart', { date: startDateLabel }))}</text>
+          <text x="${endX.toFixed(1)}" y="${h - 10}" text-anchor="end" class="proj-svg-axis">${escapeHtml(tt('optProj.axisPayday', { date: proj.cycle.dateLabel }))}</text>
         </svg>
         <div class="chart-tooltip hidden" role="status" aria-live="polite"></div>
       </div>
@@ -445,13 +449,13 @@
       container.innerHTML = `
         <div class="card-header">
           <div>
-            <h3 class="card-title">${renderIcon('activity', 18)} "Maaşım Ne Kadar Dayanır?" Projeksiyonu</h3>
-            <p class="card-subtitle">Mevcut harcama hızınıza göre bir sonraki maaş gününe kadar gidişat tahmini.</p>
+            <h3 class="card-title">${renderIcon('activity', 18)} ${escapeHtml(tt('optProj.titleFull'))}</h3>
+            <p class="card-subtitle">${escapeHtml(tt('optProj.subEmpty'))}</p>
           </div>
         </div>
         <div class="empty-state">
-          <strong>Projeksiyon için gelir bilgisi gerekli</strong>
-          <p>Gelir & Maaş Günü sekmesinden gelirinizi girdiğinizde maaşınızın ne kadar dayanacağı burada hesaplanır.</p>
+          <strong>${escapeHtml(tt('optProj.emptyTitle'))}</strong>
+          <p>${escapeHtml(tt('optProj.emptyDesc'))}</p>
         </div>
       `;
       return;
@@ -459,17 +463,29 @@
 
     const badgeText =
       proj.status === 'danger'
-        ? 'Erken Tükenme Riski'
+        ? tt('optProj.badgeDanger')
         : proj.status === 'warning'
-        ? 'Sınırda İlerliyor'
-        : 'Maaş Gününe Yetiyor';
+        ? tt('optProj.badgeWarn')
+        : tt('optProj.badgeGood');
 
     const summarySentence =
       proj.remainingTry <= 0
-        ? `Bütçeniz şimdiden <strong>${formatMoney(Math.abs(proj.remainingTry), state)}</strong> ekside. Sonraki maaşa (${proj.cycle.dateLabel}) ${proj.daysLeft} gün var.`
+        ? tt('optProj.sumNegHtml', {
+            deficit: formatMoney(Math.abs(proj.remainingTry), state),
+            date: escapeHtml(proj.cycle.dateLabel),
+            days: proj.daysLeft,
+          })
         : proj.willRunOutEarly
-        ? `Mevcut <strong>${formatMoney(proj.dailyBurnTry, state)}/gün</strong> harcama hızınızla kalan paranız yaklaşık <strong>${proj.daysCanLast} gün</strong> dayanır (tahmini bitiş: <strong>${escapeHtml(proj.runOutDateLabel)}</strong>). Maaş gününe ${proj.daysLeft} gün var.`
-        : `Bu hızla giderseniz bütçeniz bir sonraki maaş gününe (<strong>${escapeHtml(proj.cycle.dateLabel)}</strong>) rahatça yetiyor ve tahmini <strong>${formatMoney(Math.max(0, proj.projectedEndBalanceTry), state)}</strong> artıyor.`;
+        ? tt('optProj.sumEarlyHtml', {
+            daily: formatMoney(proj.dailyBurnTry, state),
+            canLast: proj.daysCanLast,
+            runOut: escapeHtml(proj.runOutDateLabel),
+            daysLeft: proj.daysLeft,
+          })
+        : tt('optProj.sumGoodHtml', {
+            date: escapeHtml(proj.cycle.dateLabel),
+            surplus: formatMoney(Math.max(0, proj.projectedEndBalanceTry), state),
+          });
 
     const built = buildProjectionChart(proj, state);
 
@@ -478,10 +494,10 @@
         <div>
           <h3 class="card-title">
             ${renderIcon('activity', 18)}
-            <span>"Maaşım Ne Kadar Dayanır?"</span>
-            <span class="health-pill ${proj.status}">${badgeText}</span>
+            <span>${escapeHtml(tt('optProj.titleShort'))}</span>
+            <span class="health-pill ${proj.status}">${escapeHtml(badgeText)}</span>
           </h3>
-          <p class="card-subtitle">Sabit kira/fatura hariç günlük değişken harcama hızına göre dönem sonu tahmini · Detay için noktalara dokun</p>
+          <p class="card-subtitle">${escapeHtml(tt('optProj.subActive'))}</p>
         </div>
       </div>
 
@@ -491,17 +507,17 @@
 
       <div class="proj-stats-row">
         <div class="proj-stat">
-          <span class="item-meta">Günlük Değişken Hız</span>
-          <strong>${formatMoney(proj.dailyBurnTry, state)}/gün</strong>
+          <span class="item-meta">${escapeHtml(tt('optProj.statBurnLabel'))}</span>
+          <strong>${escapeHtml(tt('optProj.statBurnVal', { daily: formatMoney(proj.dailyBurnTry, state) }))}</strong>
         </div>
         <div class="proj-stat">
-          <span class="item-meta">${proj.willRunOutEarly ? 'Tahmini Dayanma' : 'Maaşa Kalan'}</span>
+          <span class="item-meta">${escapeHtml(proj.willRunOutEarly ? tt('optProj.statCanLastLabel') : tt('optProj.statDaysLeftLabel'))}</span>
           <strong style="color:${proj.willRunOutEarly ? 'var(--danger)' : 'var(--success)'};">
-            ${proj.willRunOutEarly ? proj.daysCanLast + ' gün' : proj.daysLeft + ' gün (Yeterli)'}
+            ${escapeHtml(proj.willRunOutEarly ? tt('optProj.statDaysShort', { days: proj.daysCanLast }) : tt('optProj.statDaysEnough', { days: proj.daysLeft }))}
           </strong>
         </div>
         <div class="proj-stat">
-          <span class="item-meta">Tahmini Dönem Sonu</span>
+          <span class="item-meta">${escapeHtml(tt('optProj.statEndLabel'))}</span>
           <strong style="color:${proj.projectedEndBalanceTry < 0 ? 'var(--danger)' : 'var(--success)'};">
             ${formatMoney(proj.projectedEndBalanceTry, state)}
           </strong>

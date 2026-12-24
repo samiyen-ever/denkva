@@ -3,12 +3,30 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getLoc = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
 
   const ACCOUNT_TYPES = {
-    bank: { label: 'Vadesiz Banka', icon: '🏦', short: 'Banka' },
-    cash: { label: 'Nakit Cüzdan', icon: '💵', short: 'Nakit' },
-    investment: { label: 'Yatırım / Birikim', icon: '📈', short: 'Yatırım' },
-    credit_card: { label: 'Kredi Kartı', icon: '💳', short: 'Kredi Kartı' },
+    bank: {
+      get label() { return tt('assets.typeBank'); },
+      icon: '🏦',
+      get short() { return tt('assets.typeBankShort'); },
+    },
+    cash: {
+      get label() { return tt('assets.typeCash'); },
+      icon: '💵',
+      get short() { return tt('assets.typeCashShort'); },
+    },
+    investment: {
+      get label() { return tt('assets.typeInvestment'); },
+      icon: '📈',
+      get short() { return tt('assets.typeInvestmentShort'); },
+    },
+    credit_card: {
+      get label() { return tt('assets.typeCreditCard'); },
+      icon: '💳',
+      get short() { return tt('assets.typeCreditCardShort'); },
+    },
   };
 
   let activeNwResizeObserver = null;
@@ -19,18 +37,22 @@
     const sym = (App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY).symbol;
     const abs = Math.abs(val);
     const sign = val < 0 ? '-' : '';
-    if (abs >= 1000000) return `${sign}${(abs / 1000000).toFixed(1).replace('.', ',')}M ${sym}`;
+    const loc = getLoc();
+    if (abs >= 1000000) {
+      return `${sign}${(abs / 1000000).toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${tt('assets.axisMillion')} ${sym}`;
+    }
     if (abs >= 1000) {
       const k = abs / 1000;
-      const kStr = k >= 10 ? String(Math.round(k)) : k.toFixed(1).replace('.0', '').replace('.', ',');
-      return `${sign}${kStr}B ${sym}`;
+      const kStr = k >= 10 ? String(Math.round(k)) : k.toLocaleString(loc, { maximumFractionDigits: 1 });
+      return `${sign}${kStr}${tt('assets.axisThousand')} ${sym}`;
     }
     return `${sign}${Math.round(abs)} ${sym}`;
   }
 
   function shortPeriodLabel(label) {
     const s = String(label || '').trim();
-    if (!s || s === 'Şimdi') return 'Şimdi';
+    const nowLbl = tt('hub.now');
+    if (!s || s === 'Şimdi' || s === nowLbl) return nowLbl;
     return s.split(/\s+/)[0].slice(0, 7);
   }
 
@@ -63,7 +85,7 @@
     return `
       <div class="nw-trend-box">
         <div class="nw-trend-head">
-          <span class="nw-trend-title">Aydan Aya Net Servet Gidişi</span>
+          <span class="nw-trend-title">${escapeHtml(tt('assets.trendTitle'))}</span>
           <span class="nw-trend-range">${escapeHtml(first.label)} → ${escapeHtml(last.label)}</span>
         </div>
         <div id="nw-chart-host" class="nw-chart-host">
@@ -152,7 +174,7 @@
         .join('');
 
       slot.innerHTML = `
-        <svg class="nw-trend-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Aydan aya Net Servet gidiş grafiği">
+        <svg class="nw-trend-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escapeHtml(tt('assets.trendChartAria'))}">
           <defs>
             <linearGradient id="${uid}_grad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.26" />
@@ -187,12 +209,11 @@
         let deltaHtml = '';
         if (c.pctChange !== null) {
           const isPos = c.pctChange >= 0;
-          const pctStr = isPriv
-            ? '•••'
-            : `${isPos ? '+' : ''}%${Math.abs(c.pctChange).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}`;
-          deltaHtml = `<div class="chart-tip-sub" style="color:${isPos ? 'var(--success)' : 'var(--danger)'}; font-weight:700;">${isPos ? '▲' : '▼'} ${escapeHtml(pctStr)} önceki aya göre</div>`;
+          const numStr = Math.abs(c.pctChange).toLocaleString(getLoc(), { maximumFractionDigits: 1 });
+          const pctStr = isPriv ? '•••' : `${isPos ? '+' : '-'}${tt('assets.pctFmt', { pct: numStr })}`;
+          deltaHtml = `<div class="chart-tip-sub" style="color:${isPos ? 'var(--success)' : 'var(--danger)'}; font-weight:700;">${isPos ? '▲' : '▼'} ${escapeHtml(tt('assets.trendDeltaPrev', { pct: pctStr }))}</div>`;
         } else {
-          deltaHtml = '<div class="chart-tip-sub">Başlangıç dönemi</div>';
+          deltaHtml = `<div class="chart-tip-sub">${escapeHtml(tt('assets.trendStartPeriod'))}</div>`;
         }
         tip.innerHTML = `
           <div class="chart-tip-title">${escapeHtml(c.p.label)}</div>
@@ -256,23 +277,26 @@
     const { renderIcon } = App.Icons;
 
     const alloc = nw.allocation;
+    const lblTry = tt('assets.allocTry');
+    const lblFx = tt('assets.allocFx');
+    const lblGold = tt('assets.allocGold');
     const allocBarHtml =
       alloc.total > 0
         ? `
           <div class="nw-alloc-wrap" id="nw-alloc-wrap">
             <div class="nw-alloc-head">
-              <span class="nw-alloc-title">Varlık Dağılımı</span>
-              <span id="nw-alloc-active-readout" class="nw-alloc-readout">Detay için çubuğa dokun</span>
+              <span class="nw-alloc-title">${escapeHtml(tt('assets.allocTitle'))}</span>
+              <span id="nw-alloc-active-readout" class="nw-alloc-readout">${escapeHtml(tt('assets.allocTapHint'))}</span>
             </div>
-            <div class="nw-alloc-bar" role="img" aria-label="Varlık dağılımı: TL %${alloc.tryPct}, Döviz %${alloc.fxPct}, Gram Altın %${alloc.goldPct}">
-              ${alloc.tryPct > 0 ? `<button type="button" class="nw-alloc-seg seg-try" data-alloc-key="try" style="flex:${alloc.tryTotal};" title="TL: %${alloc.tryPct} (${escapeHtml(formatMoney(alloc.tryTotal, state))})" aria-label="TL %${alloc.tryPct}"></button>` : ''}
-              ${alloc.fxPct > 0 ? `<button type="button" class="nw-alloc-seg seg-fx" data-alloc-key="fx" style="flex:${alloc.fxTotal};" title="Döviz: %${alloc.fxPct} (${escapeHtml(formatMoney(alloc.fxTotal, state))})" aria-label="Döviz %${alloc.fxPct}"></button>` : ''}
-              ${alloc.goldPct > 0 ? `<button type="button" class="nw-alloc-seg seg-gold" data-alloc-key="gold" style="flex:${alloc.goldTotal};" title="Gram Altın: %${alloc.goldPct} (${escapeHtml(formatMoney(alloc.goldTotal, state))})" aria-label="Gram Altın %${alloc.goldPct}"></button>` : ''}
+            <div class="nw-alloc-bar" role="img" aria-label="${escapeHtml(tt('assets.allocBarAria', { tryPct: alloc.tryPct, fxPct: alloc.fxPct, goldPct: alloc.goldPct }))}">
+              ${alloc.tryPct > 0 ? `<button type="button" class="nw-alloc-seg seg-try" data-alloc-key="try" style="flex:${alloc.tryTotal};" title="${escapeHtml(tt('assets.allocSegTitle', { label: lblTry, pct: alloc.tryPct, amount: formatMoney(alloc.tryTotal, state) }))}" aria-label="${escapeHtml(tt('assets.allocSegAria', { label: lblTry, pct: alloc.tryPct }))}"></button>` : ''}
+              ${alloc.fxPct > 0 ? `<button type="button" class="nw-alloc-seg seg-fx" data-alloc-key="fx" style="flex:${alloc.fxTotal};" title="${escapeHtml(tt('assets.allocSegTitle', { label: lblFx, pct: alloc.fxPct, amount: formatMoney(alloc.fxTotal, state) }))}" aria-label="${escapeHtml(tt('assets.allocSegAria', { label: lblFx, pct: alloc.fxPct }))}"></button>` : ''}
+              ${alloc.goldPct > 0 ? `<button type="button" class="nw-alloc-seg seg-gold" data-alloc-key="gold" style="flex:${alloc.goldTotal};" title="${escapeHtml(tt('assets.allocSegTitle', { label: lblGold, pct: alloc.goldPct, amount: formatMoney(alloc.goldTotal, state) }))}" aria-label="${escapeHtml(tt('assets.allocSegAria', { label: lblGold, pct: alloc.goldPct }))}"></button>` : ''}
             </div>
             <div class="nw-alloc-legend">
-              <span class="nw-alloc-item" data-alloc-legend="try"><i class="nw-dot seg-try"></i> TL <strong>%${alloc.tryPct}</strong> <em>(${formatMoney(alloc.tryTotal, state)})</em></span>
-              <span class="nw-alloc-item" data-alloc-legend="fx"><i class="nw-dot seg-fx"></i> Döviz <strong>%${alloc.fxPct}</strong> <em>(${formatMoney(alloc.fxTotal, state)})</em></span>
-              <span class="nw-alloc-item" data-alloc-legend="gold"><i class="nw-dot seg-gold"></i> Gram Altın <strong>%${alloc.goldPct}</strong> <em>(${formatMoney(alloc.goldTotal, state)})</em></span>
+              <span class="nw-alloc-item" data-alloc-legend="try"><i class="nw-dot seg-try"></i> ${escapeHtml(lblTry)} <strong>${escapeHtml(tt('assets.pctFmt', { pct: alloc.tryPct }))}</strong> <em>(${formatMoney(alloc.tryTotal, state)})</em></span>
+              <span class="nw-alloc-item" data-alloc-legend="fx"><i class="nw-dot seg-fx"></i> ${escapeHtml(lblFx)} <strong>${escapeHtml(tt('assets.pctFmt', { pct: alloc.fxPct }))}</strong> <em>(${formatMoney(alloc.fxTotal, state)})</em></span>
+              <span class="nw-alloc-item" data-alloc-legend="gold"><i class="nw-dot seg-gold"></i> ${escapeHtml(lblGold)} <strong>${escapeHtml(tt('assets.pctFmt', { pct: alloc.goldPct }))}</strong> <em>(${formatMoney(alloc.goldTotal, state)})</em></span>
             </div>
           </div>
         `
@@ -291,14 +315,14 @@
         const ci = acc.cycleInfo;
         const stmtText = ci
           ? ci.daysToStatement === 0
-            ? 'Bugün hesap kesim günü'
-            : `Kesime ${ci.daysToStatement} gün var (${ci.statementDateLabel})`
-          : `Kesim: Ayın ${acc.statementDay}'i`;
+            ? tt('assets.ccStmtToday')
+            : tt('assets.ccStmtInDays', { days: ci.daysToStatement, date: ci.statementDateLabel })
+          : tt('assets.ccStmtDay', { day: acc.statementDay });
         const dueText = ci
           ? ci.daysToDue === 0
-            ? 'Son ödeme: Bugün!'
-            : `Son ödeme: ${ci.dueDateLabel} (${ci.daysToDue} gün)`
-          : `Son ödeme: Ayın ${acc.dueDay}'i`;
+            ? tt('assets.ccDueToday')
+            : tt('assets.ccDueInDays', { date: ci.dueDateLabel, days: ci.daysToDue })
+          : tt('assets.ccDueDay', { day: acc.dueDay });
         const usageColor =
           acc.usagePct >= 80 ? 'var(--danger)' : acc.usagePct >= 50 ? 'var(--warning)' : 'var(--accent-600)';
         const hasSource = accSum.items.some((a) => a.type !== 'credit_card');
@@ -311,7 +335,7 @@
                 <div style="min-width:0;">
                   <div class="item-title">
                     <span>${escapeHtml(acc.name)}</span>
-                    <span class="asset-type-pill">${meta.short}</span>
+                    <span class="asset-type-pill">${escapeHtml(meta.short)}</span>
                   </div>
                   <div class="item-meta">${escapeHtml(stmtText)} · ${escapeHtml(dueText)}</div>
                 </div>
@@ -319,35 +343,35 @@
               <div class="asset-item-actions">
                 ${
                   acc.unbilledDebtTry > 0
-                    ? `<button type="button" class="btn btn-secondary btn-sm" data-action="cut-statement" data-id="${acc.id}" title="Mevcut dönem harcamalarını kesilmiş ekstreye aktar">Ekstreyi Kes</button>`
+                    ? `<button type="button" class="btn btn-secondary btn-sm" data-action="cut-statement" data-id="${acc.id}" title="${escapeHtml(tt('assets.ccCutStmtTitle'))}">${escapeHtml(tt('assets.ccCutStmtBtn'))}</button>`
                     : ''
                 }
                 ${
                   acc.debtTry > 0 && hasSource
-                    ? `<button type="button" class="btn btn-secondary btn-sm" data-action="pay-card" data-id="${acc.id}" title="Banka veya nakitten ekstre öde">Ekstre Öde</button>`
+                    ? `<button type="button" class="btn btn-secondary btn-sm" data-action="pay-card" data-id="${acc.id}" title="${escapeHtml(tt('assets.ccPayCardTitle'))}">${escapeHtml(tt('assets.ccPayCardBtn'))}</button>`
                     : ''
                 }
-                <button type="button" class="btn-icon-sm" data-action="edit-acc" data-id="${acc.id}" title="Düzenle">${renderIcon('edit', 15)}</button>
-                <button type="button" class="btn-icon-sm danger" data-action="delete-acc" data-id="${acc.id}" title="Sil">${renderIcon('trash', 15)}</button>
+                <button type="button" class="btn-icon-sm" data-action="edit-acc" data-id="${acc.id}" title="${escapeHtml(tt('common.edit'))}">${renderIcon('edit', 15)}</button>
+                <button type="button" class="btn-icon-sm danger" data-action="delete-acc" data-id="${acc.id}" title="${escapeHtml(tt('common.delete'))}">${renderIcon('trash', 15)}</button>
               </div>
             </div>
 
             <div class="cc-metrics-row">
               <div class="cc-metric">
-                <span class="item-meta">${acc.billedDebtTry > 0 ? 'Kesilmiş Ekstre' : 'Güncel Borç'}</span>
+                <span class="item-meta">${escapeHtml(acc.billedDebtTry > 0 ? tt('assets.ccBilledStmt') : tt('assets.ccCurrentDebt'))}</span>
                 <strong style="color:${acc.debtTry > 0 ? 'var(--danger)' : 'var(--success)'};">${formatMoney(acc.billedDebtTry > 0 ? acc.billedDebtTry : acc.debtTry, state)}</strong>
                 ${
                   acc.billedDebtTry > 0
-                    ? `<span class="item-meta" style="font-size:0.7rem;">Güncel dönem: ${formatMoney(acc.unbilledDebtTry, state)}</span>`
+                    ? `<span class="item-meta" style="font-size:0.7rem;">${escapeHtml(tt('assets.ccUnbilledLabel', { amount: formatMoney(acc.unbilledDebtTry, state) }))}</span>`
                     : ''
                 }
               </div>
               <div class="cc-metric">
-                <span class="item-meta">Kalan Limit</span>
+                <span class="item-meta">${escapeHtml(tt('assets.ccRemainingLimit'))}</span>
                 <strong>${formatMoney(acc.remainingLimitTry, state)}</strong>
               </div>
               <div class="cc-metric">
-                <span class="item-meta">Toplam Limit</span>
+                <span class="item-meta">${escapeHtml(tt('assets.ccTotalLimit'))}</span>
                 <span>${formatMoney(acc.limitTry, state)}</span>
               </div>
             </div>
@@ -358,7 +382,7 @@
                     <div class="cc-limit-bar-track">
                       <span class="cc-limit-bar-fill" style="width:${acc.usagePct}%; background:${usageColor};"></span>
                     </div>
-                    <span class="item-meta">%${acc.usagePct} kullanım</span>
+                    <span class="item-meta">${escapeHtml(tt('assets.ccUsagePct', { pct: acc.usagePct }))}</span>
                   </div>`
                 : ''
             }
@@ -366,8 +390,8 @@
               Array.isArray(acc.cardInstallments) && acc.cardInstallments.length > 0
                 ? `<details class="cc-inst-box">
                     <summary class="cc-inst-summary">
-                      <span>Dönem içi: <strong>${formatMoney(acc.debtTry, state)}</strong> · Gelecek taksitler: <strong>${formatMoney(acc.futureInstallmentsTry, state)}</strong> (${acc.cardInstallments.length} aktif plan)</span>
-                      <span class="plan-guide-chevron">Detay ▾</span>
+                      <span>${tt('assets.ccInstSummaryHtml', { current: formatMoney(acc.debtTry, state), future: formatMoney(acc.futureInstallmentsTry, state), count: acc.cardInstallments.length })}</span>
+                      <span class="plan-guide-chevron">${escapeHtml(tt('assets.ccInstDetailBtn'))}</span>
                     </summary>
                     <div class="cc-inst-list">
                       ${acc.cardInstallments
@@ -376,9 +400,9 @@
                         <div class="cc-inst-row">
                           <div class="cc-inst-row-info">
                             <strong>${escapeHtml(ci.title)}</strong>
-                            <span>${ci.currentInstallment}/${ci.installmentCount} · ${formatMoney(ci.monthlyAmountTry, state)}/ay · Kalan ${formatMoney(ci.futureBlockedTry, state)}</span>
+                            <span>${escapeHtml(tt('assets.ccInstRowMeta', { cur: ci.currentInstallment, total: ci.installmentCount, monthly: formatMoney(ci.monthlyAmountTry, state), remaining: formatMoney(ci.futureBlockedTry, state) }))}</span>
                           </div>
-                          <button type="button" class="btn-icon-sm danger" data-action="delete-cc-inst" data-id="${ci.id}" title="Taksit planını sil / iptal et">${renderIcon('trash', 14)}</button>
+                          <button type="button" class="btn-icon-sm danger" data-action="delete-cc-inst" data-id="${ci.id}" title="${escapeHtml(tt('assets.ccInstDeleteTitle'))}">${renderIcon('trash', 14)}</button>
                         </div>
                       `
                         )
@@ -393,15 +417,15 @@
 
       const isFxOrGold = acc.type === 'investment' && acc.assetType && acc.assetType !== 'TRY';
       const subText = isFxOrGold
-        ? `${formatAssetAmount(acc.assetType, acc.assetAmount)} · Canlı kur karşılığı`
+        ? tt('assets.liveRateEquiv', { asset: formatAssetAmount(acc.assetType, acc.assetAmount) })
         : meta.label;
       const isPriv = App.Utils.isPrivacyMode && App.Utils.isPrivacyMode();
       let pnlBadgeHtml = '';
       if (isFxOrGold && acc.costBasisTry > 0 && acc.gainTry !== null) {
         const isPos = acc.gainTry >= 0;
-        const pctTxt = isPriv ? '•••' : `${isPos ? '+' : ''}%${acc.gainPct}`;
+        const pctTxt = isPriv ? '•••' : `${isPos ? '+' : '-'}${tt('assets.pctFmt', { pct: Math.abs(acc.gainPct) })}`;
         const amtTxt = isPriv ? '••••' : `${isPos ? '+' : ''}${formatMoney(acc.gainTry, state)}`;
-        pnlBadgeHtml = `<span class="asset-pnl-pill ${isPos ? 'pos' : 'neg'}" title="Alış maliyetine göre canlı kâr / zarar">${isPos ? '📈' : '📉'} ${escapeHtml(pctTxt)} (${escapeHtml(amtTxt)})</span>`;
+        pnlBadgeHtml = `<span class="asset-pnl-pill ${isPos ? 'pos' : 'neg'}" title="${escapeHtml(tt('assets.pnlTitle'))}">${isPos ? '📈' : '📉'} ${escapeHtml(pctTxt)} (${escapeHtml(amtTxt)})</span>`;
       }
 
       return `
@@ -412,7 +436,7 @@
               <div style="min-width:0;">
                 <div class="item-title">
                   <span>${escapeHtml(acc.name)}</span>
-                  <span class="asset-type-pill">${escapeHtml(isFxOrGold ? acc.assetType === 'GOLD' ? 'Gram Altın' : acc.assetType : meta.short)}</span>
+                  <span class="asset-type-pill">${escapeHtml(isFxOrGold ? acc.assetType === 'GOLD' ? lblGold : acc.assetType : meta.short)}</span>
                   ${pnlBadgeHtml}
                 </div>
                 <div class="item-meta">${escapeHtml(subText)}</div>
@@ -420,8 +444,8 @@
             </div>
             <div class="asset-item-right">
               <strong class="item-amount ${acc.liveValueTry < 0 ? 'expense' : 'income'}">${formatMoney(acc.liveValueTry, state)}</strong>
-              <button type="button" class="btn-icon-sm" data-action="edit-acc" data-id="${acc.id}" title="Düzenle">${renderIcon('edit', 15)}</button>
-              <button type="button" class="btn-icon-sm danger" data-action="delete-acc" data-id="${acc.id}" title="Sil">${renderIcon('trash', 15)}</button>
+              <button type="button" class="btn-icon-sm" data-action="edit-acc" data-id="${acc.id}" title="${escapeHtml(tt('common.edit'))}">${renderIcon('edit', 15)}</button>
+              <button type="button" class="btn-icon-sm danger" data-action="delete-acc" data-id="${acc.id}" title="${escapeHtml(tt('common.delete'))}">${renderIcon('trash', 15)}</button>
             </div>
           </div>
         </div>
@@ -432,13 +456,13 @@
       accSum.count === 0
         ? `
           <div class="empty-state" style="padding:18px 12px;">
-            <strong>Henüz hesap veya kart eklenmedi</strong>
-            <p>Vadesiz banka, nakit cüzdan, döviz/altın yatırımı veya kredi kartı ekleyerek Net Servet'ini ve kesim tarihlerini takip et.</p>
+            <strong>${escapeHtml(tt('assets.emptyAccountsTitle'))}</strong>
+            <p>${escapeHtml(tt('assets.emptyAccountsDesc'))}</p>
             <div class="asset-quick-chips">
-              <button type="button" class="chip" data-quick-acc-type="bank">🏦 + Vadesiz Banka</button>
-              <button type="button" class="chip" data-quick-acc-type="cash">💵 + Nakit Cüzdan</button>
-              <button type="button" class="chip" data-quick-acc-type="investment">📈 + Altın / Döviz</button>
-              <button type="button" class="chip" data-quick-acc-type="credit_card">💳 + Kredi Kartı</button>
+              <button type="button" class="chip" data-quick-acc-type="bank">${escapeHtml(tt('assets.quickAddBank'))}</button>
+              <button type="button" class="chip" data-quick-acc-type="cash">${escapeHtml(tt('assets.quickAddCash'))}</button>
+              <button type="button" class="chip" data-quick-acc-type="investment">${escapeHtml(tt('assets.quickAddInv'))}</button>
+              <button type="button" class="chip" data-quick-acc-type="credit_card">${escapeHtml(tt('assets.quickAddCard'))}</button>
             </div>
           </div>
         `
@@ -450,13 +474,13 @@
         ? `<section class="card" style="padding:12px;">
             ${App.UI.renderEmptyState({
               iconName: 'wallet',
-              title: 'Açık alacak yok',
+              title: tt('assets.recEmptyTitle'),
               desc:
                 recSum.collectedCount > 0
-                  ? `${recSum.collectedCount} alacak tahsil edildi · Yeni beklediğin ödemeyi buradan ekleyebilirsin.`
-                  : 'Arkadaşlarından veya işten beklediğin ödemeleri ayrı olarak takip edebilirsin.',
+                  ? tt('assets.recEmptyDescCollected', { count: recSum.collectedCount })
+                  : tt('assets.recEmptyDescFresh'),
               actionId: 'add-receivable-btn',
-              actionLabel: '+ Alacak Ekle',
+              actionLabel: tt('assets.recAddPlusBtn'),
               compact: true,
             })}
           </section>`
@@ -464,13 +488,13 @@
           <section class="card">
             <div class="card-header" style="margin-bottom:10px;">
               <div>
-                <h2 class="card-title">🤝 Alacaklarım <span class="asset-type-pill">${recSum.openCount} açık</span></h2>
+                <h2 class="card-title">${escapeHtml(tt('assets.recTitle'))} <span class="asset-type-pill">${escapeHtml(tt('assets.recOpenBadge', { count: recSum.openCount }))}</span></h2>
                 <p class="card-subtitle">
-                  Toplam açık alacak: <strong>${formatMoney(recSum.openTotalTry, state)}</strong>${recSum.collectedCount > 0 ? ` · ${recSum.collectedCount} tahsil edildi` : ''}
+                  ${tt('assets.recTotalOpenHtml', { amount: formatMoney(recSum.openTotalTry, state) })}${recSum.collectedCount > 0 ? escapeHtml(tt('assets.recCollectedMeta', { count: recSum.collectedCount })) : ''}
                 </p>
               </div>
               <button type="button" id="add-receivable-btn" class="btn btn-secondary btn-sm">
-                ${renderIcon('plus', 14)} Alacak Ekle
+                ${renderIcon('plus', 14)} ${escapeHtml(tt('assets.recAddBtn'))}
               </button>
             </div>
             <div class="list-stack">
@@ -481,16 +505,16 @@
                     <div style="min-width:0;">
                       <div class="item-title">${escapeHtml(rec.title)}</div>
                       <div class="item-meta">
-                        ${rec.expectedDate ? 'Beklenen tarih: ' + escapeHtml(formatDateTr(rec.expectedDate)) : 'Tarih belirtilmedi'}
+                        ${escapeHtml(rec.expectedDate ? tt('assets.recExpectedDate', { date: formatDateTr(rec.expectedDate) }) : tt('assets.recNoDate'))}
                       </div>
                     </div>
                     <div class="list-item-right">
                       <strong class="item-amount income">+${formatMoney(rec.amountTry, state)}</strong>
                       <button type="button" class="btn btn-primary btn-sm" data-action="collect-rec" data-id="${rec.id}">
-                        ✓ Tahsil Edildi
+                        ${escapeHtml(tt('assets.recCollectBtn'))}
                       </button>
-                      <button type="button" class="btn-icon-sm" data-action="edit-rec" data-id="${rec.id}" title="Düzenle">${renderIcon('edit', 15)}</button>
-                      <button type="button" class="btn-icon-sm danger" data-action="delete-rec" data-id="${rec.id}" title="Sil">${renderIcon('trash', 15)}</button>
+                      <button type="button" class="btn-icon-sm" data-action="edit-rec" data-id="${rec.id}" title="${escapeHtml(tt('common.edit'))}">${renderIcon('edit', 15)}</button>
+                      <button type="button" class="btn-icon-sm danger" data-action="delete-rec" data-id="${rec.id}" title="${escapeHtml(tt('common.delete'))}">${renderIcon('trash', 15)}</button>
                     </div>
                   </div>
                 `
@@ -505,18 +529,18 @@
       <section class="card net-worth-card">
         <div class="nw-header-row">
           <div>
-            <span class="hero-kicker">Net Servet Özeti</span>
+            <span class="hero-kicker">${escapeHtml(tt('assets.nwTitle'))}</span>
             <strong class="nw-main-val" style="color:${nw.netWorthTry < 0 ? 'var(--danger)' : nw.netWorthTry > 0 ? 'var(--success)' : 'var(--text-primary)'};">
               ${formatMoney(nw.netWorthTry, state)}
             </strong>
           </div>
           <div class="nw-totals-pills">
             <div class="nw-mini-pill">
-              <span>Eldeki Varlık</span>
+              <span>${escapeHtml(tt('assets.nwAssets'))}</span>
               <strong style="color:var(--success);">${formatMoney(nw.totalAssetsTry, state)}</strong>
             </div>
             <div class="nw-mini-pill">
-              <span>Toplam Borç</span>
+              <span>${escapeHtml(tt('assets.nwLiabilities'))}</span>
               <strong style="color:${nw.totalLiabilitiesTry > 0 ? 'var(--danger)' : 'var(--text-secondary)'};">${formatMoney(nw.totalLiabilitiesTry, state)}</strong>
             </div>
           </div>
@@ -525,28 +549,28 @@
         ${
           nw.pendingReceivablesTry > 0
             ? `<div class="nw-pending-rec-note">
-                <span>⏳ Bekleyen alacak: <strong>${formatMoney(nw.pendingReceivablesTry, state)}</strong></span>
+                <span>${tt('assets.nwPendingRecHtml', { amount: formatMoney(nw.pendingReceivablesTry, state) })}</span>
                 <span class="nw-pending-rec-sep">·</span>
-                <span>Tahsil edilince varlıklara eklenir</span>
+                <span>${escapeHtml(tt('assets.nwPendingRecNote'))}</span>
               </div>`
             : ''
         }
 
         <div class="nw-breakdown-grid">
           <div class="nw-break-cell">
-            <span>Hesaplar</span>
+            <span>${escapeHtml(tt('assets.nwBreakdownAccounts'))}</span>
             <strong>+${formatMoney(nw.accountsTotalTry, state)}</strong>
           </div>
           <div class="nw-break-cell ${nw.includeJars ? '' : 'is-excluded'}">
-            <span>Kavanozlar${nw.includeJars ? '' : ' (Hariç)'}</span>
+            <span>${escapeHtml(nw.includeJars ? tt('assets.nwBreakdownJars') : tt('assets.nwBreakdownJarsExcluded'))}</span>
             <strong>${nw.includeJars ? '+' : ''}${formatMoney(nw.jarsTotalTry, state)}</strong>
           </div>
           <div class="nw-break-cell">
-            <span>Aktif Borçlar</span>
+            <span>${escapeHtml(tt('assets.nwBreakdownDebts'))}</span>
             <strong style="color:${nw.activeDebtsTry > 0 ? 'var(--danger)' : 'var(--text-secondary)'};">-${formatMoney(nw.activeDebtsTry, state)}</strong>
           </div>
           <div class="nw-break-cell">
-            <span>Kredi Kartları</span>
+            <span>${escapeHtml(tt('assets.nwBreakdownCards'))}</span>
             <strong style="color:${nw.creditCardDebtsTry > 0 ? 'var(--danger)' : 'var(--text-secondary)'};">-${formatMoney(nw.creditCardDebtsTry, state)}</strong>
           </div>
         </div>
@@ -554,8 +578,8 @@
         <label class="nw-jars-toggle-row">
           <input id="nw-include-jars-toggle" type="checkbox" ${nw.includeJars ? 'checked' : ''} />
           <span>
-            <strong>Kavanozları net servete ayrıca ekle</strong>
-            <small>Tampon & Hedef paran banka hesabında zaten yazılıysa çift sayımı önlemek için kapat.</small>
+            <strong>${escapeHtml(tt('assets.nwIncludeJarsTitle'))}</strong>
+            <small>${escapeHtml(tt('assets.nwIncludeJarsDesc'))}</small>
           </span>
         </label>
 
@@ -567,19 +591,19 @@
       <section class="card">
         <div class="card-header" style="margin-bottom:12px;">
           <div>
-            <h2 class="card-title">${renderIcon('credit-card', 18)} Hesaplar & Kartlar</h2>
-            <p class="card-subtitle">Banka, nakit cüzdan, döviz/altın yatırımı ve kredi kartı kesim takibi</p>
+            <h2 class="card-title">${renderIcon('credit-card', 18)} ${escapeHtml(tt('assets.accountsTitle'))}</h2>
+            <p class="card-subtitle">${escapeHtml(tt('assets.accountsSub'))}</p>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             ${
               canTransfer
                 ? `<button type="button" id="open-transfer-btn" class="btn btn-secondary btn-sm">
-                    ${renderIcon('shuffle', 14)} Transfer Yap
+                    ${renderIcon('shuffle', 14)} ${escapeHtml(tt('assets.transferBtn'))}
                   </button>`
                 : ''
             }
             <button type="button" id="add-account-btn" class="btn btn-primary btn-sm">
-              ${renderIcon('plus', 15)} Hesap / Kart Ekle
+              ${renderIcon('plus', 15)} ${escapeHtml(tt('assets.addAccountBtn'))}
             </button>
           </div>
         </div>
@@ -599,9 +623,9 @@
     if (allocWrap && alloc.total > 0) {
       const readout = allocWrap.querySelector('#nw-alloc-active-readout');
       const allocMeta = {
-        try: { label: 'TL', pct: alloc.tryPct, val: formatMoney(alloc.tryTotal, state) },
-        fx: { label: 'Döviz', pct: alloc.fxPct, val: formatMoney(alloc.fxTotal, state) },
-        gold: { label: 'Gram Altın', pct: alloc.goldPct, val: formatMoney(alloc.goldTotal, state) },
+        try: { label: lblTry, pct: alloc.tryPct, val: formatMoney(alloc.tryTotal, state) },
+        fx: { label: lblFx, pct: alloc.fxPct, val: formatMoney(alloc.fxTotal, state) },
+        gold: { label: lblGold, pct: alloc.goldPct, val: formatMoney(alloc.goldTotal, state) },
       };
       const highlightKey = (key) => {
         allocWrap.querySelectorAll('[data-alloc-key]').forEach((el) => {
@@ -614,9 +638,13 @@
         if (readout) {
           if (key && allocMeta[key]) {
             const m = allocMeta[key];
-            readout.innerHTML = `<strong>${escapeHtml(m.label)}: %${m.pct}</strong> · ${escapeHtml(m.val)}`;
+            readout.innerHTML = tt('assets.allocReadoutHtml', {
+              label: escapeHtml(m.label),
+              pct: m.pct,
+              amount: escapeHtml(m.val),
+            });
           } else {
-            readout.textContent = 'Detay için çubuğa dokun';
+            readout.textContent = tt('assets.allocTapHint');
           }
         }
       };
@@ -660,13 +688,13 @@
         const res = App.Store.cutCreditCardStatement(btn.dataset.id);
         if (!res) return;
         App.UI.showToast(
-          `🧾 ${res.cardName} ekstresi kesildi (${formatMoney(res.billedDebtTry, App.Store.getState())}).`,
+          tt('assets.toastStmtCut', { name: res.cardName, amount: formatMoney(res.billedDebtTry, App.Store.getState()) }),
           {
-            actionLabel: 'Geri Al',
+            actionLabel: tt('common.undo'),
             duration: 5000,
             onAction: () => {
               App.Store.undoCutCreditCardStatement(res.undo);
-              App.UI.showToast('Ekstre kesimi geri alındı.');
+              App.UI.showToast(tt('assets.toastStmtCutUndo'));
             },
           }
         );
@@ -688,8 +716,8 @@
       btn.addEventListener('click', () => {
         const removed = App.Store.deleteAccount(btn.dataset.id);
         if (!removed) return;
-        App.UI.showToast(`"${removed.item.name}" silindi.`, {
-          actionLabel: 'Geri Al',
+        App.UI.showToast(tt('assets.toastAccDeleted', { name: removed.item.name }), {
+          actionLabel: tt('common.undo'),
           duration: 5000,
           onAction: () => {
             App.Store.restoreAccount(
@@ -698,7 +726,7 @@
               removed.affectedExpenseIds,
               removed.removedCardInstallments
             );
-            App.UI.showToast('Hesap geri yüklendi.');
+            App.UI.showToast(tt('assets.toastAccRestored'));
           },
         });
       });
@@ -708,12 +736,12 @@
       btn.addEventListener('click', () => {
         const removed = App.Store.deleteCardInstallment && App.Store.deleteCardInstallment(btn.dataset.id);
         if (!removed) return;
-        App.UI.showToast(`"${removed.plan.title}" taksit planı iptal edildi.`, {
-          actionLabel: 'Geri Al',
+        App.UI.showToast(tt('assets.toastInstCancelled', { title: removed.plan.title }), {
+          actionLabel: tt('common.undo'),
           duration: 5000,
           onAction: () => {
             App.Store.restoreCardInstallment(removed);
-            App.UI.showToast('Taksit planı geri yüklendi.');
+            App.UI.showToast(tt('assets.toastInstRestored'));
           },
         });
       });
@@ -735,12 +763,12 @@
       btn.addEventListener('click', () => {
         const removed = App.Store.deleteReceivable(btn.dataset.id);
         if (!removed) return;
-        App.UI.showToast(`"${removed.item.title}" alacağı silindi.`, {
-          actionLabel: 'Geri Al',
+        App.UI.showToast(tt('assets.toastRecDeleted', { title: removed.item.title }), {
+          actionLabel: tt('common.undo'),
           duration: 5000,
           onAction: () => {
             App.Store.restoreReceivable(removed.item, removed.index);
-            App.UI.showToast('Alacak geri yüklendi.');
+            App.UI.showToast(tt('assets.toastRecRestored'));
           },
         });
       });
@@ -765,48 +793,48 @@
 
     const dayOpts = (selected) =>
       Array.from({ length: 31 }, (_, i) => i + 1)
-        .map((d) => `<option value="${d}" ${d === selected ? 'selected' : ''}>Ayın ${d}. günü</option>`)
+        .map((d) => `<option value="${d}" ${d === selected ? 'selected' : ''}>${escapeHtml(tt('assets.dayOfMonthOpt', { day: d }))}</option>`)
         .join('');
 
     const html = `
       <form id="account-modal-form" class="form-grid">
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="acc-type">Hesap / Kart Türü</label>
+            <label for="acc-type">${escapeHtml(tt('assets.modalAccType'))}</label>
             <select id="acc-type" class="select">
-              <option value="bank" ${curType === 'bank' ? 'selected' : ''}>🏦 Vadesiz Banka</option>
-              <option value="cash" ${curType === 'cash' ? 'selected' : ''}>💵 Nakit Cüzdan</option>
-              <option value="investment" ${curType === 'investment' ? 'selected' : ''}>📈 Yatırım / Birikim</option>
-              <option value="credit_card" ${curType === 'credit_card' ? 'selected' : ''}>💳 Kredi Kartı</option>
+              <option value="bank" ${curType === 'bank' ? 'selected' : ''}>${ACCOUNT_TYPES.bank.icon} ${escapeHtml(ACCOUNT_TYPES.bank.label)}</option>
+              <option value="cash" ${curType === 'cash' ? 'selected' : ''}>${ACCOUNT_TYPES.cash.icon} ${escapeHtml(ACCOUNT_TYPES.cash.label)}</option>
+              <option value="investment" ${curType === 'investment' ? 'selected' : ''}>${ACCOUNT_TYPES.investment.icon} ${escapeHtml(ACCOUNT_TYPES.investment.label)}</option>
+              <option value="credit_card" ${curType === 'credit_card' ? 'selected' : ''}>${ACCOUNT_TYPES.credit_card.icon} ${escapeHtml(ACCOUNT_TYPES.credit_card.label)}</option>
             </select>
           </div>
           <div class="field">
-            <label for="acc-name">Hesap / Kart Adı</label>
-            <input id="acc-name" class="input" type="text" required placeholder="Örn: Maaş Bankası, Cüzdan, Axess" value="${existing ? escapeHtml(existing.name) : ''}" />
+            <label for="acc-name">${escapeHtml(tt('assets.modalAccName'))}</label>
+            <input id="acc-name" class="input" type="text" required placeholder="${escapeHtml(tt('assets.modalAccNamePh'))}" value="${existing ? escapeHtml(existing.name) : ''}" />
           </div>
         </div>
 
         <!-- Banka / Nakit bakiye -->
         <div id="acc-std-fields" class="field" style="${curType === 'bank' || curType === 'cash' ? '' : 'display:none;'}">
-          <label for="acc-balance">Güncel Bakiye (${currencyMeta.label})</label>
-          <input id="acc-balance" class="input" type="number" step="any" placeholder="Örn: 25000" value="${existing && (existing.type === 'bank' || existing.type === 'cash') ? formatInputNumber(existing.balanceTry, state) : ''}" />
+          <label for="acc-balance">${escapeHtml(tt('assets.modalBalance', { currency: currencyMeta.label }))}</label>
+          <input id="acc-balance" class="input" type="number" step="any" placeholder="${escapeHtml(tt('assets.modalBalancePh'))}" value="${existing && (existing.type === 'bank' || existing.type === 'cash') ? formatInputNumber(existing.balanceTry, state) : ''}" />
         </div>
 
         <!-- Yatırım / Birikim alanları -->
         <div id="acc-inv-fields" class="form-grid" style="${curType === 'investment' ? '' : 'display:none;'}">
           <div class="form-grid cols-2">
             <div class="field">
-              <label for="acc-asset-type">Varlık Türü</label>
+              <label for="acc-asset-type">${escapeHtml(tt('assets.modalAssetType'))}</label>
               <select id="acc-asset-type" class="select">
-                <option value="TRY" ${curAssetType === 'TRY' ? 'selected' : ''}>TL (₺)</option>
-                <option value="USD" ${curAssetType === 'USD' ? 'selected' : ''}>Amerikan Doları ($)</option>
-                <option value="EUR" ${curAssetType === 'EUR' ? 'selected' : ''}>Euro (€)</option>
-                <option value="GOLD" ${curAssetType === 'GOLD' ? 'selected' : ''}>Gram Altın (gr)</option>
+                <option value="TRY" ${curAssetType === 'TRY' ? 'selected' : ''}>${escapeHtml(tt('assets.assetTry'))}</option>
+                <option value="USD" ${curAssetType === 'USD' ? 'selected' : ''}>${escapeHtml(tt('assets.assetUsd'))}</option>
+                <option value="EUR" ${curAssetType === 'EUR' ? 'selected' : ''}>${escapeHtml(tt('assets.assetEur'))}</option>
+                <option value="GOLD" ${curAssetType === 'GOLD' ? 'selected' : ''}>${escapeHtml(tt('assets.assetGold'))}</option>
               </select>
             </div>
             <div class="field">
-              <label for="acc-asset-amount" id="acc-asset-lbl">${curAssetType === 'TRY' ? `Tutar (${currencyMeta.label})` : curAssetType === 'GOLD' ? 'Miktar (Gram)' : `Miktar (${curAssetType})`}</label>
-              <input id="acc-asset-amount" class="input" type="number" min="0" step="any" placeholder="Örn: 12.5" value="${
+              <label for="acc-asset-amount" id="acc-asset-lbl">${escapeHtml(curAssetType === 'TRY' ? tt('assets.modalAmountCurrency', { currency: currencyMeta.label }) : curAssetType === 'GOLD' ? tt('assets.modalQtyGram') : tt('assets.modalQtyUnit', { unit: curAssetType }))}</label>
+              <input id="acc-asset-amount" class="input" type="number" min="0" step="any" placeholder="${escapeHtml(tt('assets.modalQtyPh'))}" value="${
                 existing && existing.type === 'investment'
                   ? curAssetType === 'TRY'
                     ? formatInputNumber(existing.balanceTry, state)
@@ -816,13 +844,13 @@
             </div>
           </div>
           <div id="acc-cost-basis-wrap" class="field" style="${curAssetType !== 'TRY' ? '' : 'display:none;'}">
-            <label for="acc-cost-basis">Alış Maliyeti (${currencyMeta.label} — İsteğe bağlı)</label>
-            <input id="acc-cost-basis" class="input" type="number" min="0" step="any" placeholder="Örn: 18500 (boş bırakılabilir)" value="${
+            <label for="acc-cost-basis">${escapeHtml(tt('assets.modalCostBasis', { currency: currencyMeta.label }))}</label>
+            <input id="acc-cost-basis" class="input" type="number" min="0" step="any" placeholder="${escapeHtml(tt('assets.modalCostBasisPh'))}" value="${
               existing && existing.type === 'investment' && existing.costBasisTry > 0
                 ? formatInputNumber(existing.costBasisTry, state)
                 : ''
             }" />
-            <span class="hint-text" style="font-size:0.74rem;">Girersen canlı kurdan anlık kâr/zarar yüzdesi kartında gösterilir.</span>
+            <span class="hint-text" style="font-size:0.74rem;">${escapeHtml(tt('assets.modalCostBasisHint'))}</span>
           </div>
         </div>
 
@@ -830,38 +858,38 @@
         <div id="acc-cc-fields" class="form-grid" style="${curType === 'credit_card' ? '' : 'display:none;'}">
           <div class="form-grid cols-2">
             <div class="field">
-              <label for="acc-cc-limit">Toplam Limit (${currencyMeta.label})</label>
-              <input id="acc-cc-limit" class="input" type="number" min="0" step="any" placeholder="Örn: 60000" value="${existing && existing.type === 'credit_card' ? formatInputNumber(existing.limitTry, state) : ''}" />
+              <label for="acc-cc-limit">${escapeHtml(tt('assets.modalCcLimit', { currency: currencyMeta.label }))}</label>
+              <input id="acc-cc-limit" class="input" type="number" min="0" step="any" placeholder="${escapeHtml(tt('assets.modalCcLimitPh'))}" value="${existing && existing.type === 'credit_card' ? formatInputNumber(existing.limitTry, state) : ''}" />
             </div>
             <div class="field">
-              <label for="acc-cc-debt">Toplam Kart Borcu (${currencyMeta.label})</label>
-              <input id="acc-cc-debt" class="input" type="number" min="0" step="any" placeholder="Örn: 8500" value="${existing && existing.type === 'credit_card' ? formatInputNumber(existing.debtTry, state) : ''}" />
+              <label for="acc-cc-debt">${escapeHtml(tt('assets.modalCcDebt', { currency: currencyMeta.label }))}</label>
+              <input id="acc-cc-debt" class="input" type="number" min="0" step="any" placeholder="${escapeHtml(tt('assets.modalCcDebtPh'))}" value="${existing && existing.type === 'credit_card' ? formatInputNumber(existing.debtTry, state) : ''}" />
             </div>
           </div>
           <div class="field">
-            <label for="acc-cc-billed">Kesilmiş Ekstre Borcu (${currencyMeta.label} — İsteğe bağlı)</label>
-            <input id="acc-cc-billed" class="input" type="number" min="0" step="any" placeholder="Boş bırakılırsa tüm borç tek kalem sayılır" value="${existing && existing.type === 'credit_card' && existing.billedDebtTry > 0 ? formatInputNumber(existing.billedDebtTry, state) : ''}" />
+            <label for="acc-cc-billed">${escapeHtml(tt('assets.modalCcBilled', { currency: currencyMeta.label }))}</label>
+            <input id="acc-cc-billed" class="input" type="number" min="0" step="any" placeholder="${escapeHtml(tt('assets.modalCcBilledPh'))}" value="${existing && existing.type === 'credit_card' && existing.billedDebtTry > 0 ? formatInputNumber(existing.billedDebtTry, state) : ''}" />
           </div>
           <div class="form-grid cols-2">
             <div class="field">
-              <label for="acc-cc-stmt">Hesap Kesim Günü</label>
+              <label for="acc-cc-stmt">${escapeHtml(tt('assets.modalCcStmtDay'))}</label>
               <select id="acc-cc-stmt" class="select">${dayOpts(existing ? existing.statementDay || 1 : 1)}</select>
             </div>
             <div class="field">
-              <label for="acc-cc-due">Son Ödeme Günü</label>
+              <label for="acc-cc-due">${escapeHtml(tt('assets.modalCcDueDay'))}</label>
               <select id="acc-cc-due" class="select">${dayOpts(existing ? existing.dueDay || 11 : 11)}</select>
             </div>
           </div>
         </div>
 
         <div class="modal-actions">
-          <button type="button" id="acc-cancel-btn" class="btn btn-secondary">İptal</button>
-          <button type="submit" class="btn btn-primary">${isEdit ? 'Güncelle' : 'Kaydet'}</button>
+          <button type="button" id="acc-cancel-btn" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(isEdit ? tt('common.update') : tt('common.save'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal(isEdit ? 'Hesap / Kart Düzenle' : 'Yeni Hesap / Kart Ekle', html, (root, close) => {
+    App.UI.openModal(isEdit ? tt('assets.modalEditAccTitle') : tt('assets.modalAddAccTitle'), html, (root, close) => {
       const typeSel = root.querySelector('#acc-type');
       const stdBox = root.querySelector('#acc-std-fields');
       const invBox = root.querySelector('#acc-inv-fields');
@@ -881,7 +909,11 @@
       function syncAssetLabel() {
         const at = assetSel.value;
         assetLbl.textContent =
-          at === 'TRY' ? `Tutar (${currencyMeta.label})` : at === 'GOLD' ? 'Miktar (Gram)' : `Miktar (${at})`;
+          at === 'TRY'
+            ? tt('assets.modalAmountCurrency', { currency: currencyMeta.label })
+            : at === 'GOLD'
+            ? tt('assets.modalQtyGram')
+            : tt('assets.modalQtyUnit', { unit: at });
         if (costWrap) costWrap.style.display = at !== 'TRY' ? '' : 'none';
       }
 
@@ -926,10 +958,10 @@
 
         if (isEdit) {
           App.Store.updateAccount(existing.id, payload);
-          App.UI.showToast('Hesap / kart güncellendi.');
+          App.UI.showToast(tt('assets.toastAccUpdated'));
         } else {
           App.Store.addAccount(payload);
-          App.UI.showToast('Yeni hesap / kart eklendi.');
+          App.UI.showToast(tt('assets.toastAccAdded'));
         }
         close();
       });
@@ -943,7 +975,7 @@
     const accounts = state.accounts || [];
     const sources = accounts.filter((a) => a.type !== 'credit_card');
     if (sources.length === 0 || accounts.length < 2) {
-      App.UI.showToast('Transfer için en az 1 kaynak hesap ve 1 hedef hesap/kart gerekir.');
+      App.UI.showToast(tt('assets.toastTransferNeedTwo'));
       return;
     }
 
@@ -959,7 +991,7 @@
           const meta = ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.bank;
           const extra =
             a.type === 'credit_card'
-              ? ` (Borç: ${formatMoney(a.debtTry, state)})`
+              ? tt('assets.transferDebtSuffix', { amount: formatMoney(a.debtTry, state) })
               : ` (${formatMoney(App.Store.getAccountLiveValueTry(a, state.rates), state)})`;
           return `<option value="${a.id}" ${a.id === selectedId ? 'selected' : ''}>${meta.icon} ${escapeHtml(a.name)}${escapeHtml(extra)}</option>`;
         })
@@ -976,29 +1008,29 @@
     const html = `
       <form id="transfer-modal-form" class="form-grid">
         <div class="field">
-          <label for="tr-from">Kaynak Hesap (Çıkış)</label>
+          <label for="tr-from">${escapeHtml(tt('assets.transferFromLabel'))}</label>
           <select id="tr-from" class="select">${renderOpts(sources, defaultFromId)}</select>
         </div>
 
         <div class="field">
-          <label for="tr-to">Hedef Hesap / Kredi Kartı (Giriş)</label>
+          <label for="tr-to">${escapeHtml(tt('assets.transferToLabel'))}</label>
           <select id="tr-to" class="select">${renderOpts(accounts, defaultToId)}</select>
         </div>
 
         <div class="field">
-          <label for="tr-amount">Transfer Tutarı (${currencyMeta.label})</label>
-          <input id="tr-amount" class="input" type="number" min="0.01" step="any" required placeholder="Örn: 5000" value="${presetAmt}" />
+          <label for="tr-amount">${escapeHtml(tt('assets.transferAmountLabel', { currency: currencyMeta.label }))}</label>
+          <input id="tr-amount" class="input" type="number" min="0.01" step="any" required placeholder="${escapeHtml(tt('assets.transferAmountPh'))}" value="${presetAmt}" />
           <div id="tr-card-hint" class="hint-text" style="font-size:0.78rem;"></div>
         </div>
 
         <div class="modal-actions">
-          <button type="button" id="tr-cancel-btn" class="btn btn-secondary">İptal</button>
-          <button type="submit" id="tr-submit-btn" class="btn btn-primary">Transferi Uygula</button>
+          <button type="button" id="tr-cancel-btn" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" id="tr-submit-btn" class="btn btn-primary">${escapeHtml(tt('assets.transferSubmitBtn'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal('Hesaplar Arası Transfer / Ekstre Öde', html, (root, close) => {
+    App.UI.openModal(tt('assets.transferModalTitle'), html, (root, close) => {
       const fromSel = root.querySelector('#tr-from');
       const toSel = root.querySelector('#tr-to');
       const amtInp = root.querySelector('#tr-amount');
@@ -1008,14 +1040,14 @@
       function syncHint() {
         const toAcc = accounts.find((a) => a.id === toSel.value);
         if (toAcc && toAcc.type === 'credit_card') {
-          submitBtn.textContent = 'Kredi Kartı Ekstresini Öde';
+          submitBtn.textContent = tt('assets.transferPayCardBtn');
           const billed = Math.min(Number(toAcc.debtTry) || 0, Math.max(0, Number(toAcc.billedDebtTry) || 0));
           hintBox.innerHTML =
             toAcc.debtTry > 0
               ? billed > 0
-                ? `Kesilmiş ekstre: <strong>${formatMoney(billed, state)}</strong> · Toplam borç: <strong>${formatMoney(toAcc.debtTry, state)}</strong><br /><button type="button" id="tr-fill-billed" class="tag-reset-btn">Kesilmiş ekstreyi doldur</button> · <button type="button" id="tr-fill-debt" class="tag-reset-btn">Tüm borcu doldur</button>`
-                : `Kart borcu: <strong>${formatMoney(toAcc.debtTry, state)}</strong> · <button type="button" id="tr-fill-debt" class="tag-reset-btn">Tüm borcu doldur</button>`
-              : 'Bu kartın şu an güncel borcu görünmüyor.';
+                ? `${tt('assets.transferBilledHintHtml', { billed: formatMoney(billed, state), total: formatMoney(toAcc.debtTry, state) })}<br /><button type="button" id="tr-fill-billed" class="tag-reset-btn">${escapeHtml(tt('assets.transferFillBilled'))}</button> · <button type="button" id="tr-fill-debt" class="tag-reset-btn">${escapeHtml(tt('assets.transferFillAllDebt'))}</button>`
+                : `${tt('assets.transferCardDebtHintHtml', { total: formatMoney(toAcc.debtTry, state) })} · <button type="button" id="tr-fill-debt" class="tag-reset-btn">${escapeHtml(tt('assets.transferFillAllDebt'))}</button>`
+              : escapeHtml(tt('assets.transferNoDebt'));
           const fillBilledBtn = hintBox.querySelector('#tr-fill-billed');
           if (fillBilledBtn) {
             fillBilledBtn.addEventListener('click', () => {
@@ -1029,8 +1061,8 @@
             });
           }
         } else {
-          submitBtn.textContent = 'Transferi Uygula';
-          hintBox.textContent = 'Kaynak hesaptan düşülüp hedef hesaba aktarılır (Yatırım hesaplarında güncel kur kullanılır).';
+          submitBtn.textContent = tt('assets.transferSubmitBtn');
+          hintBox.textContent = tt('assets.transferNormalHint');
         }
       }
 
@@ -1043,7 +1075,7 @@
         const fromId = fromSel.value;
         const toId = toSel.value;
         if (fromId === toId) {
-          App.UI.showToast('Kaynak ve hedef hesap aynı olamaz.');
+          App.UI.showToast(tt('assets.toastTransferSame'));
           return;
         }
         const rawAmt = parseFloat(amtInp.value);
@@ -1051,19 +1083,19 @@
         const amtTry = toTry(rawAmt, state.currency, state.rates);
         const res = App.Store.transferBetweenAccounts(fromId, toId, amtTry);
         if (!res.ok) {
-          App.UI.showToast(res.error || 'Transfer gerçekleştirilemedi.');
+          App.UI.showToast(res.error || tt('assets.toastTransferFailed'));
           return;
         }
         close();
         const msg = res.isCardPayment
-          ? `${res.fromName} → ${res.toName} ekstre ödemesi (${formatMoney(amtTry, state)}) yapıldı.`
-          : `${res.fromName} → ${res.toName} (${formatMoney(amtTry, state)}) aktarıldı.`;
+          ? tt('assets.toastCardPaid', { from: res.fromName, to: res.toName, amount: formatMoney(amtTry, state) })
+          : tt('assets.toastTransferred', { from: res.fromName, to: res.toName, amount: formatMoney(amtTry, state) });
         App.UI.showToast(msg, {
-          actionLabel: 'Geri Al',
+          actionLabel: tt('common.undo'),
           duration: 5000,
           onAction: () => {
             App.Store.undoTransfer(res.undo);
-            App.UI.showToast('Transfer geri alındı.');
+            App.UI.showToast(tt('assets.toastTransferUndo'));
           },
         });
       });
@@ -1079,27 +1111,27 @@
     const html = `
       <form id="receivable-modal-form" class="form-grid">
         <div class="field">
-          <label for="rec-title">Kişi / Açıklama</label>
-          <input id="rec-title" class="input" type="text" required placeholder="Örn: Ahmet (Yemek paylaşımı), Freelance bakiye" value="${existing ? escapeHtml(existing.title) : ''}" />
+          <label for="rec-title">${escapeHtml(tt('assets.recModalPerson'))}</label>
+          <input id="rec-title" class="input" type="text" required placeholder="${escapeHtml(tt('assets.recModalPersonPh'))}" value="${existing ? escapeHtml(existing.title) : ''}" />
         </div>
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="rec-amount">Tutar (${currencyMeta.label})</label>
-            <input id="rec-amount" class="input" type="number" min="0.01" step="any" required placeholder="Örn: 1500" value="${existing ? formatInputNumber(existing.amountTry, state) : ''}" />
+            <label for="rec-amount">${escapeHtml(tt('assets.modalAmountCurrency', { currency: currencyMeta.label }))}</label>
+            <input id="rec-amount" class="input" type="number" min="0.01" step="any" required placeholder="${escapeHtml(tt('assets.recModalAmountPh'))}" value="${existing ? formatInputNumber(existing.amountTry, state) : ''}" />
           </div>
           <div class="field">
-            <label for="rec-date">Beklenen Tarih (İsteğe bağlı)</label>
+            <label for="rec-date">${escapeHtml(tt('assets.recModalDate'))}</label>
             <input id="rec-date" class="input" type="date" value="${existing ? escapeHtml(existing.expectedDate || '') : ''}" />
           </div>
         </div>
         <div class="modal-actions">
-          <button type="button" id="rec-cancel-btn" class="btn btn-secondary">İptal</button>
-          <button type="submit" class="btn btn-primary">${isEdit ? 'Güncelle' : 'Alacağı Kaydet'}</button>
+          <button type="button" id="rec-cancel-btn" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(isEdit ? tt('common.update') : tt('assets.recModalSaveBtn'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal(isEdit ? 'Alacağı Düzenle' : 'Yeni Alacak Ekle', html, (root, close) => {
+    App.UI.openModal(isEdit ? tt('assets.recModalEditTitle') : tt('assets.recModalAddTitle'), html, (root, close) => {
       root.querySelector('#rec-cancel-btn').addEventListener('click', close);
       root.querySelector('#receivable-modal-form').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -1111,10 +1143,10 @@
 
         if (isEdit) {
           App.Store.updateReceivable(existing.id, { title, amountTry, expectedDate });
-          App.UI.showToast('Alacak güncellendi.');
+          App.UI.showToast(tt('assets.toastRecUpdated'));
         } else {
           App.Store.addReceivable({ title, amountTry, expectedDate });
-          App.UI.showToast('Alacak eklendi.');
+          App.UI.showToast(tt('assets.toastRecAdded'));
         }
         close();
       });
@@ -1130,12 +1162,12 @@
     if (depositAccounts.length === 0) {
       const undo = App.Store.collectReceivable(rec.id, '');
       if (!undo) return;
-      App.UI.showToast(`"${rec.title}" (${formatMoney(rec.amountTry, state)}) tahsil edildi.`, {
-        actionLabel: 'Geri Al',
+      App.UI.showToast(tt('assets.toastRecCollectedSimple', { title: rec.title, amount: formatMoney(rec.amountTry, state) }), {
+        actionLabel: tt('common.undo'),
         duration: 5000,
         onAction: () => {
           App.Store.uncollectReceivable(undo);
-          App.UI.showToast('Tahsilat geri alındı.');
+          App.UI.showToast(tt('assets.toastRecCollectUndo'));
         },
       });
       return;
@@ -1147,25 +1179,25 @@
           const meta = ACCOUNT_TYPES[a.type] || ACCOUNT_TYPES.bank;
           return `<option value="${a.id}">${meta.icon} ${escapeHtml(a.name)} (${escapeHtml(formatMoney(a.balanceTry, state))})</option>`;
         })
-        .join('') + '<option value="">Hesaba ekleme (Sadece alacağı kapat)</option>';
+        .join('') + `<option value="">${escapeHtml(tt('assets.collectNoAccountOpt'))}</option>`;
 
     const html = `
       <form id="collect-rec-form" class="form-grid">
         <p class="hint-text" style="margin:0;">
-          <strong>${escapeHtml(rec.title)}</strong> için <strong>${formatMoney(rec.amountTry, state)}</strong> tahsil ediliyor. Tutarı hangi hesaba eklemek istersin?
+          ${tt('assets.collectPromptHtml', { title: escapeHtml(rec.title), amount: formatMoney(rec.amountTry, state) })}
         </p>
         <div class="field">
-          <label for="collect-rec-acc">Hedef Hesap (İsteğe bağlı)</label>
+          <label for="collect-rec-acc">${escapeHtml(tt('assets.collectTargetLabel'))}</label>
           <select id="collect-rec-acc" class="select">${optsHtml}</select>
         </div>
         <div class="modal-actions">
-          <button type="button" id="collect-rec-cancel" class="btn btn-secondary">İptal</button>
-          <button type="submit" class="btn btn-primary">✓ Tahsil Edildi Olarak İşaretle</button>
+          <button type="button" id="collect-rec-cancel" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(tt('assets.collectSubmitBtn'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal('Alacağı Tahsil Et', html, (root, close) => {
+    App.UI.openModal(tt('assets.collectModalTitle'), html, (root, close) => {
       root.querySelector('#collect-rec-cancel').addEventListener('click', close);
       root.querySelector('#collect-rec-form').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -1175,14 +1207,14 @@
         if (!undo) return;
         const accObj = targetId ? App.Store.getAccountById(targetId) : null;
         const msg = accObj
-          ? `"${rec.title}" tahsil edildi ve ${accObj.name} hesabına eklendi.`
-          : `"${rec.title}" tahsil edildi olarak kapatıldı.`;
+          ? tt('assets.toastRecCollectedAccount', { title: rec.title, account: accObj.name })
+          : tt('assets.toastRecCollectedClosed', { title: rec.title });
         App.UI.showToast(msg, {
-          actionLabel: 'Geri Al',
+          actionLabel: tt('common.undo'),
           duration: 5000,
           onAction: () => {
             App.Store.uncollectReceivable(undo);
-            App.UI.showToast('Tahsilat geri alındı.');
+            App.UI.showToast(tt('assets.toastRecCollectUndo'));
           },
         });
       });

@@ -5,6 +5,7 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
 
   function escapeIcsText(str) {
     return String(str == null ? '' : str)
@@ -51,8 +52,8 @@
         date: ev.date,
         summary: `Denkva: ${ev.title}${amtStr}`,
         description: isPriv
-          ? `${ev.title} yaklaşan ödeme hatırlatması (Tutar gizlilik modu nedeniyle gizlendi).`
-          : `${ev.title} (${formatMoney(ev.amountTry, state)}) son ödeme hatırlatması.`,
+          ? tt('calExtra.tlDescPriv', { title: ev.title })
+          : tt('calExtra.tlDesc', { title: ev.title, amount: formatMoney(ev.amountTry, state) }),
       });
     });
 
@@ -67,8 +68,8 @@
         date: dt,
         summary: `Denkva: ${exp.title}${amtStr}`,
         description: isPriv
-          ? `Sıradaki gider hatırlatması: ${exp.title}`
-          : `Sıradaki gider: ${exp.title} (${formatMoney(exp.amountTry, state)})`,
+          ? tt('calExtra.expDescPriv', { title: exp.title })
+          : tt('calExtra.expDesc', { title: exp.title, amount: formatMoney(exp.amountTry, state) }),
       });
     });
 
@@ -81,10 +82,10 @@
       items.push({
         uid: `denkva-rec-${rec.id}@denkva.local`,
         date: dt,
-        summary: `Denkva Alacak: ${rec.title}${amtStr}`,
+        summary: tt('calExtra.recSummary', { title: rec.title }) + amtStr,
         description: isPriv
-          ? `Beklenen alacak hatırlatması: ${rec.title}`
-          : `Beklenen alacak: ${rec.title} (+${formatMoney(rec.amountTry, state)})`,
+          ? tt('calExtra.recDescPriv', { title: rec.title })
+          : tt('calExtra.recDesc', { title: rec.title, amount: formatMoney(rec.amountTry, state) }),
       });
     });
 
@@ -100,7 +101,7 @@
       'PRODID:-//Denkva//v2 Offline Budget//TR',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
-      'X-WR-CALNAME:Denkva Yaklaşan Ödemeler',
+      'X-WR-CALNAME:' + tt('calendar.upcomingCalName'),
     ];
 
     events.forEach((ev) => {
@@ -126,7 +127,7 @@
   function exportUpcomingPaymentsIcs() {
     const events = buildUpcomingCalendarEvents();
     if (events.length === 0) {
-      return { ok: false, count: 0, error: 'Önümüzdeki 30 günde takvime aktarılacak yaklaşan ödeme bulunamadı.' };
+      return { ok: false, count: 0, error: tt('calExtra.noUpcomingError') };
     }
     const content = buildIcsContent(events);
     const filename = `denkva-odemeler-${App.Utils.getTodayIso()}.ics`;
@@ -154,7 +155,7 @@
     });
 
     if (subs.length === 0) {
-      return { ok: false, count: 0, error: 'Takvime aktarılacak aktif veya deneme aboneliği bulunamadı.' };
+      return { ok: false, count: 0, error: tt('calExtra.noActiveSubsError') };
     }
 
     const lines = [
@@ -163,7 +164,7 @@
       'PRODID:-//Denkva//v2 Subscriptions Calendar//TR',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
-      'X-WR-CALNAME:Denkva Abonelik Takvimi',
+      'X-WR-CALNAME:' + tt('calendar.calName'),
     ];
 
     let count = 0;
@@ -178,14 +179,14 @@
       if (st === 'trial' && sub.trialEndDate && sub.trialEndDate >= todayIso) {
         const dt = parseIsoLocal(sub.trialEndDate);
         if (dt) {
-          const summary = `Denkva Deneme Bitişi: ${titleBase}${amtStr}`;
+          const summary = tt('calendar.trialEvent', { title: titleBase }) + amtStr;
           lines.push('BEGIN:VEVENT');
           lines.push(`UID:denkva-trial-${sub.id}@denkva.local`);
           lines.push(`DTSTAMP:${nowStamp}`);
           lines.push(`DTSTART;VALUE=DATE:${toYmdBasic(dt)}`);
           lines.push(`DTEND;VALUE=DATE:${nextDayYmdBasic(dt)}`);
           lines.push(`SUMMARY:${escapeIcsText(summary)}`);
-          lines.push(`DESCRIPTION:${escapeIcsText('Deneme süresi bitmeden önce iptal veya devam kararı ver.')}`);
+          lines.push(`DESCRIPTION:${escapeIcsText(tt('calExtra.trialDesc'))}`);
           lines.push('BEGIN:VALARM');
           lines.push('ACTION:DISPLAY');
           lines.push(`DESCRIPTION:${escapeIcsText(summary)}`);
@@ -206,7 +207,7 @@
       } else if (sub.billingCycle === 'quarterly') {
         rrule = 'FREQ=MONTHLY;INTERVAL=3';
       }
-      const summary = `Denkva Abonelik: ${titleBase}${amtStr}`;
+      const summary = tt('calendar.subEvent', { title: titleBase }) + amtStr;
       lines.push('BEGIN:VEVENT');
       lines.push(`UID:denkva-sub-${sub.id}@denkva.local`);
       lines.push(`DTSTAMP:${nowStamp}`);
@@ -214,7 +215,7 @@
       lines.push(`DTEND;VALUE=DATE:${nextDayYmdBasic(dt)}`);
       lines.push(`RRULE:${rrule}`);
       lines.push(`SUMMARY:${escapeIcsText(summary)}`);
-      lines.push(`DESCRIPTION:${escapeIcsText(`${titleBase} abonelik yenileme hatırlatması.`)}`);
+      lines.push(`DESCRIPTION:${escapeIcsText(tt('calExtra.subDesc', { title: titleBase }))}`);
       lines.push('BEGIN:VALARM');
       lines.push('ACTION:DISPLAY');
       lines.push(`DESCRIPTION:${escapeIcsText(summary)}`);
@@ -225,7 +226,7 @@
     });
 
     if (count === 0) {
-      return { ok: false, count: 0, error: 'Takvime aktarılacak geçerli abonelik tarihi bulunamadı.' };
+      return { ok: false, count: 0, error: tt('calExtra.noValidSubDatesError') };
     }
 
     lines.push('END:VCALENDAR');

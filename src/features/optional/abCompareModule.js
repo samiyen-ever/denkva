@@ -4,12 +4,17 @@
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const tCat = (c) => (c ? (App.I18n ? App.I18n.translateCategoryName(c) : c.name) : '');
+
   let draft = {
-    aTitle: 'Seçenek A',
+    aTitle: '',
+    aTitleTouched: false,
     aAmount: '',
     aCat: '',
     aTiming: 'now', // 'now' | 'next_month' | 'inst_3' | 'inst_6'
-    bTitle: 'Seçenek B',
+    bTitle: '',
+    bTitleTouched: false,
     bAmount: '',
     bCat: '',
     bTiming: 'inst_3',
@@ -23,17 +28,17 @@
   }
 
   function timingLabel(timing) {
-    if (timing === 'next_month') return 'Gelecek maaşa ertele';
-    if (timing === 'inst_3') return '3 taksit (bu ay 1/3)';
-    if (timing === 'inst_6') return '6 taksit (bu ay 1/6)';
-    return 'Bu ay peşin';
+    if (timing === 'next_month') return tt('optAb.timNextMonth');
+    if (timing === 'inst_3') return tt('optAb.timInst3Short');
+    if (timing === 'inst_6') return tt('optAb.timInst6Short');
+    return tt('optAb.timNow');
   }
 
   function renderAbCompareModule(container) {
     const state = App.Store.getState();
     const { escapeHtml, formatMoney, toTry } = App.Utils;
     const { renderIcon } = App.Icons;
-    const currencyMeta = App.Defaults.CURRENCIES[state.currency];
+    const currencyMeta = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
 
     if (!draft.aCat || !state.categories.some((c) => c.id === draft.aCat)) {
       draft.aCat = state.categories[0].id;
@@ -42,26 +47,29 @@
       draft.bCat = state.categories[0].id;
     }
 
+    const displayATitle = draft.aTitleTouched ? draft.aTitle : tt('optAb.optionA');
+    const displayBTitle = draft.bTitleTouched ? draft.bTitle : tt('optAb.optionB');
+
     function catOptionsHtml(selectedId) {
       return state.categories
         .map(
           (c) =>
-            `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+            `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>${escapeHtml(tCat(c))}</option>`
         )
         .join('');
     }
 
     function timingOptionsHtml(selected) {
       const opts = [
-        ['now', 'Bu ay peşin'],
-        ['inst_3', '3 taksit (aylık 1/3)'],
-        ['inst_6', '6 taksit (aylık 1/6)'],
-        ['next_month', 'Gelecek maaşa ertele'],
+        ['now', tt('optAb.timNow')],
+        ['inst_3', tt('optAb.timInst3')],
+        ['inst_6', tt('optAb.timInst6')],
+        ['next_month', tt('optAb.timNextMonth')],
       ];
       return opts
         .map(
           ([val, lbl]) =>
-            `<option value="${val}" ${val === selected ? 'selected' : ''}>${lbl}</option>`
+            `<option value="${val}" ${val === selected ? 'selected' : ''}>${escapeHtml(lbl)}</option>`
         )
         .join('');
     }
@@ -69,51 +77,51 @@
     container.innerHTML = `
       <div class="card-header">
         <div>
-          <h3 class="card-title">${renderIcon('scale', 18)} "A vs. B" Karşılaştırmalı Senaryo</h3>
-          <p class="card-subtitle">İki farklı harcama veya ödeme planını yan yana kıyaslayıp bütçenize en uygun olanı görün.</p>
+          <h3 class="card-title">${renderIcon('scale', 18)} ${escapeHtml(tt('optAb.title'))}</h3>
+          <p class="card-subtitle">${escapeHtml(tt('optAb.sub'))}</p>
         </div>
       </div>
 
       <div class="ab-inputs-grid">
         <div class="ab-option-box">
-          <div class="ab-option-badge a">Seçenek A</div>
+          <div class="ab-option-badge a">${escapeHtml(tt('optAb.optionA'))}</div>
           <div class="form-grid" style="margin-top:8px;">
             <div class="field">
-              <label for="ab-a-title">Karar / Ürün</label>
-              <input id="ab-a-title" class="input" type="text" value="${escapeHtml(draft.aTitle)}" placeholder="Örn: Peşin Kulaklık" />
+              <label for="ab-a-title">${escapeHtml(tt('optAb.lblDecision'))}</label>
+              <input id="ab-a-title" class="input" type="text" value="${escapeHtml(displayATitle)}" placeholder="${escapeHtml(tt('optAb.phA'))}" />
             </div>
             <div class="field">
-              <label for="ab-a-amount">Toplam Tutar (${currencyMeta.label})</label>
-              <input id="ab-a-amount" class="input" type="number" min="0" step="any" value="${escapeHtml(draft.aAmount)}" placeholder="Örn: 4500" />
+              <label for="ab-a-amount">${escapeHtml(tt('optAb.lblTotal', { cur: currencyMeta.label }))}</label>
+              <input id="ab-a-amount" class="input" type="number" min="0" step="any" value="${escapeHtml(draft.aAmount)}" placeholder="${escapeHtml(tt('optAb.phAmtA'))}" />
             </div>
             <div class="field">
-              <label for="ab-a-timing">Zamanlama / Şart</label>
+              <label for="ab-a-timing">${escapeHtml(tt('optAb.lblTiming'))}</label>
               <select id="ab-a-timing" class="select">${timingOptionsHtml(draft.aTiming)}</select>
             </div>
             <div class="field">
-              <label for="ab-a-cat">Kategori</label>
+              <label for="ab-a-cat">${escapeHtml(tt('optAb.lblCategory'))}</label>
               <select id="ab-a-cat" class="select">${catOptionsHtml(draft.aCat)}</select>
             </div>
           </div>
         </div>
 
         <div class="ab-option-box">
-          <div class="ab-option-badge b">Seçenek B</div>
+          <div class="ab-option-badge b">${escapeHtml(tt('optAb.optionB'))}</div>
           <div class="form-grid" style="margin-top:8px;">
             <div class="field">
-              <label for="ab-b-title">Karar / Ürün</label>
-              <input id="ab-b-title" class="input" type="text" value="${escapeHtml(draft.bTitle)}" placeholder="Örn: Taksitli veya Alternatif" />
+              <label for="ab-b-title">${escapeHtml(tt('optAb.lblDecision'))}</label>
+              <input id="ab-b-title" class="input" type="text" value="${escapeHtml(displayBTitle)}" placeholder="${escapeHtml(tt('optAb.phB'))}" />
             </div>
             <div class="field">
-              <label for="ab-b-amount">Toplam Tutar (${currencyMeta.label})</label>
-              <input id="ab-b-amount" class="input" type="number" min="0" step="any" value="${escapeHtml(draft.bAmount)}" placeholder="Örn: 3000" />
+              <label for="ab-b-amount">${escapeHtml(tt('optAb.lblTotal', { cur: currencyMeta.label }))}</label>
+              <input id="ab-b-amount" class="input" type="number" min="0" step="any" value="${escapeHtml(draft.bAmount)}" placeholder="${escapeHtml(tt('optAb.phAmtB'))}" />
             </div>
             <div class="field">
-              <label for="ab-b-timing">Zamanlama / Şart</label>
+              <label for="ab-b-timing">${escapeHtml(tt('optAb.lblTiming'))}</label>
               <select id="ab-b-timing" class="select">${timingOptionsHtml(draft.bTiming)}</select>
             </div>
             <div class="field">
-              <label for="ab-b-cat">Kategori</label>
+              <label for="ab-b-cat">${escapeHtml(tt('optAb.lblCategory'))}</label>
               <select id="ab-b-cat" class="select">${catOptionsHtml(draft.bCat)}</select>
             </div>
           </div>
@@ -135,22 +143,32 @@
 
     const resultsEl = container.querySelector('#ab-compare-results');
 
+    aTitleEl.addEventListener('input', () => {
+      draft.aTitleTouched = true;
+    });
+    bTitleEl.addEventListener('input', () => {
+      draft.bTitleTouched = true;
+    });
+
     function updateComparison() {
-      draft.aTitle = aTitleEl.value;
+      if (draft.aTitleTouched) draft.aTitle = aTitleEl.value;
       draft.aAmount = aAmtEl.value;
       draft.aTiming = aTimEl.value;
       draft.aCat = aCatEl.value;
 
-      draft.bTitle = bTitleEl.value;
+      if (draft.bTitleTouched) draft.bTitle = bTitleEl.value;
       draft.bAmount = bAmtEl.value;
       draft.bTiming = bTimEl.value;
       draft.bCat = bCatEl.value;
+
+      const curATitle = draft.aTitleTouched ? draft.aTitle : tt('optAb.optionA');
+      const curBTitle = draft.bTitleTouched ? draft.bTitle : tt('optAb.optionB');
 
       const rawA = parseFloat(draft.aAmount);
       const rawB = parseFloat(draft.bAmount);
 
       if (!(rawA > 0) && !(rawB > 0)) {
-        resultsEl.innerHTML = `<div class="hint-text">Kıyaslamayı görmek için Seçenek A ve Seçenek B tutarlarını girin.</div>`;
+        resultsEl.innerHTML = `<div class="hint-text">${escapeHtml(tt('optAb.emptyHint'))}</div>`;
         return;
       }
 
@@ -172,32 +190,32 @@
 
       function renderCol(label, title, monthTry, proj, dailyTry, timing, isWinner) {
         const projText = !proj.hasIncome
-          ? 'Gelir girilmedi'
+          ? tt('optAb.noIncome')
           : proj.willRunOutEarly
-          ? `${proj.daysCanLast} gün dayanır (${proj.runOutDateLabel})`
-          : `Maaş gününe yeter (${formatMoney(proj.projectedEndBalanceTry, state)})`;
+          ? tt('optAb.projEarly', { days: proj.daysCanLast, date: proj.runOutDateLabel })
+          : tt('optAb.projGood', { amount: formatMoney(proj.projectedEndBalanceTry, state) });
 
         return `
           <div class="ab-result-card ${isWinner ? 'winner' : ''}">
             <div class="ab-result-head">
               <strong>${escapeHtml(title || label)}</strong>
-              ${isWinner ? '<span class="health-pill good">Daha Dengeli</span>' : ''}
+              ${isWinner ? `<span class="health-pill good">${escapeHtml(tt('optAb.winnerBadge'))}</span>` : ''}
             </div>
             <div class="item-meta" style="margin-bottom:8px;">${escapeHtml(timingLabel(timing))}</div>
             <div class="ab-metric-line">
-              <span>Bu Ayki Etki</span>
+              <span>${escapeHtml(tt('optAb.metricMonthImpact'))}</span>
               <strong style="color:var(--danger);">${formatMoney(monthTry, state)}</strong>
             </div>
             <div class="ab-metric-line">
-              <span>Kalan Bütçe</span>
+              <span>${escapeHtml(tt('optAb.metricRemaining'))}</span>
               <strong style="color:${proj.remainingTry < 0 ? 'var(--danger)' : 'var(--text-primary)'};">${formatMoney(proj.remainingTry, state)}</strong>
             </div>
             <div class="ab-metric-line">
-              <span>Yeni Günlük Limit</span>
-              <strong>${formatMoney(dailyTry, state)}/gün</strong>
+              <span>${escapeHtml(tt('optAb.metricNewDaily'))}</span>
+              <strong>${escapeHtml(tt('optAb.perDayVal', { amount: formatMoney(dailyTry, state) }))}</strong>
             </div>
             <div class="ab-metric-line">
-              <span>Projeksiyon</span>
+              <span>${escapeHtml(tt('optAb.metricProj'))}</span>
               <strong style="color:${proj.willRunOutEarly ? 'var(--danger)' : 'var(--success)'}; text-align:right;">${escapeHtml(projText)}</strong>
             </div>
           </div>
@@ -207,17 +225,21 @@
       const diffMonth = Math.abs(monthATry - monthBTry);
       const diffDaily = Math.abs(dailyA - dailyB);
       const winnerName =
-        winner === 'A' ? draft.aTitle || 'Seçenek A' : draft.bTitle || 'Seçenek B';
+        winner === 'A' ? curATitle || tt('optAb.optionA') : curBTitle || tt('optAb.optionB');
       const diffMsg =
         winner === 'tie'
-          ? 'İki seçeneğin de bu ayki bütçenize ve günlük limitinize etkisi eşit görünüyor.'
-          : `<strong>${escapeHtml(winnerName)}</strong>, bu ay bütçenizde <strong>+${formatMoney(diffMonth, state)}</strong> daha fazla alan ve günde <strong>+${formatMoney(diffDaily, state)}</strong> daha yüksek limit bırakır.`;
+          ? escapeHtml(tt('optAb.diffTie'))
+          : tt('optAb.diffWinnerHtml', {
+              winner: escapeHtml(winnerName),
+              month: formatMoney(diffMonth, state),
+              daily: formatMoney(diffDaily, state),
+            });
 
       resultsEl.innerHTML = `
         <div class="plan-callout" style="margin-bottom:10px;">${diffMsg}</div>
         <div class="ab-inputs-grid">
-          ${renderCol('Seçenek A', draft.aTitle, monthATry, projA, dailyA, draft.aTiming, winner === 'A')}
-          ${renderCol('Seçenek B', draft.bTitle, monthBTry, projB, dailyB, draft.bTiming, winner === 'B')}
+          ${renderCol(tt('optAb.optionA'), curATitle, monthATry, projA, dailyA, draft.aTiming, winner === 'A')}
+          ${renderCol(tt('optAb.optionB'), curBTitle, monthBTry, projB, dailyB, draft.bTiming, winner === 'B')}
         </div>
       `;
     }

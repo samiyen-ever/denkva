@@ -28,12 +28,15 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&subset=latin,cyrillic&display=swap" />
   <link rel="stylesheet" href="./src/theme/theme.css" />
   <link rel="stylesheet" href="./src/theme/styles.css" />
   <link rel="stylesheet" href="./src/theme/themes.css" />
 </head>
 <body>
-  <a href="#app-view" class="skip-link">Ana içeriğe atla</a>
+  <a href="#app-view" class="skip-link" data-i18n="nav.skipToMain">Ana içeriğe atla</a>
   <!-- GPU Dostu Canlı Atmosfer Katmanı (Tasarım Fazı B) -->
   <div id="atmosphere-layer" class="atmosphere-layer" aria-hidden="true"></div>
   <!-- Hafif Aksiyon Işıltısı Katmanı (Geriye Uyumlu) -->
@@ -49,27 +52,34 @@
 
       <div class="header-controls">
         <!-- Ana Akış Yapay Zeka Asistan Paneli -->
-        <button id="ai-drawer-open-btn" type="button" class="icon-btn" title="Yapay Zeka Asistanı"></button>
+        <button id="ai-drawer-open-btn" type="button" class="icon-btn" data-i18n-title="header.aiTitle" title="Denkva Asistanı"></button>
 
         <!-- Görünüm Stüdyosu (Tema & Atmosfer) -->
-        <button id="theme-gallery-open-btn" type="button" class="icon-btn" title="Görünüm Stüdyosu (Tema & Atmosfer)" aria-label="Görünüm Stüdyosu (Tema & Atmosfer)"></button>
+        <button id="theme-gallery-open-btn" type="button" class="icon-btn" data-i18n-title="header.themeStudio" title="Görünüm Stüdyosu (Tema & Atmosfer)" aria-label="Görünüm Stüdyosu (Tema & Atmosfer)"></button>
 
         <!-- Araçlar & Yedekleme (Ayarlar) -->
-        <button id="tools-nav-btn" type="button" class="icon-btn" data-tab="settings" title="Araçlar & Yedekleme"></button>
+        <button id="tools-nav-btn" type="button" class="icon-btn" data-tab="settings" data-i18n-title="header.tools" title="Araçlar & Yedekleme"></button>
 
         <!-- Tek Tık Gizlilik / Göz Modu -->
-        <button id="privacy-toggle-btn" type="button" class="icon-btn" title="Gizlilik Modu (Tutarları Gizle)" aria-pressed="false"></button>
+        <button id="privacy-toggle-btn" type="button" class="icon-btn" data-i18n-title="header.privacyOff" title="Gizlilik Modu (Tutarları Gizle)" aria-pressed="false"></button>
 
         <!-- Hızlı Kilitle (Yalnızca PIN Aktifken Görünür) -->
-        <button id="pin-quick-lock-btn" type="button" class="icon-btn hidden" title="Şimdi Kilitle" aria-label="Şimdi Kilitle">🔒</button>
+        <button id="pin-quick-lock-btn" type="button" class="icon-btn hidden" data-i18n-title="header.pinLock" title="Uygulamayı Şimdi Kilitle (PIN)" aria-label="Uygulamayı Şimdi Kilitle (PIN)">🔒</button>
 
         <!-- Hızlı Açık/Koyu Tema Geçişi -->
-        <button id="theme-toggle-btn" type="button" class="icon-btn" title="Tema Değiştir"></button>
+        <button id="theme-toggle-btn" type="button" class="icon-btn" data-i18n-title="header.switchToLight" title="Açık Temaya Geç"></button>
+
+        <!-- Kompakt Dil Seçici (TR · EN · RU) -->
+        <div class="lang-switch-group" role="group" data-i18n-aria="header.langSwitch" aria-label="Dil seçimi">
+          <button type="button" class="lang-switch-btn active" data-lang-choice="tr" aria-pressed="true">TR</button>
+          <button type="button" class="lang-switch-btn" data-lang-choice="en" aria-pressed="false">EN</button>
+          <button type="button" class="lang-switch-btn" data-lang-choice="ru" aria-pressed="false">RU</button>
+        </div>
 
         <!-- Sağ Tarafta Para Birimi Geçişi + Kur Ayarı -->
-        <div class="currency-group" aria-label="Para birimi ve kur ayarları">
-          <button id="currency-cycle-btn" type="button" class="currency-switch-btn"></button>
-          <button id="currency-rate-btn" type="button" class="currency-rate-btn" title="Kur Ayarları"></button>
+        <div class="currency-group" data-i18n-aria="header.currencyGroupAria" aria-label="Para birimi ve kur ayarları">
+          <button id="currency-cycle-btn" type="button" class="currency-switch-btn" data-i18n-title="header.currencyTitle"></button>
+          <button id="currency-rate-btn" type="button" class="currency-rate-btn" data-i18n-title="header.ratesTitle" title="Kur Ayarları"></button>
         </div>
       </div>
     </div>
@@ -78,33 +88,33 @@
   <!-- Demo Modu Aktifken Görünen Üst Uyarı Şeridi -->
   <div id="demo-mode-banner" class="demo-mode-banner hidden" role="status" aria-live="polite">
     <div class="demo-mode-banner-inner">
-      <span>👀 <strong>Demo Modu Aktif</strong> — Yaptığın değişiklikler gerçek verilerini etkilemez.</span>
-      <button type="button" id="demo-exit-banner-btn" class="btn btn-primary btn-sm">Demo'dan Çık & Gerçek Verilerime Dön</button>
+      <span data-i18n-html="header.demoBannerHtml"><strong>Demo Modu Aktif</strong> — Yaptığın değişiklikler gerçek verilerini etkilemez.</span>
+      <button type="button" id="demo-exit-banner-btn" class="btn btn-primary btn-sm" data-i18n="header.demoExitBtn">Demo'dan Çık & Gerçek Verilerime Dön</button>
     </div>
   </div>
 
   <!-- Masaüstü Sekme Çubuğu -->
-  <nav class="desktop-tabs" aria-label="Ana sekmeler">
+  <nav class="desktop-tabs" data-i18n-aria="header.mainNavAria" aria-label="Ana sekmeler">
     <div class="desktop-tabs-bar">
       <button type="button" class="desktop-tab-btn" data-tab="overview">
         <span data-nav-icon="layout-grid"></span>
-        <span>Özet & Giderler</span>
+        <span data-i18n="nav.overview">Özet & Giderler</span>
       </button>
       <button type="button" class="desktop-tab-btn" data-tab="income">
         <span data-nav-icon="trending-up"></span>
-        <span>Gelir & Maaş</span>
+        <span data-i18n="nav.income">Gelir & Maaş</span>
       </button>
       <button type="button" class="desktop-tab-btn" data-tab="plans">
         <span data-nav-icon="target"></span>
-        <span>Plan Modelleri</span>
+        <span data-i18n="nav.plans">Plan Modelleri</span>
       </button>
       <button type="button" class="desktop-tab-btn" data-tab="subscriptions">
         <span data-nav-icon="repeat"></span>
-        <span>Abonelikler</span>
+        <span data-i18n="nav.subscriptions">Abonelikler</span>
       </button>
       <button type="button" class="desktop-tab-btn" data-tab="categories">
         <span data-nav-icon="layers"></span>
-        <span>Kategoriler</span>
+        <span data-i18n="nav.categories">Kategoriler</span>
       </button>
     </div>
   </nav>
@@ -113,29 +123,29 @@
   <main id="app-view" class="app-main"></main>
 
   <!-- Mobil Tek Elle Hızlı Gider Ekleme Butonu (FAB) -->
-  <button id="mobile-quick-add-fab" type="button" class="mobile-fab" aria-label="Hızlı Gider Ekle" title="Hızlı Gider Ekle"></button>
+  <button id="mobile-quick-add-fab" type="button" class="mobile-fab" data-i18n-title="header.quickAddFab" aria-label="Hızlı Gider Ekle" title="Hızlı Gider Ekle"></button>
 
   <!-- Mobil Alt Gezinme Çubuğu -->
-  <nav class="mobile-nav" aria-label="Mobil menü">
+  <nav class="mobile-nav" data-i18n-aria="header.mobileNavAria" aria-label="Mobil menü">
     <button type="button" class="mobile-nav-btn" data-tab="overview">
       <span data-nav-icon="layout-grid"></span>
-      <span>Özet</span>
+      <span data-i18n="nav.overviewShort">Özet</span>
     </button>
     <button type="button" class="mobile-nav-btn" data-tab="income">
       <span data-nav-icon="trending-up"></span>
-      <span>Gelir</span>
+      <span data-i18n="nav.incomeShort">Gelir</span>
     </button>
     <button type="button" class="mobile-nav-btn" data-tab="plans">
       <span data-nav-icon="target"></span>
-      <span>Plan</span>
+      <span data-i18n="nav.plansShort">Plan</span>
     </button>
     <button type="button" class="mobile-nav-btn" data-tab="subscriptions">
       <span data-nav-icon="repeat"></span>
-      <span>Abonelik</span>
+      <span data-i18n="nav.subscriptionsShort">Abonelik</span>
     </button>
     <button type="button" class="mobile-nav-btn" data-tab="categories">
       <span data-nav-icon="layers"></span>
-      <span>Kategori</span>
+      <span data-i18n="nav.categoriesShort">Kategori</span>
     </button>
   </nav>
 
@@ -144,21 +154,21 @@
     <div class="modal-panel">
       <div class="modal-header">
         <h3 id="modal-title" class="modal-title"></h3>
-        <button id="modal-close-btn" type="button" class="btn-icon-sm" aria-label="Kapat"></button>
+        <button id="modal-close-btn" type="button" class="btn-icon-sm" data-i18n-aria="header.close" aria-label="Kapat"></button>
       </div>
       <div id="modal-body"></div>
     </div>
   </div>
 
   <!-- Ana Akış Yapay Zeka Asistan Çekmecesi -->
-  <div id="ai-drawer-backdrop" class="ai-drawer-backdrop hidden" role="dialog" aria-modal="true" aria-label="Yapay Zeka Asistanı">
+  <div id="ai-drawer-backdrop" class="ai-drawer-backdrop hidden" role="dialog" aria-modal="true" data-i18n-aria="header.aiTitle" aria-label="Denkva Asistanı">
     <div class="ai-drawer-panel">
       <div class="ai-drawer-header">
         <div style="display:flex; align-items:center; gap:8px;">
-          <strong>Denkva Asistanı</strong>
+          <strong data-i18n="header.aiTitle">Denkva Asistanı</strong>
           <span id="ai-drawer-status"></span>
         </div>
-        <button id="ai-drawer-close-btn" type="button" class="btn-icon-sm" aria-label="Kapat"></button>
+        <button id="ai-drawer-close-btn" type="button" class="btn-icon-sm" data-i18n-aria="header.close" aria-label="Kapat"></button>
       </div>
       <div id="ai-drawer-body" class="ai-drawer-body"></div>
     </div>
@@ -172,6 +182,8 @@
 
   <!-- Modüler Uygulama Dosyaları (Sunucusuz ve Çevrimdışı Çalışır) -->
   <script defer src="./src/data/defaults.js"></script>
+  <script defer src="./src/i18n/localesBundle.js"></script>
+  <script defer src="./src/i18n/i18n.js"></script>
   <script defer src="./src/components/icons.js"></script>
   <script defer src="./src/utils/formatters.js"></script>
   <script defer src="./src/utils/ratesService.js"></script>

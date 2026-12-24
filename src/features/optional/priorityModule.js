@@ -4,6 +4,10 @@
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const tCat = (c) => (c ? (App.I18n ? App.I18n.translateCategoryName(c) : c.name) : '');
+  const daySuf = (d) => (App.I18n ? App.I18n.trNumberSuffix(d, 'acc') : "'i");
+
   function collectUpcomingObligations(state) {
     const items = [];
 
@@ -15,7 +19,7 @@
           kind: 'expense',
           id: e.id,
           title: e.title,
-          meta: App.Store.getCategoryById(e.categoryId).name,
+          meta: tCat(App.Store.getCategoryById(e.categoryId)),
           amountTry: Number(e.amountTry) || 0,
           priority: e.priority === 'critical' ? 'critical' : 'flexible',
         });
@@ -29,7 +33,7 @@
           kind: 'subscription',
           id: s.id,
           title: s.name,
-          meta: `Abonelik · Ayın ${s.renewalDay}'i`,
+          meta: tt('optPrio.metaSub', { day: s.renewalDay, suf: daySuf(s.renewalDay) }),
           amountTry: Number(s.amountTry) || 0,
           priority: s.priority === 'critical' ? 'critical' : 'flexible',
         });
@@ -44,7 +48,11 @@
             kind: 'installment',
             id: i.id,
             title: i.title,
-            meta: `${i.type === 'fixed' ? 'Sabit Gider' : 'Taksit'} · Ayın ${i.dueDay}'i`,
+            meta: tt('optPrio.metaInst', {
+              type: i.type === 'fixed' ? tt('optPrio.typeFixed') : tt('optPrio.typeInstallment'),
+              day: i.dueDay,
+              suf: daySuf(i.dueDay),
+            }),
             amountTry: Number(i.monthlyAmountTry) || 0,
             priority: i.priority === 'flexible' ? 'flexible' : 'critical',
           });
@@ -74,9 +82,9 @@
 
     // Kümülatif nakit karşılama hesabı (önce kritik, sonra esnek)
     let runningCash = cashOnHandTry;
-    function renderGroup(list, groupTitle, badgeClass) {
+    function renderGroup(list) {
       if (list.length === 0) {
-        return `<div class="hint-text" style="padding:8px 0;">Bu grupta sıradaki ödeme yok.</div>`;
+        return `<div class="hint-text" style="padding:8px 0;">${escapeHtml(tt('optPrio.emptyGroup'))}</div>`;
       }
       return `
         <div class="list-stack">
@@ -90,7 +98,7 @@
                     <div class="item-title">
                       <span>${escapeHtml(item.title)}</span>
                       <span class="mini-alert ${covered ? 'good-tag' : 'danger'}">
-                        ${covered ? 'Nakit Karşılıyor' : 'Nakit Yetmiyor'}
+                        ${escapeHtml(covered ? tt('optPrio.covered') : tt('optPrio.notCovered'))}
                       </span>
                     </div>
                     <div class="item-meta">${escapeHtml(item.meta)}</div>
@@ -102,9 +110,9 @@
                       class="btn btn-secondary btn-sm"
                       data-flip-kind="${item.kind}"
                       data-flip-id="${item.id}"
-                      title="Öncelik grubunu değiştir"
+                      title="${escapeHtml(tt('optPrio.flipTitle'))}"
                     >
-                      ${item.priority === 'critical' ? 'Esnek Yap' : 'Kritik Yap'}
+                      ${escapeHtml(item.priority === 'critical' ? tt('optPrio.makeFlexible') : tt('optPrio.makeCritical'))}
                     </button>
                   </div>
                 </div>
@@ -118,9 +126,9 @@
     container.innerHTML = `
       <div class="card-header">
         <div>
-          <h3 class="card-title">${renderIcon('layers', 18)} Harcama Öncelik Sırası</h3>
+          <h3 class="card-title">${renderIcon('layers', 18)} ${escapeHtml(tt('optPrio.title'))}</h3>
           <p class="card-subtitle">
-            Eldeki Fiili Nakit: <strong>${formatMoney(cashOnHandTry, state)}</strong> · Sıkışık dönemlerde önce hangi ödemelerin yapılacağını düzenleyin.
+            ${tt('optPrio.subHtml', { cash: formatMoney(cashOnHandTry, state) })}
           </p>
         </div>
       </div>
@@ -128,26 +136,26 @@
       ${
         allUpcoming.length === 0
           ? `<div class="empty-state">
-              <strong>Sıradaki (bekleyen) ödeme görünmüyor</strong>
-              <p>Gider, abonelik veya taksitlerinizden "Sıradaki" durumundakiler burada öncelik sırasına göre listelenir.</p>
+              <strong>${escapeHtml(tt('optPrio.emptyTitle'))}</strong>
+              <p>${escapeHtml(tt('optPrio.emptyDesc'))}</p>
             </div>`
           : `
             <div class="priority-group">
               <div class="priority-group-head">
-                <strong>1. Önce Ödenecekler (Kritik / Sabit)</strong>
+                <strong>${escapeHtml(tt('optPrio.group1Title'))}</strong>
                 <span>${formatMoney(criticalTotal, state)}</span>
               </div>
-              ${renderGroup(critical, 'Kritik', 'danger')}
+              ${renderGroup(critical)}
             </div>
 
             <div class="divider"></div>
 
             <div class="priority-group">
               <div class="priority-group-head">
-                <strong>2. Ertelenebilir / Esnek Kalemler</strong>
+                <strong>${escapeHtml(tt('optPrio.group2Title'))}</strong>
                 <span>${formatMoney(flexibleTotal, state)}</span>
               </div>
-              ${renderGroup(flexible, 'Esnek', 'warn')}
+              ${renderGroup(flexible)}
             </div>
           `
       }
@@ -156,13 +164,13 @@
     container.querySelectorAll('[data-flip-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         App.Store.toggleItemPriority(btn.dataset.flipKind, btn.dataset.flipId);
-        App.UI.showToast('Öncelik sırası güncellendi.');
+        App.UI.showToast(tt('optPrio.toastUpdated'));
       });
     });
   }
 
   function openPriorityModal() {
-    App.UI.openModal('Harcama Öncelik Sırası', '<div id="priority-modal-mount"></div>', (root) => {
+    App.UI.openModal(tt('optPrio.modalTitle'), '<div id="priority-modal-mount"></div>', (root) => {
       const mount = root.querySelector('#priority-modal-mount');
       function draw() {
         if (!document.body.contains(mount)) return;

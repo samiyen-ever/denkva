@@ -16,43 +16,35 @@
   let offerEl = null;
   let listenersBound = false;
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+
   const TOUR_STEPS = [
     {
       id: 'hero',
-      title: 'Anlık Durum Kartı',
-      body: 'Şu an cebinde kalan net tutarı ve ay sonuna kadar günlük rahat harcama limitini tek bakışta gösterir. Harcama tempon dönem ilerlemesiyle burada dengelenir.',
       selectors: ['.hero-budget-card'],
       sticky: false,
       pad: 8,
     },
     {
       id: 'quick_entry',
-      title: 'Hızlı Giriş Çubuğu',
-      body: 'Uzun form açmadan kahve 120 ya da market 450+180 yazıp saniyeler içinde kayıt ekleyebilirsin. Kategori tahmini otomatik yapılır.',
       selectors: ['#quick-entry-mount'],
       sticky: false,
       pad: 8,
     },
     {
       id: 'focus_tabs',
-      title: '4 Alt Sekme',
-      body: 'Yaklaşan ödemelerin, birikim kavanozların, borç planın ve banka/kart takibin Genel Akış, Bugün & Yaklaşanlar, Tampon & Plan ve Varlık & Kartlar sekmelerinde düzenli durur.',
       selectors: ['.focus-bar'],
       sticky: false,
       pad: 6,
     },
     {
       id: 'top_tools',
-      title: 'Üst Araç Çubuğu (✨, 🎨, 👁️)',
-      body: "Asistan'a bütçenle ilgili soru sorabilir, Görünüm Stüdyosu'ndan tema ve atmosfer seçebilir, tek tıkla Gizlilik Modu'nu açabilirsin.",
       selectors: ['#ai-drawer-open-btn', '#theme-gallery-open-btn', '#privacy-toggle-btn'],
       sticky: true,
       pad: 6,
     },
     {
       id: 'settings',
-      title: 'Araçlar & Yedekleme (⚙️)',
-      body: 'Tüm verilerin yalnızca bu cihazda kalır; buradan şifreli (.denkva) veya JSON yedek alabilir, istersen bu turu dilediğin zaman tekrar başlatabilirsin.',
       selectors: ['#tools-nav-btn'],
       sticky: true,
       pad: 6,
@@ -81,15 +73,15 @@
     offerEl.id = 'tour-offer-card';
     offerEl.className = 'tour-offer-card';
     offerEl.setAttribute('role', 'dialog');
-    offerEl.setAttribute('aria-label', 'Keşif turu teklifi');
+    offerEl.setAttribute('aria-label', tt('tour.offerAria'));
     offerEl.innerHTML = `
       <div class="tour-offer-text">
-        <strong>Her şey yerli yerine oturdu.</strong>
-        <span>30 saniyede nerede ne olduğunu göstereyim mi?</span>
+        <strong>${App.Utils.escapeHtml(tt('tour.offerTitle'))}</strong>
+        <span>${App.Utils.escapeHtml(tt('tour.offerSub'))}</span>
       </div>
       <div class="tour-offer-actions">
-        <button type="button" id="tour-offer-skip" class="btn btn-secondary btn-sm">Kendim Keşfederim</button>
-        <button type="button" id="tour-offer-start" class="btn btn-primary btn-sm">Göster</button>
+        <button type="button" id="tour-offer-skip" class="btn btn-secondary btn-sm">${App.Utils.escapeHtml(tt('tour.offerSkip'))}</button>
+        <button type="button" id="tour-offer-start" class="btn btn-primary btn-sm">${App.Utils.escapeHtml(tt('tour.offerStart'))}</button>
       </div>
     `;
     document.body.appendChild(offerEl);
@@ -230,13 +222,13 @@
     popEl.innerHTML = `
       <div class="tour-pop-head">
         <span class="tour-step-badge">${currentStep + 1} / ${TOUR_STEPS.length}</span>
-        <button type="button" id="tour-btn-close" class="btn-icon-sm tour-close-btn" aria-label="Turu kapat">×</button>
+        <button type="button" id="tour-btn-close" class="btn-icon-sm tour-close-btn" aria-label="${escapeHtml(tt('tour.closeAria'))}">×</button>
       </div>
-      <h4 class="tour-pop-title">${escapeHtml(step.title)}</h4>
-      <p class="tour-pop-body">${escapeHtml(step.body)}</p>
+      <h4 class="tour-pop-title">${escapeHtml(tt('tour.steps.' + step.id + '.title'))}</h4>
+      <p class="tour-pop-body">${escapeHtml(tt('tour.steps.' + step.id + '.body'))}</p>
       <div class="tour-pop-footer">
-        <button type="button" id="tour-btn-prev" class="btn btn-secondary btn-sm" ${isFirst ? 'disabled' : ''}>← Geri</button>
-        <button type="button" id="tour-btn-next" class="btn btn-primary btn-sm">${isLast ? 'Bitir ✓' : 'İleri →'}</button>
+        <button type="button" id="tour-btn-prev" class="btn btn-secondary btn-sm" ${isFirst ? 'disabled' : ''}>${escapeHtml(tt('tour.btnPrev'))}</button>
+        <button type="button" id="tour-btn-next" class="btn btn-primary btn-sm">${escapeHtml(isLast ? tt('tour.btnFinish') : tt('tour.btnNext'))}</button>
       </div>
     `;
 
@@ -325,7 +317,7 @@
     if (!active) return;
     if (currentStep >= TOUR_STEPS.length - 1) {
       stopTour(true);
-      App.UI.showToast('Keşif turu tamamlandı! Araçlar içinden istediğin zaman tekrar açabilirsin.');
+      App.UI.showToast(tt('tour.completedToast'));
       return;
     }
     currentStep += 1;

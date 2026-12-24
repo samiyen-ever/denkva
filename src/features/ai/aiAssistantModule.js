@@ -10,10 +10,12 @@
     custom: 'gpt-4o-mini',
   };
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+
   async function callAiProvider(config, systemPrompt, userPrompt) {
     const apiKey = (config.apiKey || '').trim();
     if (!apiKey) {
-      throw new Error('Henüz bir API anahtarı girilmedi. Lütfen yukarıdan kendi anahtarınızı kaydedin.');
+      throw new Error(tt('ai.errNoKey'));
     }
 
     const provider = config.provider || 'gemini';
@@ -32,7 +34,7 @@
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         const msg = (errData.error && errData.error.message) || `HTTP ${res.status}`;
-        throw new Error('Gemini servisi yanıt vermedi: ' + msg);
+        throw new Error(tt('ai.errGeminiFail', { msg }));
       }
       const data = await res.json();
       const text =
@@ -42,7 +44,7 @@
         data.candidates[0].content.parts
           ? data.candidates[0].content.parts.map((p) => p.text || '').join('')
           : '';
-      if (!text) throw new Error('Yapay zekadan boş yanıt döndü.');
+      if (!text) throw new Error(tt('ai.errEmptyReply'));
       return text.trim();
     }
 
@@ -71,7 +73,7 @@
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
       const msg = (errData.error && errData.error.message) || `HTTP ${res.status}`;
-      throw new Error('Servis yanıt vermedi: ' + msg);
+      throw new Error(tt('ai.errServiceFail', { msg }));
     }
 
     const data = await res.json();
@@ -79,29 +81,29 @@
       data.choices && data.choices[0] && data.choices[0].message
         ? data.choices[0].message.content
         : '';
-    if (!text) throw new Error('Yapay zekadan boş yanıt döndü.');
+    if (!text) throw new Error(tt('ai.errEmptyReply'));
     return String(text).trim();
   }
 
   function formatVisionError(status, rawMsg, provider, model) {
     const low = String(rawMsg || '').toLowerCase();
     if (status === 401 || status === 403 || /api key|invalid|unauthorized|permission/.test(low)) {
-      return 'API anahtarı geçersiz veya yetkisiz görünüyor. ✨ Asistan içinden anahtarını kontrol edebilirsin.';
+      return tt('ai.errVisionAuth');
     }
     if (status === 429 || /quota|rate limit|resource_exhausted/.test(low)) {
-      return 'API kullanım kotasına ulaşıldı. Bir süre sonra tekrar deneyebilir veya modelini değiştirebilirsin.';
+      return tt('ai.errVisionQuota');
     }
     if (/image|vision|multimodal|not support|unsupported|inline_data|image_url/.test(low)) {
-      return `Seçili model (${model}) görsel okuma desteklemiyor olabilir. Gemini 2.5 Flash veya GPT-4o-mini gibi görsel destekli bir model seçebilirsin.`;
+      return tt('ai.errVisionUnsupported', { model });
     }
-    const provLabel = provider === 'gemini' ? 'Gemini' : 'Yapay zeka servisi';
-    return `${provLabel} görseli okuyamadı${rawMsg ? ' (' + rawMsg + ')' : ''}.`;
+    const provLabel = provider === 'gemini' ? 'Gemini' : tt('ai.provGenericLabel');
+    return tt('ai.errVisionFail', { provider: provLabel, detail: rawMsg ? ' (' + rawMsg + ')' : '' });
   }
 
   async function callAiProviderWithImage(config, systemPrompt, userPrompt, base64Jpeg) {
     const apiKey = (config && config.apiKey ? config.apiKey : '').trim();
     if (!apiKey) {
-      throw new Error('Fiş/dekont okumak için önce ✨ Asistan içinden kendi API anahtarını eklemelisin.');
+      throw new Error(tt('ai.errVisionNeedKey'));
     }
 
     const provider = (config && config.provider) || 'gemini';
@@ -139,7 +141,7 @@
         data.candidates[0].content.parts
           ? data.candidates[0].content.parts.map((p) => p.text || '').join('')
           : '';
-      if (!text) throw new Error('Yapay zeka görselden okunabilir bir veri döndüremedi.');
+      if (!text) throw new Error(tt('ai.errVisionEmpty'));
       return text.trim();
     }
 
@@ -182,7 +184,7 @@
       data.choices && data.choices[0] && data.choices[0].message
         ? data.choices[0].message.content
         : '';
-    if (!text) throw new Error('Yapay zeka görselden okunabilir bir veri döndüremedi.');
+    if (!text) throw new Error(tt('ai.errVisionEmpty'));
     return String(text).trim();
   }
 

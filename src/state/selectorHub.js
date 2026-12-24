@@ -3,7 +3,10 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getLoc = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
   let cachedStateRef = null;
+  let cachedLang = null;
   let cachedSnapshot = null;
 
   // Önceki kapatılan dönemlerden yeni dönem için hafif hatırlatıcı notlar üretir
@@ -18,33 +21,42 @@
     if ((Number(last.netChangeTry) || 0) < 0) {
       hints.push({
         level: 'warning',
-        text: `Önceki dönem (${last.label}) bütçe ${formatMoney(Math.abs(last.netChangeTry), state)} açıkla kapandı; bu dönem harcama hızını erken izlemek faydalı olabilir.`,
+        text: tt('hub.memDeficit', {
+          label: last.label,
+          amount: formatMoney(Math.abs(last.netChangeTry), state),
+        }),
       });
     } else if ((Number(last.netChangeTry) || 0) > 0) {
       hints.push({
         level: 'good',
-        text: `Önceki dönem (${last.label}) +${formatMoney(last.netChangeTry, state)} artı ile kapandı; bu tempoyu koruyabilirsiniz.`,
+        text: tt('hub.memSurplus', {
+          label: last.label,
+          amount: formatMoney(last.netChangeTry, state),
+        }),
       });
     }
 
     if ((Number(last.discretionaryPct) || 0) >= 30) {
       hints.push({
         level: 'warning',
-        text: `Önceki dönem harcamalarının %${last.discretionaryPct}'i "Keyfi" etiketliydi; bu dönem keyfi kalemlerde sınır koyabilirsiniz.`,
+        text: tt('hub.memDiscretionary', { pct: last.discretionaryPct }),
       });
     }
 
     if (last.topCategoryName && (Number(last.topCategoryPct) || 0) >= 35) {
       hints.push({
         level: 'info',
-        text: `Önceki dönemin en büyük ağırlığı %${last.topCategoryPct} ile "${last.topCategoryName}" kategorisiydi.`,
+        text: tt('hub.memTopCategory', {
+          pct: last.topCategoryPct,
+          category: last.topCategoryName,
+        }),
       });
     }
 
     if ((Number(last.upcomingTry) || 0) > 0 && hints.length < 3) {
       hints.push({
         level: 'info',
-        text: `Önceki dönem kapanışında ${formatMoney(last.upcomingTry, state)} sıradaki ödeme kalmıştı.`,
+        text: tt('hub.memUpcomingLeft', { amount: formatMoney(last.upcomingTry, state) }),
       });
     }
 
@@ -76,16 +88,16 @@
 
     // Tempo kaynağı: mevcut projeksiyon günlük hızı, yoksa son kapatılan dönemin günlük ortalaması
     let estDailyTempoTry = 0;
-    let sourceLabel = 'sabit/sıradaki kalemler';
+    let sourceLabel = tt('overview.estSrcFixed');
 
     if (projection && projection.dailyBurnTry > 0) {
       estDailyTempoTry = projection.dailyBurnTry;
-      sourceLabel = 'sıradaki kalemler + mevcut tempo';
+      sourceLabel = tt('overview.estSrcCurrent');
     } else if (Array.isArray(state.periodHistory) && state.periodHistory.length > 0) {
       const lastPaid = Number(state.periodHistory[0].paidTry) || 0;
       if (lastPaid > 0) {
         estDailyTempoTry = lastPaid / 30;
-        sourceLabel = 'sıradaki kalemler + önceki dönem temposu';
+        sourceLabel = tt('overview.estSrcPrev');
       }
     }
 
@@ -94,11 +106,11 @@
 
     let noteText = '';
     if (daysSinceLastEntry === null) {
-      noteText = 'Bugün henüz harcama girilmedi';
+      noteText = tt('overview.estNoteNone');
     } else if (daysSinceLastEntry === 1) {
-      noteText = 'Bugün henüz yeni kayıt yok';
+      noteText = tt('overview.estNoteOne');
     } else if (daysSinceLastEntry >= 2) {
-      noteText = `${daysSinceLastEntry} gündür yeni harcama girilmedi`;
+      noteText = tt('overview.estNoteMany', { days: daysSinceLastEntry });
     }
 
     return {
@@ -113,7 +125,7 @@
 
   function normalizeTitleKey(str) {
     return String(str || '')
-      .toLocaleLowerCase('tr-TR')
+      .toLocaleLowerCase(getLoc())
       .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -146,7 +158,7 @@
 
       const entry = {
         categoryId: cat.id,
-        name: cat.name,
+        name: App.I18n ? App.I18n.translateCategoryName(cat) : cat.name,
         color: cat.color,
         icon: cat.icon,
         limitTry,
@@ -217,7 +229,7 @@
         const k = normalizeTitleKey(rawKey);
         const val = Number(rep.itemBaselinesTry[rawKey]) || 0;
         if (k && val > 0 && !archivedBaselines[k]) {
-          archivedBaselines[k] = { amountTry: val, label: rep.label || 'Önceki dönem' };
+          archivedBaselines[k] = { amountTry: val, label: rep.label || tt('hub.prevPeriod') };
         }
       });
     });
@@ -296,7 +308,8 @@
   // Tüm ekranların ve AI özetinin tek merkezden okuduğu önbellekli (memoized) canlı anlık görüntü
   function getSnapshot() {
     const state = App.Store.getState();
-    if (cachedStateRef === state && cachedSnapshot) {
+    const curLang = App.I18n ? App.I18n.getLang() : 'tr';
+    if (cachedStateRef === state && cachedLang === curLang && cachedSnapshot) {
       return cachedSnapshot;
     }
     const incomeTotals = App.Store.getIncomeStatusTotals();
@@ -475,14 +488,14 @@
     investmentAccounts.forEach((acc) => {
       const val = Math.max(0, acc.liveValueTry);
       if (acc.assetType === 'GOLD') allocGold += val;
-      else if (acc.assetType === 'USD' || acc.assetType === 'EUR') allocFx += val;
+      else if (acc.assetType === 'USD' || acc.assetType === 'EUR' || acc.assetType === 'RUB') allocFx += val;
       else allocTry += val;
     });
 
     if (includeJars) {
       const bufAsset = (state.buffer && state.buffer.assetType) || 'TRY';
       if (bufAsset === 'GOLD') allocGold += Math.max(0, bufferBalanceTry);
-      else if (bufAsset === 'USD' || bufAsset === 'EUR') allocFx += Math.max(0, bufferBalanceTry);
+      else if (bufAsset === 'USD' || bufAsset === 'EUR' || bufAsset === 'RUB') allocFx += Math.max(0, bufferBalanceTry);
       else allocTry += Math.max(0, bufferBalanceTry);
 
       goalsList.forEach((g) => {
@@ -491,7 +504,7 @@
           App.Store.getGoalLiveSavedTry ? App.Store.getGoalLiveSavedTry(g, state.rates) : Number(g.savedTry) || 0
         );
         if (g.assetType === 'GOLD') allocGold += gVal;
-        else if (g.assetType === 'USD' || g.assetType === 'EUR') allocFx += gVal;
+        else if (g.assetType === 'USD' || g.assetType === 'EUR' || g.assetType === 'RUB') allocFx += gVal;
         else allocTry += gVal;
       });
     }
@@ -540,13 +553,13 @@
       .slice(0, 12)
       .reverse()
       .map((p) => ({
-        label: p.label || 'Dönem',
+        label: p.label || tt('hub.periodFallback'),
         netWorthTry: Number(p.netWorthTry),
         isCurrent: false,
       }));
     const trendPoints =
       archivedNetPoints.length >= 2
-        ? [...archivedNetPoints, { label: 'Şimdi', netWorthTry, isCurrent: true }]
+        ? [...archivedNetPoints, { label: tt('hub.now'), netWorthTry, isCurrent: true }]
         : [];
     const lastArchivedNetWorthTry =
       archivedNetPoints.length > 0 ? archivedNetPoints[archivedNetPoints.length - 1].netWorthTry : null;
@@ -736,6 +749,7 @@
     };
 
     cachedStateRef = state;
+    cachedLang = curLang;
     cachedSnapshot = {
       state,
       incomeTotals,
@@ -776,10 +790,10 @@
     if (!(hrs > 0)) return '';
     if (hrs < 1) {
       const mins = Math.max(1, Math.round(hrs * 60));
-      return `⏱ ${mins} dk`;
+      return tt('hub.laborShortMin', { mins });
     }
     const rounded = Math.round(hrs * 10) / 10;
-    return `⏱ ${rounded.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sa`;
+    return tt('hub.laborShortHr', { hrs: rounded.toLocaleString(getLoc(), { maximumFractionDigits: 1 }) });
   }
 
   function formatLaborSentence(amountTry) {
@@ -791,12 +805,17 @@
     const h = Math.floor(totalMins / 60);
     const m = totalMins % 60;
     const workDays = hrs / 8;
-    const timePart = h > 0 ? (m > 0 ? `${h} saat ${m} dk` : `${h} saat`) : `${m} dk`;
+    const timePart =
+      h > 0
+        ? m > 0
+          ? tt('hub.laborTimeHrMin', { h, m })
+          : tt('hub.laborTimeHr', { h })
+        : tt('hub.laborTimeMin', { m });
     const dayPart =
       workDays >= 1
-        ? ` (yaklaşık ${workDays.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} iş günü)`
+        ? tt('hub.laborWorkDays', { days: workDays.toLocaleString(getLoc(), { maximumFractionDigits: 1 }) })
         : '';
-    return `Bu harcama yaklaşık ${timePart}${dayPart} emeğine denk geliyor.`;
+    return tt('hub.laborSentence', { time: timePart, dayPart });
   }
 
   function convertTry(amountTry) {
@@ -839,49 +858,99 @@
     const lastRep = (state.periodHistory && state.periodHistory[0]) || null;
 
     const lines = [
-      `Para Birimi: ${curr.label}`,
-      `Alınan Gelir: ${formatMoney(incomeTotals.receivedTry, state)} | Beklenen Gelir: ${formatMoney(incomeTotals.expectedTry, state)}`,
-      `Ödenen Gider: ${formatMoney(payments.paidTry, state)} | Sıradaki Ödemeler: ${formatMoney(payments.upcomingTry, state)}`,
-      `Eldeki Fiili Nakit: ${formatMoney(payments.cashOnHandTry, state)} | Kalan Esneklik (Serbest): ${formatMoney(payments.freeCashAfterUpcomingTry, state)}`,
-      `Tampon Kavanozu: ${formatMoney(bufferBalanceTry, state)} | Günlük Güvenli Limit: ${formatMoney(dailySafeLimitTry, state)} (Dönem bitimine ${health.cycle.daysLeft} gün)`,
-      `Durum: ${health.badge} (Dönem %${health.cycleProgressPct}, Harcama %${health.rawSpendPct || 0}) | Plan: ${state.budgetModel}`,
+      tt('hub.aiCurrency', { currency: curr.label }),
+      tt('hub.aiIncome', {
+        received: formatMoney(incomeTotals.receivedTry, state),
+        expected: formatMoney(incomeTotals.expectedTry, state),
+      }),
+      tt('hub.aiExpenses', {
+        paid: formatMoney(payments.paidTry, state),
+        upcoming: formatMoney(payments.upcomingTry, state),
+      }),
+      tt('hub.aiCashFlex', {
+        cash: formatMoney(payments.cashOnHandTry, state),
+        free: formatMoney(payments.freeCashAfterUpcomingTry, state),
+      }),
+      tt('hub.aiBufferDaily', {
+        buffer: formatMoney(bufferBalanceTry, state),
+        daily: formatMoney(dailySafeLimitTry, state),
+        days: health.cycle.daysLeft,
+      }),
+      tt('hub.aiStatusPlan', {
+        badge: health.badge,
+        cycle: health.cycleProgressPct,
+        spend: health.rawSpendPct || 0,
+        model: state.budgetModel,
+      }),
     ];
 
-    if (topCats) lines.push(`Öne Çıkan Kategoriler: ${topCats}`);
-    if (upcomingOut) lines.push(`Yaklaşan Ödemeler: ${upcomingOut}`);
+    if (topCats) lines.push(tt('hub.aiTopCats', { list: topCats }));
+    if (upcomingOut) lines.push(tt('hub.aiUpcomingOut', { list: upcomingOut }));
     if (timeline.cashDipPoint) {
       lines.push(
-        `Nakit Dip Noktası: ${timeline.cashDipPoint.dateLabel} tarihinde ${formatMoney(timeline.cashDipPoint.minBalanceTry, state)} (${timeline.cashDipPoint.triggerTitle})`
+        tt('hub.aiCashDip', {
+          date: timeline.cashDipPoint.dateLabel,
+          amount: formatMoney(timeline.cashDipPoint.minBalanceTry, state),
+          trigger: timeline.cashDipPoint.triggerTitle,
+        })
       );
     }
     if (keyfiTry > 0 || smallTotal > 0) {
       lines.push(
-        `Keyfi Etiketli Harcamalar: ${formatMoney(keyfiTry, state)} | Eşik Altı Küçük Harcamalar (${smallExps.length} kayıt): ${formatMoney(smallTotal, state)}`
+        tt('hub.aiDiscretionarySmall', {
+          disc: formatMoney(keyfiTry, state),
+          count: smallExps.length,
+          small: formatMoney(smallTotal, state),
+        })
       );
     }
     if (snap.goalsSummary && snap.goalsSummary.count > 0) {
       lines.push(
-        `Hedef Kavanozları (${snap.goalsSummary.count} hedef): Biriken ${formatMoney(snap.goalsSummary.totalSavedTry, state)} / ${formatMoney(snap.goalsSummary.totalTargetTry, state)} (%${snap.goalsSummary.overallPct})`
+        tt('hub.aiGoals', {
+          count: snap.goalsSummary.count,
+          saved: formatMoney(snap.goalsSummary.totalSavedTry, state),
+          target: formatMoney(snap.goalsSummary.totalTargetTry, state),
+          pct: snap.goalsSummary.overallPct,
+        })
       );
     }
     if (snap.debtsSummary && snap.debtsSummary.activeCount > 0) {
-      const mText = snap.debtsSummary.estimatedMonths ? ` (~${snap.debtsSummary.estimatedMonths} ay)` : '';
+      const mText = snap.debtsSummary.estimatedMonths
+        ? tt('hub.aiDebtsMonths', { months: snap.debtsSummary.estimatedMonths })
+        : '';
       lines.push(
-        `Aktif Borçlar (${snap.debtsSummary.activeCount} kayıt): Toplam Kalan ${formatMoney(snap.debtsSummary.totalRemainingTry, state)} | Aylık Planlanan Borç Ödemesi: ${formatMoney(snap.debtsSummary.monthlyPlannedTry, state)}${mText}`
+        tt('hub.aiDebts', {
+          count: snap.debtsSummary.activeCount,
+          remaining: formatMoney(snap.debtsSummary.totalRemainingTry, state),
+          monthly: formatMoney(snap.debtsSummary.monthlyPlannedTry, state),
+          months: mText,
+        })
       );
       const st = snap.debtsSummary.strategy;
       if (st && (st.snowball.solvable || st.avalanche.solvable)) {
         const snowFirst = st.snowball.payoffOrder[0] ? st.snowball.payoffOrder[0].title : '-';
         const avFirst = st.avalanche.payoffOrder[0] ? st.avalanche.payoffOrder[0].title : '-';
         lines.push(
-          `Borç Kırma Stratejisi: Kartopu ${st.snowball.months} ay (ilk: ${snowFirst}) | Çığ ${st.avalanche.months} ay (ilk: ${avFirst}) | Bitince aylık +${formatMoney(st.freedMonthlyTry, state)} nakit açılır.`
+          tt('hub.aiDebtStrategy', {
+            snowMonths: st.snowball.months,
+            snowFirst,
+            avMonths: st.avalanche.months,
+            avFirst,
+            freed: formatMoney(st.freedMonthlyTry, state),
+          })
         );
       }
     }
     if (snap.inflationPulse) {
-      const risers = snap.inflationPulse.topRisers.map((r) => `${r.name} +%${r.pct}`).join(', ');
+      const risers = snap.inflationPulse.topRisers.map((r) => `${r.name} +${tt('assets.pctFmt', { pct: r.pct })}`).join(', ');
       lines.push(
-        `Kişisel Enflasyon Nabzı (${snap.inflationPulse.latestLabel}): Harcama sepeti önceki ${snap.inflationPulse.comparedCount} dönem ortalamasına göre ${snap.inflationPulse.overallPct >= 0 ? '+' : ''}%${snap.inflationPulse.overallPct}${risers ? ` (En çok artan: ${risers})` : ''}.`
+        tt('hub.aiInflation', {
+          label: snap.inflationPulse.latestLabel,
+          count: snap.inflationPulse.comparedCount,
+          sign: snap.inflationPulse.overallPct >= 0 ? '+' : '',
+          pct: snap.inflationPulse.overallPct,
+          risers: risers ? tt('hub.aiInflationRisers', { list: risers }) : '',
+        })
       );
     }
     if (Array.isArray(state.lifeEvents) && state.lifeEvents.length > 0) {
@@ -889,7 +958,7 @@
         .slice(0, 4)
         .map((e) => `${e.monthKey} ${e.title}`)
         .join(', ');
-      lines.push(`12 Aylık Planlı Hayat Olayları (${state.lifeEvents.length}): ${evTxt}`);
+      lines.push(tt('hub.aiLifeEvents', { count: state.lifeEvents.length, list: evTxt }));
     }
     if (snap.netWorthSummary && (snap.accountsSummary.count > 0 || snap.receivablesSummary.openCount > 0 || snap.netWorthSummary.totalAssetsTry > 0)) {
       const nw = snap.netWorthSummary;
@@ -897,34 +966,56 @@
       const alloc = nw.allocation;
       const allocStr =
         alloc.total > 0
-          ? ` | Dağılım: TL %${alloc.tryPct}, Döviz %${alloc.fxPct}, Altın %${alloc.goldPct}`
+          ? tt('hub.aiAlloc', { tryPct: alloc.tryPct, fxPct: alloc.fxPct, goldPct: alloc.goldPct })
           : '';
       const pendingRecPart =
         nw.pendingReceivablesTry > 0
-          ? `; ayrıca tahsil edilmeyi bekleyen ${formatMoney(nw.pendingReceivablesTry, state)} alacak var (${snap.receivablesSummary.openCount} kayıt, eldeki varlıklara dahil değil)`
+          ? tt('hub.aiPendingRec', {
+              amount: formatMoney(nw.pendingReceivablesTry, state),
+              count: snap.receivablesSummary.openCount,
+            })
           : '';
       lines.push(
-        `Net Servet: ${formatMoney(nw.netWorthTry, state)} (Eldeki Varlıklar ${formatMoney(nw.totalAssetsTry, state)} − Borçlar ${formatMoney(nw.totalLiabilitiesTry, state)}${nw.includeJars ? ', kavanozlar dahil' : ', kavanozlar hariç'}${allocStr})${pendingRecPart}`
+        tt('hub.aiNetWorth', {
+          netWorth: formatMoney(nw.netWorthTry, state),
+          assets: formatMoney(nw.totalAssetsTry, state),
+          liabilities: formatMoney(nw.totalLiabilitiesTry, state),
+          jarsNote: nw.includeJars ? tt('hub.aiJarsIncluded') : tt('hub.aiJarsExcluded'),
+          alloc: allocStr,
+          pendingRec: pendingRecPart,
+        })
       );
       if (ccCount > 0) {
         const totalBilled = snap.accountsSummary.creditCardAccounts.reduce((s, c) => s + (c.billedDebtTry || 0), 0);
         const futTry = snap.accountsSummary.creditCardFutureInstallmentsTry || 0;
-        const billedPart = totalBilled > 0 ? ` (Kesilmiş ekstre: ${formatMoney(totalBilled, state)})` : '';
+        const billedPart = totalBilled > 0 ? tt('hub.aiCcBilled', { amount: formatMoney(totalBilled, state) }) : '';
         const futPart =
           futTry > 0
-            ? `, gelecek taksit blokesi ${formatMoney(futTry, state)} (${snap.accountsSummary.creditCardInstallmentsCount} plan)`
+            ? tt('hub.aiCcFuture', {
+                amount: formatMoney(futTry, state),
+                count: snap.accountsSummary.creditCardInstallmentsCount,
+              })
             : '';
         lines.push(
-          `Kredi Kartları (${ccCount} kart): Dönem borcu ${formatMoney(snap.accountsSummary.creditCardCurrentDebtsTry, state)}${billedPart}${futPart} / Toplam limit ${formatMoney(snap.accountsSummary.creditCardLimitTotalTry, state)}`
+          tt('hub.aiCreditCards', {
+            count: ccCount,
+            debt: formatMoney(snap.accountsSummary.creditCardCurrentDebtsTry, state),
+            billed: billedPart,
+            future: futPart,
+            limit: formatMoney(snap.accountsSummary.creditCardLimitTotalTry, state),
+          })
         );
       }
       const trackedInv = snap.accountsSummary.investmentAccounts.filter((a) => a.costBasisTry > 0 && a.gainTry !== null);
       if (trackedInv.length > 0) {
         const invStr = trackedInv
           .slice(0, 3)
-          .map((a) => `${a.name} ${a.gainPct >= 0 ? '+' : ''}%${a.gainPct} (${a.gainTry >= 0 ? '+' : ''}${formatMoney(a.gainTry, state)})`)
+          .map(
+            (a) =>
+              `${a.name} ${a.gainPct >= 0 ? '+' : '-'}${tt('assets.pctFmt', { pct: Math.abs(a.gainPct) })} (${a.gainTry >= 0 ? '+' : ''}${formatMoney(a.gainTry, state)})`
+          )
           .join(', ');
-        lines.push(`Yatırım Getirisi (Maliyet Bazlı): ${invStr}`);
+        lines.push(tt('hub.aiInvestmentReturn', { list: invStr }));
       }
     }
     if (snap.categoryLimitsSummary && snap.categoryLimitsSummary.count > 0) {
@@ -933,32 +1024,45 @@
         .map((l) => {
           const stTxt =
             l.status === 'exceeded'
-              ? `AŞILDI +${formatMoney(l.overTry, state)}`
+              ? tt('hub.aiCatLimitExceeded', { over: formatMoney(l.overTry, state) })
               : l.status === 'warning'
-              ? `%${l.pct} (${l.monthDaysLeft}g kaldı)`
-              : `%${l.pct}`;
+              ? tt('hub.aiCatLimitWarn', { pct: l.pct, days: l.monthDaysLeft })
+              : tt('hub.aiCatLimitOk', { pct: l.pct });
           return `${l.name}: ${formatMoney(l.spentTry, state)}/${formatMoney(l.limitTry, state)} [${stTxt}]`;
         })
         .join(', ');
-      lines.push(`Kategori Limitleri (${snap.categoryLimitsSummary.count} zarf): ${limParts}`);
+      lines.push(tt('hub.aiCatLimits', { count: snap.categoryLimitsSummary.count, list: limParts }));
     }
     if (snap.priceHikes && snap.priceHikes.count > 0) {
       const hikeParts = snap.priceHikes.items
         .slice(0, 4)
-        .map((h) => `${h.title} +%${h.pct} (${formatMoney(h.previousAmountTry, state)} → ${formatMoney(h.currentAmountTry, state)})`)
+        .map((h) => `${h.title} +${tt('assets.pctFmt', { pct: h.pct })} (${formatMoney(h.previousAmountTry, state)} → ${formatMoney(h.currentAmountTry, state)})`)
         .join(', ');
       lines.push(
-        `Zam Dedektörü (${snap.priceHikes.count} kalem, aylık +${formatMoney(snap.priceHikes.totalMonthlyImpactTry, state)} etki): ${hikeParts}`
+        tt('hub.aiPriceHikes', {
+          count: snap.priceHikes.count,
+          impact: formatMoney(snap.priceHikes.totalMonthlyImpactTry, state),
+          list: hikeParts,
+        })
       );
     }
     if (snap.laborInfo && snap.laborInfo.active) {
       lines.push(
-        `Emek Saati Modu: Aylık ${snap.laborInfo.monthlyHours} saat çalışma · Saatlik net emek değeri ${formatMoney(snap.laborInfo.hourlyNetTry, state)}/sa.`
+        tt('hub.aiLaborMode', {
+          hours: snap.laborInfo.monthlyHours,
+          hourly: formatMoney(snap.laborInfo.hourlyNetTry, state),
+        })
       );
     }
     if (lastRep) {
       lines.push(
-        `Son Kapatılan Dönem (${lastRep.label}): Alınan ${formatMoney(lastRep.receivedIncomeTry, state)}, Ödenen ${formatMoney(lastRep.paidTry, state)}, Keyfi %${lastRep.discretionaryPct || 0}, En Yüksek: ${lastRep.topCategoryName || '-'}`
+        tt('hub.aiLastPeriod', {
+          label: lastRep.label,
+          received: formatMoney(lastRep.receivedIncomeTry, state),
+          paid: formatMoney(lastRep.paidTry, state),
+          disc: lastRep.discretionaryPct || 0,
+          topCat: lastRep.topCategoryName || '-',
+        })
       );
     }
 

@@ -48,7 +48,7 @@ html {
 body {
   margin: 0;
   padding: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   background: transparent;
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
@@ -6809,5 +6809,213 @@ textarea:focus-visible {
     width: 100%;
     justify-content: center;
     padding: 7px 12px;
+  }
+}
+
+/* ==========================================================================
+   Çoklu Dil (TR · EN · RU) Seçici, SVG Rozetler & Kiril / 390px Mobil Güvenlik
+   ========================================================================== */
+.lang-switch-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: var(--glass-surface-alt, var(--bg-surface-alt));
+  border: 1px solid var(--glass-border, var(--border-subtle));
+  flex-shrink: 0;
+}
+
+.lang-switch-btn {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  background: transparent;
+  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.lang-switch-btn:hover {
+  color: var(--text-primary);
+}
+
+.lang-switch-btn.active {
+  background: var(--accent-600);
+  color: var(--accent-contrast, #ffffff);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+}
+
+.sub-badge-ico {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.sub-catalog-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sub-region-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle, var(--bg-surface-alt));
+  border: 1px solid var(--border-subtle);
+}
+
+.sub-region-btn {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sub-region-btn:hover {
+  color: var(--text-primary);
+}
+
+.sub-region-btn.active {
+  background: var(--accent-600);
+  color: var(--accent-contrast, #ffffff);
+}
+
+/* Uzun Rusça/İngilizce metinler için yatay taşma koruması */
+.kpi-card,
+.sub-kpi-card,
+.hero-balance-box,
+.hero-stat-box,
+.model-select-card,
+.plan-metric-card,
+.list-item,
+.list-item-left,
+.sub-pro-item,
+.sub-pro-left,
+.cat-card,
+.cat-card-info,
+.focus-pill,
+.nav-tab {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.guide-video-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Mobil görünümde (+ FAB ve alt menü son kart metnine binmesin) */
+@media (max-width: 768px) {
+  .app-main {
+    padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-header-inner {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .brand {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .brand-logo {
+    width: 24px;
+    height: 24px;
+  }
+  .brand-title {
+    font-size: 0.84rem;
+  }
+  .brand-badge {
+    display: none;
+  }
+  .header-controls {
+    gap: 3px;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .lang-switch-group {
+    padding: 1px;
+    gap: 1px;
+  }
+  .lang-switch-btn {
+    min-width: 19px;
+    height: 22px;
+    padding: 0 3.5px;
+    font-size: 0.6rem;
+  }
+  .currency-group {
+    gap: 1px;
+    padding: 1px;
+  }
+  .currency-switch-btn {
+    padding: 0 5px;
+    height: 24px;
+    font-size: 0.68rem;
+    white-space: nowrap;
+  }
+  .currency-rate-btn {
+    width: 22px;
+    height: 24px;
+  }
+  .icon-btn {
+    width: 27px;
+    height: 27px;
+  }
+  .icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+  .mobile-nav-btn {
+    font-size: 0.65rem;
+    padding: 4px 2px;
+    min-width: 0;
+  }
+  .mobile-nav-btn span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .focus-bar {
+    gap: 4px;
+  }
+  .focus-pill {
+    font-size: 0.74rem;
+    padding: 6px 9px;
+  }
+  .sub-catalog-controls {
+    width: 100%;
+  }
+  .sub-region-pills {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .sub-region-btn {
+    flex: 1;
+    text-align: center;
+  }
+  .hero-balance-num {
+    font-size: 1.25rem;
+  }
+  .sub-kpi-val {
+    font-size: 1.05rem;
   }
 }

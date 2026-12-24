@@ -60,10 +60,13 @@
       });
     }
 
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const themeBtn = document.getElementById('theme-toggle-btn');
     if (themeBtn) {
       themeBtn.innerHTML = App.Icons.renderIcon(mode === 'dark' ? 'sun' : 'moon', 18);
-      themeBtn.title = mode === 'dark' ? 'Açık Temaya Geç (Sade Kağıt)' : 'Koyu Temaya Geç';
+      themeBtn.title = mode === 'dark'
+        ? tt('header.switchToLight')
+        : tt('header.switchToDark');
       themeBtn.setAttribute('aria-label', themeBtn.title);
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -79,21 +82,28 @@
   }
 
   function renderHeaderControls(state) {
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const currencyBtn = document.getElementById('currency-cycle-btn');
     const rateBtn = document.getElementById('currency-rate-btn');
     const meta = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
 
     if (currencyBtn) {
+      const codeLabel =
+        meta.code === 'TRY'
+          ? App.I18n && App.I18n.getLang() === 'tr'
+            ? 'TL'
+            : 'TRY'
+          : meta.code;
       currencyBtn.innerHTML = `
-        <span>${meta.symbol} ${meta.code === 'TRY' ? 'TL' : meta.code}</span>
+        <span>${meta.symbol} ${codeLabel}</span>
         ${App.Icons.renderIcon('chevron-right', 15)}
       `;
-      currencyBtn.title = 'Para birimini değiştir (TL → USD → EUR)';
+      currencyBtn.title = tt('header.currencyTitle');
     }
 
     if (rateBtn) {
       rateBtn.innerHTML = App.Icons.renderIcon('sliders', 15);
-      rateBtn.title = `Kur ayarları (1$ = ${state.rates.USD}₺, 1€ = ${state.rates.EUR}₺)`;
+      rateBtn.title = `${tt('header.ratesTitle')} (1$=${state.rates.USD}₺, 1€=${state.rates.EUR}₺, 1₽=${state.rates.RUB || 0.36}₺)`;
     }
 
     const privacyBtn = document.getElementById('privacy-toggle-btn');
@@ -103,7 +113,9 @@
       privacyBtn.innerHTML = App.Icons.renderIcon(isPriv ? 'eye-off' : 'eye', 18);
       privacyBtn.classList.toggle('is-privacy-active', isPriv);
       privacyBtn.setAttribute('aria-pressed', isPriv ? 'true' : 'false');
-      privacyBtn.title = isPriv ? 'Gizlilik Modu Açık (Tutarları Göster)' : 'Gizlilik Modu (Tutarları Gizle)';
+      privacyBtn.title = isPriv
+        ? tt('header.privacyOn')
+        : tt('header.privacyOff');
       privacyBtn.setAttribute('aria-label', privacyBtn.title);
     }
 
@@ -112,14 +124,26 @@
       const rem = App.Backup.getSmartBackupReminder(state);
       toolsBtn.classList.toggle('has-backup-dot', Boolean(rem.shouldNotify));
       toolsBtn.title = rem.shouldNotify
-        ? 'Araçlar & Yedekleme — Yedek öneriliyor'
-        : 'Araçlar & Yedekleme';
+        ? tt('header.toolsBackupDue')
+        : tt('header.tools');
+    }
+
+    const galleryBtn = document.getElementById('theme-gallery-open-btn');
+    if (galleryBtn) {
+      galleryBtn.title = tt('header.themeStudio');
+      galleryBtn.setAttribute('aria-label', galleryBtn.title);
+    }
+
+    const aiBtn = document.getElementById('ai-drawer-open-btn');
+    if (aiBtn) {
+      aiBtn.title = tt('header.aiTitle');
     }
 
     const pinBtn = document.getElementById('pin-quick-lock-btn');
     if (pinBtn) {
       const pinOn = Boolean(App.Features.PinLock && App.Features.PinLock.isEnabled());
       pinBtn.classList.toggle('hidden', !pinOn);
+      pinBtn.title = tt('header.pinLock');
     }
   }
 
@@ -203,8 +227,26 @@
     });
   }
 
-  function init() {
+  async function init() {
+    if (App.I18n && App.I18n.init) {
+      await App.I18n.init();
+    }
     initStaticIcons();
+
+    // Kompakt dil seçici (TR · EN · RU)
+    document.querySelectorAll('[data-lang-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextLang = btn.getAttribute('data-lang-choice');
+        if (App.I18n && nextLang) {
+          App.I18n.setLang(nextLang);
+        }
+      });
+    });
+    if (App.I18n && App.I18n.subscribe) {
+      App.I18n.subscribe(() => {
+        renderMain();
+      });
+    }
     App.UI.initModalListeners();
     if (App.Features.AiDrawer) {
       App.Features.AiDrawer.initAiDrawerListeners();
@@ -235,12 +277,13 @@
       });
     }
 
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const privacyBtn = document.getElementById('privacy-toggle-btn');
     if (privacyBtn) {
       privacyBtn.addEventListener('click', () => {
         const next = App.Utils.setPrivacyMode(!App.Utils.isPrivacyMode());
         renderMain();
-        App.UI.showToast(next ? 'Gizlilik Modu açıldı (tutarlar gizlendi).' : 'Gizlilik Modu kapatıldı.');
+        App.UI.showToast(next ? tt('appShell.privacyEnabledToast') : tt('appShell.privacyDisabledToast'));
       });
     }
 
@@ -263,7 +306,8 @@
       currencyBtn.addEventListener('click', () => {
         App.Store.cycleCurrency();
         const curr = App.Defaults.CURRENCIES[App.Store.getState().currency];
-        App.UI.showToast('Görünüm para birimi: ' + curr.label);
+        const label = curr && curr.code === 'TRY' ? tt('appShell.currTRY') : curr ? curr.label : '';
+        App.UI.showToast(tt('appShell.currencyChangedToast', { label }));
       });
     }
 
@@ -326,6 +370,7 @@
 
       function showPwaUpdateBanner(waitingWorker) {
         if (!waitingWorker) return;
+        const { escapeHtml } = App.Utils;
         let banner = document.getElementById('pwa-update-banner');
         if (!banner) {
           banner = document.createElement('div');
@@ -334,10 +379,10 @@
           banner.setAttribute('role', 'status');
           banner.setAttribute('aria-live', 'polite');
           banner.innerHTML = `
-            <span class="pwa-update-text">✨ Denkva güncellendi</span>
+            <span class="pwa-update-text">✨ ${escapeHtml(tt('appShell.pwaUpdated'))}</span>
             <div class="pwa-update-actions">
-              <button type="button" id="pwa-update-reload-btn" class="btn btn-primary btn-sm">Yenile</button>
-              <button type="button" id="pwa-update-close-btn" class="btn-icon-sm" aria-label="Kapat">×</button>
+              <button type="button" id="pwa-update-reload-btn" class="btn btn-primary btn-sm">${escapeHtml(tt('appShell.pwaReload'))}</button>
+              <button type="button" id="pwa-update-close-btn" class="btn-icon-sm" aria-label="${escapeHtml(tt('common.close'))}">×</button>
             </div>
           `;
           document.body.appendChild(banner);
@@ -347,7 +392,7 @@
         if (reloadBtn) {
           reloadBtn.onclick = () => {
             reloadBtn.disabled = true;
-            reloadBtn.textContent = 'Yenileniyor...';
+            reloadBtn.textContent = tt('appShell.pwaReloading');
             waitingWorker.postMessage({ type: 'SKIP_WAITING' });
           };
         }

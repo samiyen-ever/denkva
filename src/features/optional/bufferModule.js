@@ -8,6 +8,7 @@
     const state = App.Store.getState();
     const { escapeHtml, formatMoney, formatDateTr } = App.Utils;
     const { renderIcon } = App.Icons;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const payBreak = App.Store.getPaymentBreakdown();
 
     const buf = state.buffer || { balanceTry: 0, periodNetTry: 0, assetType: 'TRY', assetAmount: 0, history: [] };
@@ -20,12 +21,12 @@
 
     const assetSubtitle =
       assetType !== 'TRY'
-        ? `<div class="jar-asset-pill">${escapeHtml(App.Utils.formatAssetAmount(assetType, assetAmount))} · Güncel: <strong>${formatMoney(balanceTry, state)}</strong></div>`
+        ? `<div class="jar-asset-pill">${escapeHtml(App.Utils.formatAssetAmount(assetType, assetAmount))} · ${escapeHtml(tt('buffer.liveValue'))} <strong>${formatMoney(balanceTry, state)}</strong></div>`
         : '';
 
     const historyHtml =
       history.length === 0
-        ? `<div class="hint-text" style="margin-top:10px;">Henüz tampon hareketi yok. Artan bakiyenizden aktarım yaparak kıt günler için güvence oluşturabilirsiniz.</div>`
+        ? `<div class="hint-text" style="margin-top:10px;">${escapeHtml(tt('buffer.emptyHistory'))}</div>`
         : `<div class="list-stack" style="margin-top:12px;">
             ${history
               .slice(0, 5)
@@ -48,29 +49,29 @@
     container.innerHTML = `
       <div class="card-header">
         <div>
-          <h3 class="card-title">${renderIcon('piggy-bank', 18)} Tampon / Kıt Günler Kavanozu</h3>
-          <p class="card-subtitle">Fazla gelen veya artan tutarları kenara ayırın, sıkışık günlerde buradan destek çekin.</p>
+          <h3 class="card-title">${renderIcon('piggy-bank', 18)} ${escapeHtml(tt('buffer.title'))}</h3>
+          <p class="card-subtitle">${escapeHtml(tt('buffer.subtitle'))}</p>
         </div>
-        <button type="button" id="buf-asset-btn" class="btn btn-secondary btn-sm" title="Tampon varlık türünü (TL/USD/EUR/Altın) ayarla">
-          Varlık: ${assetType === 'GOLD' ? 'Altın' : assetType}
+        <button type="button" id="buf-asset-btn" class="btn btn-secondary btn-sm" title="${escapeHtml(tt('buffer.assetBtnTitle'))}">
+          ${escapeHtml(tt('buffer.assetBtnLabel', { asset: assetType === 'GOLD' ? tt('buffer.goldShort') : assetType }))}
         </button>
       </div>
 
       <div class="buffer-hero">
         <div>
-          <span class="item-meta">Tampon Bakiyesi</span>
+          <span class="item-meta">${escapeHtml(tt('buffer.balanceLabel'))}</span>
           <div class="buffer-balance">${formatMoney(balanceTry, state)}</div>
           ${assetSubtitle}
           <span class="item-meta">
-            Bu dönem net hareket: <strong>${periodNetTry >= 0 ? '+' : ''}${formatMoney(periodNetTry, state)}</strong>
+            ${escapeHtml(tt('buffer.periodNetLabel'))} <strong>${periodNetTry >= 0 ? '+' : ''}${formatMoney(periodNetTry, state)}</strong>
           </span>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" id="buf-deposit-btn" class="btn btn-primary btn-sm">
-            ${renderIcon('plus', 14)} Tampona Aktar
+            ${renderIcon('plus', 14)} ${escapeHtml(tt('buffer.depositBtn'))}
           </button>
           <button type="button" id="buf-withdraw-btn" class="btn btn-secondary btn-sm" ${balanceTry <= 0 ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : ''}>
-            Destek Çek
+            ${escapeHtml(tt('buffer.withdrawBtn'))}
           </button>
         </div>
       </div>
@@ -79,7 +80,7 @@
         freeSurplusTry > 0
           ? `<div style="margin-top:10px;">
               <button type="button" id="buf-quick-surplus" class="chip">
-                Serbest bakiyenin %10'unu (${formatMoney(Math.round(freeSurplusTry * 0.1), state)}) tek tıkla aktar
+                ${escapeHtml(tt('buffer.quickSurplusBtn', { amount: formatMoney(Math.round(freeSurplusTry * 0.1), state) }))}
               </button>
             </div>`
           : ''
@@ -108,40 +109,42 @@
       quickSurplus.addEventListener('click', () => {
         const amt = Math.round(freeSurplusTry * 0.1);
         if (amt > 0) {
-          App.Store.depositToBuffer(amt, 'Artan bakiyeden hızlı aktarım');
-          App.UI.showToast('Tampon kavanozuna aktarıldı!');
+          App.Store.depositToBuffer(amt, tt('buffer.quickSurplusNote'));
+          App.UI.showToast(tt('buffer.quickDepositedToast'));
         }
       });
     }
   }
 
   function openBufferAssetModal(state, curType, curAmt, curTry) {
+    const { escapeHtml } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
     const html = `
       <form id="buf-asset-form" class="form-grid">
         <p class="hint-text" style="margin:0;">
-          Tampon kavanozunu TL yerine döviz veya Gram Altın olarak takip ederseniz, kurlar güncellendikçe güncel karşılığı otomatik hesaplanır.
+          ${escapeHtml(tt('buffer.assetModalHint'))}
         </p>
         <div class="field">
-          <label for="buf-asset-type">Varlık Türü</label>
+          <label for="buf-asset-type">${escapeHtml(tt('buffer.assetTypeLabel'))}</label>
           <select id="buf-asset-type" class="select">
-            <option value="TRY" ${curType === 'TRY' ? 'selected' : ''}>Nakit TL (₺)</option>
-            <option value="USD" ${curType === 'USD' ? 'selected' : ''}>Amerikan Doları ($)</option>
-            <option value="EUR" ${curType === 'EUR' ? 'selected' : ''}>Euro (€)</option>
-            <option value="GOLD" ${curType === 'GOLD' ? 'selected' : ''}>Gram Altın (gr)</option>
+            <option value="TRY" ${curType === 'TRY' ? 'selected' : ''}>${escapeHtml(tt('buffer.assetTry'))}</option>
+            <option value="USD" ${curType === 'USD' ? 'selected' : ''}>${escapeHtml(tt('buffer.assetUsd'))}</option>
+            <option value="EUR" ${curType === 'EUR' ? 'selected' : ''}>${escapeHtml(tt('buffer.assetEur'))}</option>
+            <option value="GOLD" ${curType === 'GOLD' ? 'selected' : ''}>${escapeHtml(tt('buffer.assetGold'))}</option>
           </select>
         </div>
         <div id="buf-asset-qty-wrap" class="field" style="${curType === 'TRY' ? 'display:none;' : ''}">
-          <label id="buf-asset-qty-lbl" for="buf-asset-qty">Varlık Miktarı</label>
-          <input id="buf-asset-qty" class="input" type="number" min="0" step="any" value="${curType !== 'TRY' ? curAmt : ''}" placeholder="Örn: 4.5" />
+          <label id="buf-asset-qty-lbl" for="buf-asset-qty">${escapeHtml(tt('buffer.assetQtyLabel'))}</label>
+          <input id="buf-asset-qty" class="input" type="number" min="0" step="any" value="${curType !== 'TRY' ? curAmt : ''}" placeholder="${escapeHtml(tt('buffer.assetQtyPlaceholder'))}" />
         </div>
         <div class="modal-actions">
-          <button type="button" id="buf-asset-cancel" class="btn btn-secondary">İptal</button>
-          <button type="submit" class="btn btn-primary">Kaydet</button>
+          <button type="button" id="buf-asset-cancel" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(tt('common.save'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal('Tampon Varlık Türü', html, (root, close) => {
+    App.UI.openModal(tt('buffer.assetModalTitle'), html, (root, close) => {
       const sel = root.querySelector('#buf-asset-type');
       const wrap = root.querySelector('#buf-asset-qty-wrap');
       const qtyInp = root.querySelector('#buf-asset-qty');
@@ -151,7 +154,7 @@
         const t = sel.value;
         wrap.style.display = t === 'TRY' ? 'none' : '';
         lbl.textContent =
-          t === 'GOLD' ? 'Gram Altın Miktarı (gr)' : t === 'USD' ? 'USD Miktarı ($)' : 'EUR Miktarı (€)';
+          t === 'GOLD' ? tt('buffer.qtyGold') : t === 'USD' ? tt('buffer.qtyUsd') : tt('buffer.qtyEur');
         if (t !== 'TRY' && !qtyInp.value && curTry > 0) {
           const unit = App.Utils.getAssetUnitTry(t, state.rates);
           qtyInp.value = (Math.round((curTry / unit) * 100) / 100).toString();
@@ -166,7 +169,7 @@
         const t = sel.value;
         const q = parseFloat(qtyInp.value);
         App.Store.setBufferAsset(t, t === 'TRY' ? curTry : Number.isFinite(q) && q >= 0 ? q : 0);
-        App.UI.showToast('Tampon varlık türü güncellendi.');
+        App.UI.showToast(tt('buffer.assetUpdatedToast'));
         close();
       });
     });
@@ -174,35 +177,37 @@
 
   function openBufferTransferModal(type, state, balanceTry, freeSurplusTry) {
     const isDeposit = type === 'deposit';
-    const currencyMeta = App.Defaults.CURRENCIES[state.currency];
-    const { formatMoney, toTry } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+    const currencyMeta = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
+    const currDisp = currencyMeta.code === 'TRY' ? tt('appShell.currTRY') : currencyMeta.label;
+    const { escapeHtml, formatMoney, toTry } = App.Utils;
 
     const html = `
       <form id="buf-modal-form" class="form-grid">
         <p class="hint-text" style="margin:0;">
           ${
             isDeposit
-              ? `Mevcut serbest bakiyeniz: <strong>${formatMoney(freeSurplusTry, state)}</strong>. Tampona aktarılan tutar nakit bakiyenizden ayrılır.`
-              : `Mevcut tampon bakiyeniz: <strong>${formatMoney(balanceTry, state)}</strong>. Çekilen tutar eldeki fiili nakdinize eklenir.`
+              ? tt('buffer.depositHintHtml', { amount: formatMoney(freeSurplusTry, state) })
+              : tt('buffer.withdrawHintHtml', { amount: formatMoney(balanceTry, state) })
           }
         </p>
         <div class="field">
-          <label for="buf-amt">Tutar (${currencyMeta.label})</label>
-          <input id="buf-amt" class="input" type="number" min="0.01" step="any" required placeholder="Örn: 1000" />
+          <label for="buf-amt">${escapeHtml(tt('buffer.amountLabel', { curr: currDisp }))}</label>
+          <input id="buf-amt" class="input" type="number" min="0.01" step="any" required placeholder="${escapeHtml(tt('buffer.amountPlaceholder'))}" />
         </div>
         <div class="field">
-          <label for="buf-note">Not (İsteğe bağlı)</label>
-          <input id="buf-note" class="input" type="text" placeholder="${isDeposit ? 'Örn: Artan maaş, prim fazlası' : 'Örn: Fatura desteği, eksik gelir telafisi'}" />
+          <label for="buf-note">${escapeHtml(tt('buffer.noteLabel'))}</label>
+          <input id="buf-note" class="input" type="text" placeholder="${escapeHtml(isDeposit ? tt('buffer.noteDepositPlaceholder') : tt('buffer.noteWithdrawPlaceholder'))}" />
         </div>
         <div class="modal-actions">
-          <button type="button" id="buf-cancel" class="btn btn-secondary">İptal</button>
-          <button type="submit" class="btn btn-primary">${isDeposit ? 'Tampona Aktar' : 'Tampondan Çek'}</button>
+          <button type="button" id="buf-cancel" class="btn btn-secondary">${escapeHtml(tt('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(isDeposit ? tt('buffer.depositBtn') : tt('buffer.withdrawSubmit'))}</button>
         </div>
       </form>
     `;
 
     App.UI.openModal(
-      isDeposit ? 'Tampon Kavanozuna Aktar' : 'Tampondan Destek Çek',
+      isDeposit ? tt('buffer.depositModalTitle') : tt('buffer.withdrawModalTitle'),
       html,
       (root, close) => {
         root.querySelector('#buf-cancel').addEventListener('click', close);
@@ -214,10 +219,10 @@
           const note = root.querySelector('#buf-note').value;
           if (isDeposit) {
             App.Store.depositToBuffer(amtTry, note);
-            App.UI.showToast('Tampona aktarıldı.');
+            App.UI.showToast(tt('buffer.depositedToast'));
           } else {
             const ok = App.Store.withdrawFromBuffer(amtTry, note);
-            App.UI.showToast(ok ? 'Tampondan destek çekildi.' : 'Yeterli tampon bakiyesi yok.');
+            App.UI.showToast(ok ? tt('buffer.withdrawnToast') : tt('buffer.insufficientToast'));
           }
           close();
         });

@@ -5,13 +5,13 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
 
   const VAULT_FORMAT = 'DENKVA_VAULT_V1';
   const ACCEPTED_VAULT_FORMATS = ['DENKVA_VAULT_V1', 'MAAS_AKISI_VAULT_V1'];
   const PBKDF2_ITERATIONS = 250000;
   const MIN_PASSWORD_LEN = 6;
-  const UNSUPPORTED_MSG =
-    'Şifreli yedek için localhost/HTTPS ortamı gerekir; şimdilik standart JSON yedeği kullanabilirsin.';
+  const getUnsupportedMsg = () => tt('crypto.unsupportedMsg');
 
   function isSupported() {
     return Boolean(
@@ -66,11 +66,11 @@
 
   async function encryptPayload(payloadObj, password) {
     if (!isSupported()) {
-      throw new Error(UNSUPPORTED_MSG);
+      throw new Error(getUnsupportedMsg());
     }
     const pwd = String(password || '');
     if (pwd.length < MIN_PASSWORD_LEN) {
-      throw new Error(`Parola en az ${MIN_PASSWORD_LEN} karakter olmalıdır.`);
+      throw new Error(tt('crypto.errMinPassword', { min: MIN_PASSWORD_LEN }));
     }
 
     const salt = new Uint8Array(16);
@@ -114,13 +114,13 @@
 
   async function decryptVaultText(rawText, password) {
     if (!isSupported()) {
-      throw new Error(UNSUPPORTED_MSG);
+      throw new Error(getUnsupportedMsg());
     }
     let envelope;
     try {
       envelope = JSON.parse(String(rawText || '').trim());
     } catch (e) {
-      throw new Error('Parola hatalı veya dosya bozuk.');
+      throw new Error(tt('crypto.errWrongPwdOrCorrupt'));
     }
 
     if (
@@ -130,7 +130,7 @@
       typeof envelope.iv !== 'string' ||
       typeof envelope.ciphertext !== 'string'
     ) {
-      throw new Error('Parola hatalı veya dosya bozuk.');
+      throw new Error(tt('crypto.errWrongPwdOrCorrupt'));
     }
 
     const iterations = Math.max(10000, parseInt(envelope.iterations, 10) || PBKDF2_ITERATIONS);
@@ -143,42 +143,43 @@
       const plainStr = new TextDecoder().decode(plainBuf);
       return JSON.parse(plainStr);
     } catch (err) {
-      throw new Error('Parola hatalı veya dosya bozuk.');
+      throw new Error(tt('crypto.errWrongPwdOrCorrupt'));
     }
   }
 
   function openExportEncryptedModal() {
     if (!isSupported()) {
-      App.UI.showToast(UNSUPPORTED_MSG, { duration: 5500 });
+      App.UI.showToast(getUnsupportedMsg(), { duration: 5500 });
       return;
     }
+    const { escapeHtml } = App.Utils;
 
     const html = `
       <form id="vault-export-form" class="form-grid" style="gap:10px;">
         <div class="vault-warning-line">
-          ⚠️ Parolan hiçbir yere kaydedilmez; unutulursa şifreli yedek kurtarılamaz.
+          ${escapeHtml(tt('crypto.exportWarn'))}
         </div>
 
         <div class="field">
-          <label for="vault-pwd-1">Kasa Parolası (en az ${MIN_PASSWORD_LEN} karakter)</label>
-          <input id="vault-pwd-1" class="input" type="password" minlength="${MIN_PASSWORD_LEN}" required autocomplete="new-password" placeholder="Güçlü bir parola belirle" />
+          <label for="vault-pwd-1">${escapeHtml(tt('crypto.pwdLabel', { min: MIN_PASSWORD_LEN }))}</label>
+          <input id="vault-pwd-1" class="input" type="password" minlength="${MIN_PASSWORD_LEN}" required autocomplete="new-password" placeholder="${escapeHtml(tt('crypto.pwdPlaceholder'))}" />
         </div>
 
         <div class="field">
-          <label for="vault-pwd-2">Parola Tekrarı</label>
-          <input id="vault-pwd-2" class="input" type="password" minlength="${MIN_PASSWORD_LEN}" required autocomplete="new-password" placeholder="Parolayı tekrar yaz" />
+          <label for="vault-pwd-2">${escapeHtml(tt('crypto.pwdConfirmLabel'))}</label>
+          <input id="vault-pwd-2" class="input" type="password" minlength="${MIN_PASSWORD_LEN}" required autocomplete="new-password" placeholder="${escapeHtml(tt('crypto.pwdConfirmPlaceholder'))}" />
         </div>
 
         <div id="vault-export-err" class="vault-inline-err hidden"></div>
 
         <div class="modal-actions" style="justify-content:space-between;">
-          <button type="button" id="vault-export-cancel" class="btn btn-secondary">İptal</button>
-          <button type="submit" id="vault-export-submit" class="btn btn-primary">🔐 Şifrele & İndir (.denkva)</button>
+          <button type="button" id="vault-export-cancel" class="btn btn-secondary">${escapeHtml(tt('crypto.cancelBtn'))}</button>
+          <button type="submit" id="vault-export-submit" class="btn btn-primary">${escapeHtml(tt('crypto.exportSubmitBtn'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal('🔐 Şifreli Kasa Yedeği İndir (.denkva)', html, (root, close) => {
+    App.UI.openModal(tt('crypto.exportModalTitle'), html, (root, close) => {
       const p1 = root.querySelector('#vault-pwd-1');
       const p2 = root.querySelector('#vault-pwd-2');
       const errBox = root.querySelector('#vault-export-err');
@@ -194,25 +195,25 @@
         const v1 = p1.value;
         const v2 = p2.value;
         if (v1.length < MIN_PASSWORD_LEN) {
-          errBox.textContent = `Parola en az ${MIN_PASSWORD_LEN} karakter olmalıdır.`;
+          errBox.textContent = tt('crypto.errMinPassword', { min: MIN_PASSWORD_LEN });
           errBox.classList.remove('hidden');
           return;
         }
         if (v1 !== v2) {
-          errBox.textContent = 'Girilen parolalar birbiriyle eşleşmiyor.';
+          errBox.textContent = tt('crypto.errMismatch');
           errBox.classList.remove('hidden');
           return;
         }
 
         const origTxt = submitBtn.textContent;
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Şifreleniyor...';
+        submitBtn.textContent = tt('crypto.encrypting');
         try {
           await App.Backup.exportEncryptedVault(v1);
           close();
-          App.UI.showToast('🔐 Şifreli kasa yedeği (.denkva) indirildi.');
+          App.UI.showToast(tt('crypto.exportSuccessToast'));
         } catch (err) {
-          errBox.textContent = (err && err.message) || 'Şifreleme sırasında hata oluştu.';
+          errBox.textContent = (err && err.message) || tt('crypto.errEncryptFailed');
           errBox.classList.remove('hidden');
         } finally {
           if (submitBtn.isConnected) {
@@ -226,7 +227,7 @@
 
   function openDecryptImportModal(rawText, fileName, onResult) {
     if (!isSupported()) {
-      if (typeof onResult === 'function') onResult(false, UNSUPPORTED_MSG);
+      if (typeof onResult === 'function') onResult(false, getUnsupportedMsg());
       return;
     }
     const { escapeHtml } = App.Utils;
@@ -234,24 +235,24 @@
     const html = `
       <form id="vault-import-form" class="form-grid" style="gap:10px;">
         <p class="hint-text" style="margin:0;">
-          <strong>${escapeHtml(fileName || 'Şifreli Kasa Yedeği')}</strong> dosyasını çözmek için kasa parolasını gir. Yanlış parolada mevcut verilerin korunur.
+          ${tt('crypto.importHintHtml', { fileName: escapeHtml(fileName || tt('crypto.defaultFileName')) })}
         </p>
 
         <div class="field">
-          <label for="vault-imp-pwd">Kasa Parolası</label>
-          <input id="vault-imp-pwd" class="input" type="password" required autocomplete="current-password" placeholder="Parolayı yaz" />
+          <label for="vault-imp-pwd">${escapeHtml(tt('crypto.importPwdLabel'))}</label>
+          <input id="vault-imp-pwd" class="input" type="password" required autocomplete="current-password" placeholder="${escapeHtml(tt('crypto.importPwdPlaceholder'))}" />
         </div>
 
         <div id="vault-import-err" class="vault-inline-err hidden"></div>
 
         <div class="modal-actions" style="justify-content:space-between;">
-          <button type="button" id="vault-import-cancel" class="btn btn-secondary">Vazgeç</button>
-          <button type="submit" id="vault-import-submit" class="btn btn-primary">🔓 Çöz & Geri Yükle</button>
+          <button type="button" id="vault-import-cancel" class="btn btn-secondary">${escapeHtml(tt('crypto.importCancelBtn'))}</button>
+          <button type="submit" id="vault-import-submit" class="btn btn-primary">${escapeHtml(tt('crypto.importSubmitBtn'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal('🔐 Şifreli Yedek Geri Yükle (.denkva / .maas)', html, (root, close) => {
+    App.UI.openModal(tt('crypto.importModalTitle'), html, (root, close) => {
       const pwdInp = root.querySelector('#vault-imp-pwd');
       const errBox = root.querySelector('#vault-import-err');
       const submitBtn = root.querySelector('#vault-import-submit');
@@ -265,7 +266,7 @@
 
         const origTxt = submitBtn.textContent;
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Çözülüyor...';
+        submitBtn.textContent = tt('crypto.decrypting');
         try {
           const parsed = await decryptVaultText(rawText, pwdInp.value);
           const exportedAtFallback =
@@ -274,16 +275,14 @@
           if (App.Migrations && App.Migrations.validateImportedPayload) {
             const check = App.Migrations.validateImportedPayload(parsed);
             if (!check.ok) {
-              throw new Error(check.error + ' Mevcut verileriniz korundu.');
+              throw new Error(tt('crypto.errValidationPreserved', { error: check.error }));
             }
             const ok = App.Store.importFullState(check.data, exportedAtFallback);
             close();
             if (typeof onResult === 'function') {
               onResult(
                 ok,
-                ok
-                  ? '🔓 Şifreli kasa yedeğinden başarıyla geri yüklendi!'
-                  : 'Yedek yüklenemedi; mevcut verileriniz korundu.'
+                ok ? tt('crypto.importSuccessToast') : tt('crypto.importFailedPreserved')
               );
             }
             return;
@@ -296,13 +295,11 @@
           if (typeof onResult === 'function') {
             onResult(
               ok,
-              ok
-                ? '🔓 Şifreli kasa yedeğinden başarıyla geri yüklendi!'
-                : 'Yedek yüklenemedi; mevcut verileriniz korundu.'
+              ok ? tt('crypto.importSuccessToast') : tt('crypto.importFailedPreserved')
             );
           }
         } catch (err) {
-          errBox.textContent = (err && err.message) || 'Parola hatalı veya dosya bozuk.';
+          errBox.textContent = (err && err.message) || tt('crypto.errWrongPwdOrCorrupt');
           errBox.classList.remove('hidden');
         } finally {
           if (submitBtn.isConnected) {
@@ -317,7 +314,9 @@
   App.CryptoBackup = {
     VAULT_FORMAT,
     PBKDF2_ITERATIONS,
-    UNSUPPORTED_MSG,
+    get UNSUPPORTED_MSG() {
+      return getUnsupportedMsg();
+    },
     isSupported,
     isEncryptedVaultText,
     encryptPayload,

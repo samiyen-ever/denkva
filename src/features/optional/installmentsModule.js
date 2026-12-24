@@ -4,6 +4,9 @@
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
 
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const daySuf = (d) => (App.I18n ? App.I18n.trNumberSuffix(d, 'acc') : "'i");
+
   function renderInstallmentsModule(container) {
     const state = App.Store.getState();
     const { escapeHtml, formatMoney } = App.Utils;
@@ -18,8 +21,8 @@
     const listHtml =
       items.length === 0
         ? `<div class="empty-state">
-            <strong>Henüz sabit gider veya taksit yok</strong>
-            <p>Kira, aidat gibi aylık sabit giderleri veya kalan ay sayılı taksitlerinizi buradan takip edebilirsiniz.</p>
+            <strong>${escapeHtml(tt('optInst.emptyTitle'))}</strong>
+            <p>${escapeHtml(tt('optInst.emptyDesc'))}</p>
           </div>`
         : `<div class="list-stack">
             ${items
@@ -39,14 +42,14 @@
                         <div>
                           <div class="item-title">
                             ${escapeHtml(item.title)}
-                            <span class="row-date-badge">Ayın ${item.dueDay}'i</span>
+                            <span class="row-date-badge">${escapeHtml(tt('optInst.dayBadge', { day: item.dueDay, suf: daySuf(item.dueDay) }))}</span>
                             <span class="sub-badge ${isDone ? 'muted' : ''}">
-                              ${isDone ? 'Tamamlandı' : isInst ? `${item.remainingMonths}/${item.totalMonths} taksit kaldı` : 'Sabit Gider'}
+                              ${escapeHtml(isDone ? tt('optInst.statusDone') : isInst ? tt('optInst.remainingBadge', { rem: item.remainingMonths, total: item.totalMonths }) : tt('optInst.typeFixed'))}
                             </span>
                           </div>
                           <div class="item-meta">
-                            Her ayın ${item.dueDay}. günü
-                            ${isInst && !isDone ? ' · Toplam kalan: ' + formatMoney(item.monthlyAmountTry * item.remainingMonths, state) : ''}
+                            ${escapeHtml(tt('optInst.metaMonthlyDay', { day: item.dueDay }))}
+                            ${isInst && !isDone ? escapeHtml(tt('optInst.metaTotalRem', { amount: formatMoney(item.monthlyAmountTry * item.remainingMonths, state) })) : ''}
                           </div>
                         </div>
                       </div>
@@ -59,27 +62,27 @@
                                 class="status-toggle-pill sm ${item.paymentStatus === 'paid' ? 'received' : 'expected'}"
                                 data-action="toggle-inst-pay"
                                 data-id="${item.id}"
-                                title="Bu dönem ödeme durumu"
+                                title="${escapeHtml(tt('optInst.payStatusTitle'))}"
                               >
-                                ${item.paymentStatus === 'paid' ? '✓ Ödendi' : '⏳ Sıradaki'}
+                                ${escapeHtml(item.paymentStatus === 'paid' ? tt('optInst.statusPaid') : tt('optInst.statusUpcoming'))}
                               </button>`
                             : ''
                         }
                         <span class="item-amount ${item.active && !isDone ? 'expense' : ''}">
-                          ${formatMoney(item.monthlyAmountTry, state)}/ay
+                          ${escapeHtml(tt('optInst.perMonthVal', { amount: formatMoney(item.monthlyAmountTry, state) }))}
                         </span>
                         ${
                           isInst && !isDone
-                            ? `<button type="button" class="btn btn-secondary btn-sm" data-action="pay-one" data-id="${item.id}" title="1 taksit ödenmiş say">
-                                -1 Taksit
+                            ? `<button type="button" class="btn btn-secondary btn-sm" data-action="pay-one" data-id="${item.id}" title="${escapeHtml(tt('optInst.payOneTitle'))}">
+                                ${escapeHtml(tt('optInst.payOneBtn'))}
                               </button>`
                             : ''
                         }
-                        <label class="switch" title="${item.active ? 'Pasif yap' : 'Aktif yap'}">
+                        <label class="switch" title="${escapeHtml(item.active ? tt('optInst.toggleOffTitle') : tt('optInst.toggleOnTitle'))}">
                           <input type="checkbox" data-action="toggle-inst" data-id="${item.id}" ${item.active ? 'checked' : ''} />
                           <span class="switch-slider"></span>
                         </label>
-                        <button type="button" class="btn-icon-sm danger" data-action="delete-inst" data-id="${item.id}" title="Sil">
+                        <button type="button" class="btn-icon-sm danger" data-action="delete-inst" data-id="${item.id}" title="${escapeHtml(tt('optInst.deleteTitle'))}">
                           ${renderIcon('trash', 16)}
                         </button>
                       </div>
@@ -101,14 +104,14 @@
     container.innerHTML = `
       <div class="card-header">
         <div>
-          <h3 class="card-title">${renderIcon('credit-card', 18)} Sabit Gider & Taksit Takibi</h3>
+          <h3 class="card-title">${renderIcon('credit-card', 18)} ${escapeHtml(tt('optInst.title'))}</h3>
           <p class="card-subtitle">
-            Aylık Yük: <strong>${formatMoney(monthlyTotalTry, state)}</strong>
-            ${totalRemainingDebtTry > 0 ? ` · Kalan Taksit Toplamı: <strong>${formatMoney(totalRemainingDebtTry, state)}</strong>` : ''}
+            ${tt('optInst.subMonthlyHtml', { amount: formatMoney(monthlyTotalTry, state) })}
+            ${totalRemainingDebtTry > 0 ? tt('optInst.subRemDebtHtml', { amount: formatMoney(totalRemainingDebtTry, state) }) : ''}
           </p>
         </div>
         <button type="button" id="add-inst-btn" class="btn btn-primary btn-sm">
-          ${renderIcon('plus', 15)} Sabit / Taksit Ekle
+          ${renderIcon('plus', 15)} ${escapeHtml(tt('optInst.btnAdd'))}
         </button>
       </div>
       ${listHtml}
@@ -119,7 +122,7 @@
     container.querySelectorAll('[data-action="pay-one"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         App.Store.payOneInstallment(btn.dataset.id);
-        App.UI.showToast('1 taksit düşüldü.');
+        App.UI.showToast(tt('optInst.toastPaidOne'));
       });
     });
 
@@ -138,64 +141,65 @@
     container.querySelectorAll('[data-action="delete-inst"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         App.Store.deleteInstallment(btn.dataset.id);
-        App.UI.showToast('Kayıt silindi.');
+        App.UI.showToast(tt('optInst.toastDeleted'));
       });
     });
   }
 
   function openAddInstallmentModal() {
     const state = App.Store.getState();
-    const currencyMeta = App.Defaults.CURRENCIES[state.currency];
+    const { escapeHtml } = App.Utils;
+    const currencyMeta = App.Defaults.CURRENCIES[state.currency] || App.Defaults.CURRENCIES.TRY;
     let dayOptions = '';
     for (let d = 1; d <= 31; d++) {
-      dayOptions += `<option value="${d}" ${d === 1 ? 'selected' : ''}>Ayın ${d}. günü</option>`;
+      dayOptions += `<option value="${d}" ${d === 1 ? 'selected' : ''}>${escapeHtml(tt('optInst.dayOption', { day: d }))}</option>`;
     }
 
     const html = `
       <form id="inst-form" class="form-grid">
         <div class="field">
-          <label for="inst-type">Kayıt Türü</label>
+          <label for="inst-type">${escapeHtml(tt('optInst.lblType'))}</label>
           <select id="inst-type" class="select">
-            <option value="installment">Taksitli Ödeme (Kalan Ay Sayılı)</option>
-            <option value="fixed">Aylık Sabit Gider (Sürekli)</option>
+            <option value="installment">${escapeHtml(tt('optInst.optInstallment'))}</option>
+            <option value="fixed">${escapeHtml(tt('optInst.optFixed'))}</option>
           </select>
         </div>
 
         <div class="field">
-          <label for="inst-title">Açıklama</label>
-          <input id="inst-title" class="input" type="text" placeholder="Örn: Telefon Taksiti, Site Aidatı" required />
+          <label for="inst-title">${escapeHtml(tt('optInst.lblDesc'))}</label>
+          <input id="inst-title" class="input" type="text" placeholder="${escapeHtml(tt('optInst.phDesc'))}" required />
         </div>
 
         <div class="form-grid cols-2">
           <div class="field">
-            <label for="inst-amount">Aylık Tutar (${currencyMeta.label})</label>
-            <input id="inst-amount" class="input" type="number" min="0.01" step="any" placeholder="Örn: 1500" required />
+            <label for="inst-amount">${escapeHtml(tt('optInst.lblMonthly', { cur: currencyMeta.label }))}</label>
+            <input id="inst-amount" class="input" type="number" min="0.01" step="any" placeholder="${escapeHtml(tt('optInst.phAmount'))}" required />
           </div>
           <div class="field">
-            <label for="inst-day">Ödeme Günü</label>
+            <label for="inst-day">${escapeHtml(tt('optInst.lblPayDay'))}</label>
             <select id="inst-day" class="select">${dayOptions}</select>
           </div>
         </div>
 
         <div id="inst-months-row" class="form-grid cols-2">
           <div class="field">
-            <label for="inst-total">Toplam Taksit Sayısı</label>
+            <label for="inst-total">${escapeHtml(tt('optInst.lblTotalCount'))}</label>
             <input id="inst-total" class="input" type="number" min="1" max="120" value="6" />
           </div>
           <div class="field">
-            <label for="inst-rem">Kalan Taksit Sayısı</label>
+            <label for="inst-rem">${escapeHtml(tt('optInst.lblRemCount'))}</label>
             <input id="inst-rem" class="input" type="number" min="1" max="120" value="6" />
           </div>
         </div>
 
         <div class="modal-actions">
-          <button type="button" id="inst-cancel" class="btn btn-secondary">İptal</button>
-          <button type="submit" class="btn btn-primary">Kaydet</button>
+          <button type="button" id="inst-cancel" class="btn btn-secondary">${escapeHtml(tt('optInst.btnCancel'))}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml(tt('optInst.btnSave'))}</button>
         </div>
       </form>
     `;
 
-    App.UI.openModal('Sabit Gider / Taksit Ekle', html, (root, close) => {
+    App.UI.openModal(tt('optInst.modalTitle'), html, (root, close) => {
       const typeSel = root.querySelector('#inst-type');
       const monthsRow = root.querySelector('#inst-months-row');
       const totalInp = root.querySelector('#inst-total');
@@ -227,7 +231,7 @@
           totalMonths: parseInt(totalInp.value, 10),
           remainingMonths: parseInt(remInp.value, 10),
         });
-        App.UI.showToast('Sabit gider / taksit eklendi.');
+        App.UI.showToast(tt('optInst.toastAdded'));
         close();
       });
     });

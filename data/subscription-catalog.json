@@ -1,187 +1,523 @@
 {
   "updatedAt": "2026-12",
-  "updatedLabel": "Aralık 2026",
-  "note": "Referans TR fiyatları · Aralık 2026 (düzenlenebilir)",
-  "services": [
-    {
-      "id": "svc_youtube",
-      "name": "YouTube",
-      "category": "Eğlence",
-      "color": "#ff0000",
-      "short": "YT",
-      "keywords": "youtube premium video müzik google",
-      "plans": [
-        { "id": "yt_lite", "name": "Premium Lite", "amount": 79.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "yt_student", "name": "Öğrenci", "amount": 79.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "yt_ind", "name": "Bireysel", "amount": 119.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "yt_family", "name": "Aile", "amount": 239.99, "currency": "TRY", "cycle": "monthly", "sharedDefault": 6 },
-        { "id": "yt_yearly", "name": "Bireysel Yıllık", "amount": 1199.99, "currency": "TRY", "cycle": "yearly" }
+  "regions": {
+    "TR": {
+      "label": "TR",
+      "note": {
+        "tr": "Referans TR fiyatları · Aralık 2026 (düzenlenebilir)",
+        "en": "Turkey reference prices · Dec 2026 (editable)",
+        "ru": "Справочные цены TR · Декабрь 2026 (редактируемо)"
+      },
+      "services": [
+        {
+          "id": "svc_youtube",
+          "name": "YouTube",
+          "category": "Eğlence",
+          "color": "#ff0000",
+          "short": "YT",
+          "keywords": "youtube premium video müzik google",
+          "plans": [
+            { "id": "yt_lite", "name": "Premium Lite", "amount": 79.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "yt_student", "name": "Öğrenci", "amount": 79.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "yt_ind", "name": "Bireysel", "amount": 119.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "yt_family", "name": "Aile", "amount": 239.99, "currency": "TRY", "cycle": "monthly", "sharedDefault": 6 },
+            { "id": "yt_yearly", "name": "Bireysel Yıllık", "amount": 1199.99, "currency": "TRY", "cycle": "yearly" }
+          ]
+        },
+        {
+          "id": "svc_gemini",
+          "name": "Gemini (Google AI)",
+          "category": "Yapay Zeka",
+          "color": "#4285f4",
+          "short": "GM",
+          "keywords": "gemini google ai yapay zeka ultra pro plus",
+          "plans": [
+            { "id": "gm_plus", "name": "Google AI Plus", "amount": 199.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "gm_pro", "name": "Google AI Pro", "amount": 869.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "gm_ultra5", "name": "Google AI Ultra 5x", "amount": 4749.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "gm_ultra20", "name": "Google AI Ultra 20x", "amount": 8999.99, "currency": "TRY", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "svc_chatgpt",
+          "name": "ChatGPT",
+          "category": "Yapay Zeka",
+          "color": "#10a37f",
+          "short": "GP",
+          "keywords": "chatgpt openai yapay zeka plus pro",
+          "plans": [
+            { "id": "gpt_plus_usd", "name": "Plus (Canlı Kur)", "amount": 20, "currency": "USD", "cycle": "monthly" },
+            { "id": "gpt_plus_appstore", "name": "Plus (App Store TR)", "amount": 999.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "gpt_pro", "name": "Pro", "amount": 200, "currency": "USD", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "svc_claude",
+          "name": "Claude",
+          "category": "Yapay Zeka",
+          "color": "#d97757",
+          "short": "CL",
+          "keywords": "claude anthropic yapay zeka pro max",
+          "plans": [
+            { "id": "cl_pro", "name": "Pro", "amount": 20, "currency": "USD", "cycle": "monthly" },
+            { "id": "cl_max", "name": "Max", "amount": 100, "currency": "USD", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "svc_spotify",
+          "name": "Spotify",
+          "category": "Müzik",
+          "color": "#1db954",
+          "short": "SP",
+          "keywords": "spotify müzik podcast duo aile öğrenci",
+          "plans": [
+            { "id": "sp_student", "name": "Öğrenci", "amount": 60, "currency": "TRY", "cycle": "monthly" },
+            { "id": "sp_ind", "name": "Bireysel", "amount": 115, "currency": "TRY", "cycle": "monthly" },
+            { "id": "sp_duo", "name": "Duo", "amount": 159, "currency": "TRY", "cycle": "monthly", "sharedDefault": 2 },
+            { "id": "sp_family", "name": "Aile", "amount": 199, "currency": "TRY", "cycle": "monthly", "sharedDefault": 6 }
+          ]
+        },
+        {
+          "id": "svc_netflix",
+          "name": "Netflix",
+          "category": "Eğlence",
+          "color": "#e50914",
+          "short": "NF",
+          "keywords": "netflix dizi film temel standart özel premium",
+          "plans": [
+            { "id": "nf_basic", "name": "Temel", "amount": 259.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "nf_std", "name": "Standart", "amount": 389.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "nf_prem", "name": "Özel / Premium", "amount": 499.99, "currency": "TRY", "cycle": "monthly", "sharedDefault": 4 }
+          ]
+        },
+        {
+          "id": "svc_prime",
+          "name": "Amazon Prime",
+          "category": "Eğlence",
+          "color": "#00a8e1",
+          "short": "AP",
+          "keywords": "amazon prime video kargo alışveriş",
+          "plans": [
+            { "id": "ap_monthly", "name": "Aylık", "amount": 99.90, "currency": "TRY", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "svc_disney",
+          "name": "Disney+",
+          "category": "Eğlence",
+          "color": "#113ccf",
+          "short": "D+",
+          "keywords": "disney plus dizi film reklamlı reklamsız",
+          "plans": [
+            { "id": "dp_ads", "name": "Reklamlı", "amount": 249.90, "currency": "TRY", "cycle": "monthly" },
+            { "id": "dp_noads", "name": "Reklamsız", "amount": 449.90, "currency": "TRY", "cycle": "monthly" },
+            { "id": "dp_ads_yr", "name": "Reklamlı Yıllık", "amount": 2499, "currency": "TRY", "cycle": "yearly" },
+            { "id": "dp_noads_yr", "name": "Reklamsız Yıllık", "amount": 4499, "currency": "TRY", "cycle": "yearly" }
+          ]
+        },
+        {
+          "id": "svc_hbomax",
+          "name": "HBO Max (eski BluTV)",
+          "category": "Eğlence",
+          "color": "#7c3aed",
+          "short": "HB",
+          "keywords": "hbo max blutv dizi film standart özel",
+          "plans": [
+            { "id": "hbo_basic", "name": "Reklamlı Temel", "amount": 199.90, "currency": "TRY", "cycle": "monthly" },
+            { "id": "hbo_std", "name": "Standart", "amount": 259.90, "currency": "TRY", "cycle": "monthly" },
+            { "id": "hbo_prem", "name": "Özel", "amount": 349.90, "currency": "TRY", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "svc_apple_music",
+          "name": "Apple Music",
+          "category": "Müzik",
+          "color": "#fa243c",
+          "short": "AM",
+          "keywords": "apple music müzik öğrenci bireysel aile",
+          "plans": [
+            { "id": "am_student", "name": "Öğrenci", "amount": 49.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "am_ind", "name": "Bireysel", "amount": 89.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "am_family", "name": "Aile", "amount": 149.99, "currency": "TRY", "cycle": "monthly", "sharedDefault": 6 }
+          ]
+        },
+        {
+          "id": "svc_icloud",
+          "name": "iCloud+",
+          "category": "Bulut",
+          "color": "#0ea5e9",
+          "short": "iC",
+          "keywords": "icloud apple depolama bulut yedek",
+          "plans": [
+            { "id": "ic_50", "name": "50 GB", "amount": 49.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "ic_200", "name": "200 GB", "amount": 169.99, "currency": "TRY", "cycle": "monthly" },
+            { "id": "ic_2tb", "name": "2 TB", "amount": 549.99, "currency": "TRY", "cycle": "monthly", "sharedDefault": 5 }
+          ]
+        },
+        {
+          "id": "svc_google_one",
+          "name": "Google One",
+          "category": "Bulut",
+          "color": "#1a73e8",
+          "short": "G1",
+          "keywords": "google one drive depolama bulut 100 gb",
+          "plans": [
+            { "id": "g1_100", "name": "Basic 100 GB", "amount": 84.99, "currency": "TRY", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "svc_gamepass",
+          "name": "Xbox Game Pass",
+          "category": "Oyun",
+          "color": "#107c10",
+          "short": "XB",
+          "keywords": "xbox game pass oyun pc ultimate essential premium",
+          "plans": [
+            { "id": "gp_ess", "name": "Essential", "amount": 269, "currency": "TRY", "cycle": "monthly" },
+            { "id": "gp_prem", "name": "Premium", "amount": 409, "currency": "TRY", "cycle": "monthly" },
+            { "id": "gp_pc", "name": "PC Game Pass", "amount": 419, "currency": "TRY", "cycle": "monthly" },
+            { "id": "gp_ult", "name": "Ultimate", "amount": 529, "currency": "TRY", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "svc_custom",
+          "name": "Özel / Diğer Abonelik",
+          "category": "Diğer",
+          "color": "#6366f1",
+          "short": "+",
+          "isCustom": true,
+          "keywords": "özel diğer internet gsm telefon spor salonu kira aidat dergi",
+          "plans": []
+        }
       ]
     },
-    {
-      "id": "svc_gemini",
-      "name": "Gemini (Google AI)",
-      "category": "Yapay Zeka",
-      "color": "#4285f4",
-      "short": "GM",
-      "keywords": "gemini google ai yapay zeka ultra pro plus",
-      "plans": [
-        { "id": "gm_plus", "name": "Google AI Plus", "amount": 199.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "gm_pro", "name": "Google AI Pro", "amount": 869.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "gm_ultra5", "name": "Google AI Ultra 5x", "amount": 4749.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "gm_ultra20", "name": "Google AI Ultra 20x", "amount": 8999.99, "currency": "TRY", "cycle": "monthly" }
+    "GLOBAL": {
+      "label": "Global",
+      "note": {
+        "tr": "Global USD referans fiyatları · Aralık 2026 (düzenlenebilir)",
+        "en": "Global USD reference prices · Dec 2026 (editable)",
+        "ru": "Глобальные цены в USD · Декабрь 2026 (редактируемо)"
+      },
+      "services": [
+        {
+          "id": "gl_youtube",
+          "name": "YouTube Premium",
+          "category": "Eğlence",
+          "color": "#ff0000",
+          "short": "YT",
+          "keywords": "youtube premium video music family student",
+          "plans": [
+            { "id": "gl_yt_ind", "name": "Individual", "amount": 13.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_yt_fam", "name": "Family", "amount": 22.99, "currency": "USD", "cycle": "monthly", "sharedDefault": 6 },
+            { "id": "gl_yt_stu", "name": "Student", "amount": 7.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_yt_yr", "name": "Annual", "amount": 139.99, "currency": "USD", "cycle": "yearly" }
+          ]
+        },
+        {
+          "id": "gl_spotify",
+          "name": "Spotify",
+          "category": "Müzik",
+          "color": "#1db954",
+          "short": "SP",
+          "keywords": "spotify music audio duo family student",
+          "plans": [
+            { "id": "gl_sp_ind", "name": "Individual", "amount": 11.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_sp_duo", "name": "Duo", "amount": 16.99, "currency": "USD", "cycle": "monthly", "sharedDefault": 2 },
+            { "id": "gl_sp_fam", "name": "Family", "amount": 19.99, "currency": "USD", "cycle": "monthly", "sharedDefault": 6 },
+            { "id": "gl_sp_stu", "name": "Student", "amount": 5.99, "currency": "USD", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "gl_netflix",
+          "name": "Netflix",
+          "category": "Eğlence",
+          "color": "#e50914",
+          "short": "NF",
+          "keywords": "netflix streaming movies series standard premium",
+          "plans": [
+            { "id": "gl_nf_ads", "name": "Standard with Ads", "amount": 7.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_nf_std", "name": "Standard", "amount": 17.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_nf_prem", "name": "Premium 4K", "amount": 24.99, "currency": "USD", "cycle": "monthly", "sharedDefault": 4 }
+          ]
+        },
+        {
+          "id": "gl_disney",
+          "name": "Disney+",
+          "category": "Eğlence",
+          "color": "#113ccf",
+          "short": "D+",
+          "keywords": "disney plus streaming bundle",
+          "plans": [
+            { "id": "gl_dp_basic", "name": "Basic (Ads)", "amount": 9.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_dp_prem", "name": "Premium (No Ads)", "amount": 15.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_dp_yr", "name": "Premium Annual", "amount": 159.99, "currency": "USD", "cycle": "yearly" }
+          ]
+        },
+        {
+          "id": "gl_apple_one",
+          "name": "Apple One",
+          "category": "Eğlence",
+          "color": "#1f2937",
+          "short": "A1",
+          "keywords": "apple one music tv icloud arcade bundle",
+          "plans": [
+            { "id": "gl_a1_ind", "name": "Individual", "amount": 19.95, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_a1_fam", "name": "Family", "amount": 25.95, "currency": "USD", "cycle": "monthly", "sharedDefault": 6 },
+            { "id": "gl_a1_prem", "name": "Premier", "amount": 37.95, "currency": "USD", "cycle": "monthly", "sharedDefault": 6 }
+          ]
+        },
+        {
+          "id": "gl_icloud",
+          "name": "iCloud+",
+          "category": "Bulut",
+          "color": "#0ea5e9",
+          "short": "iC",
+          "keywords": "icloud apple cloud storage backup",
+          "plans": [
+            { "id": "gl_ic_50", "name": "50 GB", "amount": 0.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_ic_200", "name": "200 GB", "amount": 2.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_ic_2tb", "name": "2 TB", "amount": 9.99, "currency": "USD", "cycle": "monthly", "sharedDefault": 5 }
+          ]
+        },
+        {
+          "id": "gl_google_one",
+          "name": "Google One",
+          "category": "Bulut",
+          "color": "#1a73e8",
+          "short": "G1",
+          "keywords": "google one drive storage cloud",
+          "plans": [
+            { "id": "gl_g1_100", "name": "Basic 100 GB", "amount": 1.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_g1_2tb", "name": "Premium 2 TB", "amount": 9.99, "currency": "USD", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "gl_chatgpt",
+          "name": "ChatGPT",
+          "category": "Yapay Zeka",
+          "color": "#10a37f",
+          "short": "GP",
+          "keywords": "chatgpt openai ai plus pro",
+          "plans": [
+            { "id": "gl_gpt_plus", "name": "Plus", "amount": 20, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_gpt_pro", "name": "Pro", "amount": 200, "currency": "USD", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "gl_claude",
+          "name": "Claude",
+          "category": "Yapay Zeka",
+          "color": "#d97757",
+          "short": "CL",
+          "keywords": "claude anthropic ai pro max",
+          "plans": [
+            { "id": "gl_cl_pro", "name": "Pro", "amount": 20, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_cl_max", "name": "Max", "amount": 100, "currency": "USD", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "gl_gemini",
+          "name": "Gemini AI Pro",
+          "category": "Yapay Zeka",
+          "color": "#4285f4",
+          "short": "GM",
+          "keywords": "gemini google ai pro ultra",
+          "plans": [
+            { "id": "gl_gm_pro", "name": "AI Pro (2 TB)", "amount": 19.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_gm_ultra", "name": "AI Ultra", "amount": 249.99, "currency": "USD", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "gl_prime",
+          "name": "Amazon Prime",
+          "category": "Eğlence",
+          "color": "#00a8e1",
+          "short": "AP",
+          "keywords": "amazon prime shipping video",
+          "plans": [
+            { "id": "gl_ap_mo", "name": "Monthly", "amount": 14.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_ap_yr", "name": "Annual", "amount": 139, "currency": "USD", "cycle": "yearly" }
+          ]
+        },
+        {
+          "id": "gl_gamepass",
+          "name": "Xbox Game Pass",
+          "category": "Oyun",
+          "color": "#107c10",
+          "short": "XB",
+          "keywords": "xbox game pass pc ultimate gaming",
+          "plans": [
+            { "id": "gl_gp_core", "name": "Core", "amount": 9.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_gp_pc", "name": "PC Game Pass", "amount": 11.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "gl_gp_ult", "name": "Ultimate", "amount": 19.99, "currency": "USD", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "gl_custom",
+          "name": "Custom Subscription",
+          "category": "Diğer",
+          "color": "#6366f1",
+          "short": "+",
+          "isCustom": true,
+          "keywords": "custom other gym internet mobile rent",
+          "plans": []
+        }
       ]
     },
-    {
-      "id": "svc_chatgpt",
-      "name": "ChatGPT",
-      "category": "Yapay Zeka",
-      "color": "#10a37f",
-      "short": "GP",
-      "keywords": "chatgpt openai yapay zeka plus pro",
-      "plans": [
-        { "id": "gpt_plus_usd", "name": "Plus (Canlı Kur)", "amount": 20, "currency": "USD", "cycle": "monthly" },
-        { "id": "gpt_plus_appstore", "name": "Plus (App Store TR)", "amount": 999.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "gpt_pro", "name": "Pro", "amount": 200, "currency": "USD", "cycle": "monthly" }
+    "RU": {
+      "label": "RU",
+      "note": {
+        "tr": "Rusya referans fiyatları · Aralık 2026 (düzenlenebilir)",
+        "en": "Russia reference prices · Dec 2026 (editable)",
+        "ru": "Справочные цены РФ · Декабрь 2026 (редактируемо)"
+      },
+      "services": [
+        {
+          "id": "ru_yandex_plus",
+          "name": "Яндекс Плюс",
+          "category": "Eğlence",
+          "color": "#7c3aed",
+          "short": "Я+",
+          "keywords": "яндекс плюс yandex plus музыка кинопоиск",
+          "plans": [
+            { "id": "ru_yp_mo", "name": "Плюс (до 4 чел.)", "amount": 399, "currency": "RUB", "cycle": "monthly", "sharedDefault": 4 },
+            { "id": "ru_yp_yr", "name": "Плюс на год", "amount": 3490, "currency": "RUB", "cycle": "yearly", "sharedDefault": 4 }
+          ]
+        },
+        {
+          "id": "ru_tg_premium",
+          "name": "Telegram Premium",
+          "category": "İletişim",
+          "color": "#0ea5e9",
+          "short": "TG",
+          "keywords": "telegram premium телеграм премиум",
+          "plans": [
+            { "id": "ru_tg_mo", "name": "Месяц", "amount": 299, "currency": "RUB", "cycle": "monthly" },
+            { "id": "ru_tg_yr", "name": "Год", "amount": 2390, "currency": "RUB", "cycle": "yearly" }
+          ]
+        },
+        {
+          "id": "ru_vk_music",
+          "name": "VK Музыка",
+          "category": "Müzik",
+          "color": "#0077ff",
+          "short": "VK",
+          "keywords": "vk music вк музыка подписка",
+          "plans": [
+            { "id": "ru_vk_ind", "name": "Индивидуальная", "amount": 199, "currency": "RUB", "cycle": "monthly" },
+            { "id": "ru_vk_stu", "name": "Студенческая", "amount": 99, "currency": "RUB", "cycle": "monthly" },
+            { "id": "ru_vk_fam", "name": "Семейная", "amount": 299, "currency": "RUB", "cycle": "monthly", "sharedDefault": 4 }
+          ]
+        },
+        {
+          "id": "ru_kinopoisk",
+          "name": "Кинопоиск",
+          "category": "Eğlence",
+          "color": "#ff5500",
+          "short": "КП",
+          "keywords": "кинопоиск kinopoisk фильмы сериалы амедиатека",
+          "plans": [
+            { "id": "ru_kp_plus", "name": "Плюс с Кинопоиском", "amount": 399, "currency": "RUB", "cycle": "monthly" },
+            { "id": "ru_kp_amedia", "name": "Плюс + Амедиатека", "amount": 799, "currency": "RUB", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "ru_sberprime",
+          "name": "СберПрайм",
+          "category": "Yaşam",
+          "color": "#21a038",
+          "short": "СП",
+          "keywords": "сберпрайм sberprime okko звук",
+          "plans": [
+            { "id": "ru_sb_mo", "name": "СберПрайм", "amount": 299, "currency": "RUB", "cycle": "monthly" },
+            { "id": "ru_sb_plus", "name": "СберПрайм+", "amount": 399, "currency": "RUB", "cycle": "monthly" },
+            { "id": "ru_sb_yr", "name": "СберПрайм Год", "amount": 2990, "currency": "RUB", "cycle": "yearly" }
+          ]
+        },
+        {
+          "id": "ru_mts",
+          "name": "МТС Premium",
+          "category": "İletişim",
+          "color": "#e30611",
+          "short": "МТ",
+          "keywords": "мтс премиум mts premium kion музыка",
+          "plans": [
+            { "id": "ru_mts_mo", "name": "Ежемесячно", "amount": 249, "currency": "RUB", "cycle": "monthly" },
+            { "id": "ru_mts_yr", "name": "На год", "amount": 2490, "currency": "RUB", "cycle": "yearly" }
+          ]
+        },
+        {
+          "id": "ru_chatgpt",
+          "name": "ChatGPT",
+          "category": "Yapay Zeka",
+          "color": "#10a37f",
+          "short": "GP",
+          "keywords": "chatgpt openai ai ии plus pro",
+          "plans": [
+            { "id": "ru_gpt_plus", "name": "Plus", "amount": 20, "currency": "USD", "cycle": "monthly" },
+            { "id": "ru_gpt_pro", "name": "Pro", "amount": 200, "currency": "USD", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "ru_claude",
+          "name": "Claude",
+          "category": "Yapay Zeka",
+          "color": "#d97757",
+          "short": "CL",
+          "keywords": "claude anthropic ии pro max",
+          "plans": [
+            { "id": "ru_cl_pro", "name": "Pro", "amount": 20, "currency": "USD", "cycle": "monthly" },
+            { "id": "ru_cl_max", "name": "Max", "amount": 100, "currency": "USD", "cycle": "monthly" }
+          ]
+        },
+        {
+          "id": "ru_youtube",
+          "name": "YouTube Premium",
+          "category": "Eğlence",
+          "color": "#ff0000",
+          "short": "YT",
+          "keywords": "youtube premium ютуб премиум",
+          "plans": [
+            { "id": "ru_yt_ind", "name": "Индивидуальный", "amount": 13.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "ru_yt_fam", "name": "Семейный", "amount": 22.99, "currency": "USD", "cycle": "monthly", "sharedDefault": 6 }
+          ]
+        },
+        {
+          "id": "ru_spotify",
+          "name": "Spotify",
+          "category": "Müzik",
+          "color": "#1db954",
+          "short": "SP",
+          "keywords": "spotify спотифай музыка",
+          "plans": [
+            { "id": "ru_sp_ind", "name": "Индивидуальный", "amount": 11.99, "currency": "USD", "cycle": "monthly" },
+            { "id": "ru_sp_fam", "name": "Семейный", "amount": 19.99, "currency": "USD", "cycle": "monthly", "sharedDefault": 6 }
+          ]
+        },
+        {
+          "id": "ru_icloud",
+          "name": "iCloud+",
+          "category": "Bulut",
+          "color": "#0ea5e9",
+          "short": "iC",
+          "keywords": "icloud apple облако хранилище",
+          "plans": [
+            { "id": "ru_ic_50", "name": "50 ГБ", "amount": 59, "currency": "RUB", "cycle": "monthly" },
+            { "id": "ru_ic_200", "name": "200 ГБ", "amount": 149, "currency": "RUB", "cycle": "monthly" },
+            { "id": "ru_ic_2tb", "name": "2 ТБ", "amount": 599, "currency": "RUB", "cycle": "monthly", "sharedDefault": 5 }
+          ]
+        },
+        {
+          "id": "ru_custom",
+          "name": "Своя подписка",
+          "category": "Diğer",
+          "color": "#6366f1",
+          "short": "+",
+          "isCustom": true,
+          "keywords": "своя другая интернет связь спортзал аренда",
+          "plans": []
+        }
       ]
-    },
-    {
-      "id": "svc_claude",
-      "name": "Claude",
-      "category": "Yapay Zeka",
-      "color": "#d97757",
-      "short": "CL",
-      "keywords": "claude anthropic yapay zeka pro max",
-      "plans": [
-        { "id": "cl_pro", "name": "Pro", "amount": 20, "currency": "USD", "cycle": "monthly" },
-        { "id": "cl_max", "name": "Max", "amount": 100, "currency": "USD", "cycle": "monthly" }
-      ]
-    },
-    {
-      "id": "svc_spotify",
-      "name": "Spotify",
-      "category": "Müzik",
-      "color": "#1db954",
-      "short": "SP",
-      "keywords": "spotify müzik podcast duo aile öğrenci",
-      "plans": [
-        { "id": "sp_student", "name": "Öğrenci", "amount": 60, "currency": "TRY", "cycle": "monthly" },
-        { "id": "sp_ind", "name": "Bireysel", "amount": 115, "currency": "TRY", "cycle": "monthly" },
-        { "id": "sp_duo", "name": "Duo", "amount": 159, "currency": "TRY", "cycle": "monthly", "sharedDefault": 2 },
-        { "id": "sp_family", "name": "Aile", "amount": 199, "currency": "TRY", "cycle": "monthly", "sharedDefault": 6 }
-      ]
-    },
-    {
-      "id": "svc_netflix",
-      "name": "Netflix",
-      "category": "Eğlence",
-      "color": "#e50914",
-      "short": "NF",
-      "keywords": "netflix dizi film temel standart özel premium",
-      "plans": [
-        { "id": "nf_basic", "name": "Temel", "amount": 259.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "nf_std", "name": "Standart", "amount": 389.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "nf_prem", "name": "Özel / Premium", "amount": 499.99, "currency": "TRY", "cycle": "monthly", "sharedDefault": 4 }
-      ]
-    },
-    {
-      "id": "svc_prime",
-      "name": "Amazon Prime",
-      "category": "Eğlence",
-      "color": "#00a8e1",
-      "short": "AP",
-      "keywords": "amazon prime video kargo alışveriş",
-      "plans": [
-        { "id": "ap_monthly", "name": "Aylık", "amount": 99.90, "currency": "TRY", "cycle": "monthly" }
-      ]
-    },
-    {
-      "id": "svc_disney",
-      "name": "Disney+",
-      "category": "Eğlence",
-      "color": "#113ccf",
-      "short": "D+",
-      "keywords": "disney plus dizi film reklamlı reklamsız",
-      "plans": [
-        { "id": "dp_ads", "name": "Reklamlı", "amount": 249.90, "currency": "TRY", "cycle": "monthly" },
-        { "id": "dp_noads", "name": "Reklamsız", "amount": 449.90, "currency": "TRY", "cycle": "monthly" },
-        { "id": "dp_ads_yr", "name": "Reklamlı Yıllık", "amount": 2499, "currency": "TRY", "cycle": "yearly" },
-        { "id": "dp_noads_yr", "name": "Reklamsız Yıllık", "amount": 4499, "currency": "TRY", "cycle": "yearly" }
-      ]
-    },
-    {
-      "id": "svc_hbomax",
-      "name": "HBO Max (eski BluTV)",
-      "category": "Eğlence",
-      "color": "#7c3aed",
-      "short": "HB",
-      "keywords": "hbo max blutv dizi film standart özel",
-      "plans": [
-        { "id": "hbo_basic", "name": "Reklamlı Temel", "amount": 199.90, "currency": "TRY", "cycle": "monthly" },
-        { "id": "hbo_std", "name": "Standart", "amount": 259.90, "currency": "TRY", "cycle": "monthly" },
-        { "id": "hbo_prem", "name": "Özel", "amount": 349.90, "currency": "TRY", "cycle": "monthly" }
-      ]
-    },
-    {
-      "id": "svc_apple_music",
-      "name": "Apple Music",
-      "category": "Müzik",
-      "color": "#fa243c",
-      "short": "AM",
-      "keywords": "apple music müzik öğrenci bireysel aile",
-      "plans": [
-        { "id": "am_student", "name": "Öğrenci", "amount": 49.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "am_ind", "name": "Bireysel", "amount": 89.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "am_family", "name": "Aile", "amount": 149.99, "currency": "TRY", "cycle": "monthly", "sharedDefault": 6 }
-      ]
-    },
-    {
-      "id": "svc_icloud",
-      "name": "iCloud+",
-      "category": "Bulut",
-      "color": "#0ea5e9",
-      "short": "iC",
-      "keywords": "icloud apple depolama bulut yedek",
-      "plans": [
-        { "id": "ic_50", "name": "50 GB", "amount": 49.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "ic_200", "name": "200 GB", "amount": 169.99, "currency": "TRY", "cycle": "monthly" },
-        { "id": "ic_2tb", "name": "2 TB", "amount": 549.99, "currency": "TRY", "cycle": "monthly", "sharedDefault": 5 }
-      ]
-    },
-    {
-      "id": "svc_google_one",
-      "name": "Google One",
-      "category": "Bulut",
-      "color": "#1a73e8",
-      "short": "G1",
-      "keywords": "google one drive depolama bulut 100 gb",
-      "plans": [
-        { "id": "g1_100", "name": "Basic 100 GB", "amount": 84.99, "currency": "TRY", "cycle": "monthly" }
-      ]
-    },
-    {
-      "id": "svc_gamepass",
-      "name": "Xbox Game Pass",
-      "category": "Oyun",
-      "color": "#107c10",
-      "short": "XB",
-      "keywords": "xbox game pass oyun pc ultimate essential premium",
-      "plans": [
-        { "id": "gp_ess", "name": "Essential", "amount": 269, "currency": "TRY", "cycle": "monthly" },
-        { "id": "gp_prem", "name": "Premium", "amount": 409, "currency": "TRY", "cycle": "monthly" },
-        { "id": "gp_pc", "name": "PC Game Pass", "amount": 419, "currency": "TRY", "cycle": "monthly" },
-        { "id": "gp_ult", "name": "Ultimate", "amount": 529, "currency": "TRY", "cycle": "monthly" }
-      ]
-    },
-    {
-      "id": "svc_custom",
-      "name": "Özel / Diğer Abonelik",
-      "category": "Diğer",
-      "color": "#6366f1",
-      "short": "+",
-      "isCustom": true,
-      "keywords": "özel diğer internet gsm telefon spor salonu kira aidat dergi",
-      "plans": []
     }
-  ]
+  }
 }

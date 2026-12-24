@@ -7,14 +7,17 @@
 
   function renderDonut(container, state, breakdown, health) {
     const { escapeHtml, formatMoney } = App.Utils;
+    const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+    const catLabel = (c) => (App.I18n ? App.I18n.translateCategoryName(c) : c ? c.name : '');
+    const trSuf = App.I18n && App.I18n.trNumberSuffix ? App.I18n.trNumberSuffix : () => "'inde";
     const { receivedIncomeTry, expectedIncomeTry, totalExpensesTry, remainingTry, categoryFlows } = breakdown;
     const h = health || App.Store.getBudgetHealth();
 
     if (receivedIncomeTry <= 0 && totalExpensesTry <= 0) {
       container.innerHTML = `
         <div class="empty-state">
-          <strong>${expectedIncomeTry > 0 ? 'Alınan gelir henüz yok (Beklenen: ' + formatMoney(expectedIncomeTry, state) + ')' : 'Pasta grafik için veri bekleniyor'}</strong>
-          <p>Alındı durumunda gelir veya harcama eklediğinizde dağılım halka grafikte görünür.</p>
+          <strong>${escapeHtml(tt('viz.waitingData'))}${expectedIncomeTry > 0 ? ' (' + escapeHtml(formatMoney(expectedIncomeTry, state)) + ')' : ''}</strong>
+          <p>${escapeHtml(tt('viz.waitingDesc'))}</p>
         </div>
       `;
       return;
@@ -24,7 +27,7 @@
     const effectiveScope = receivedIncomeTry > 0 ? donutScope : 'expenses';
     const slices = categoryFlows.map((c) => ({
       id: c.id,
-      label: c.name,
+      label: catLabel(c),
       amountTry: c.amountTry,
       color: c.color,
       alertLevel: c.alertLevel || 'normal',
@@ -35,7 +38,7 @@
         h.level === 'danger' ? '#ef4444' : h.level === 'warning' ? '#f59e0b' : '#10b981';
       slices.push({
         id: 'remaining_slice',
-        label: 'Kalan Bütçe',
+        label: tt('viz.remainingNode'),
         amountTry: remainingTry,
         color: remColor,
         alertLevel: h.level === 'danger' ? 'danger' : h.level === 'warning' ? 'warning' : 'normal',
@@ -46,8 +49,8 @@
     if (totalVal <= 0) {
       container.innerHTML = `
         <div class="empty-state">
-          <strong>Bu görünümde henüz gider yok</strong>
-          <p>Harcama eklediğinizde kategori dağılımı burada belirecektir.</p>
+          <strong>${escapeHtml(tt('viz.donutEmpty'))}</strong>
+          <p>${escapeHtml(tt('viz.donutEmptySub'))}</p>
         </div>
       `;
       return;
@@ -86,12 +89,15 @@
       })
       .join('');
 
-    const defaultCenterTitle = effectiveScope === 'income' ? 'Toplam Dağılım' : 'Toplam Gider';
+    const defaultCenterTitle =
+      effectiveScope === 'income'
+        ? tt('viz.donutTotalDist')
+        : tt('viz.donutTotalExp');
     const defaultCenterValue = formatMoney(totalVal, state);
     const defaultCenterSub =
       h.level !== 'empty'
         ? `<span class="health-pill ${h.level}" style="margin-top:4px;">${escapeHtml(h.badge)}</span>`
-        : `${slices.length} kalem`;
+        : escapeHtml(tt('viz.donutItems', { count: slices.length }));
 
     const limitById =
       App.Hub && App.Hub.getCategoryLimitStatuses
@@ -103,9 +109,9 @@
         const pct = Math.round((slice.amountTry / totalVal) * 100);
         const alertTag =
           slice.alertLevel === 'danger'
-            ? '<span class="mini-alert danger">Kritik</span>'
+            ? `<span class="mini-alert danger">${escapeHtml(tt('viz.critTag'))}</span>`
             : slice.alertLevel === 'warning'
-            ? '<span class="mini-alert warn">Dikkat</span>'
+            ? `<span class="mini-alert warn">${escapeHtml(tt('viz.warnTag'))}</span>`
             : '';
         const lim = limitById[slice.id] || null;
         const limitMiniHtml = lim
@@ -114,13 +120,13 @@
                 <span class="cat-limit-bar-fill status-${lim.status}" style="width:${lim.barPct}%;"></span>
               </div>
               <span class="cat-limit-inline-meta status-${lim.status}">
-                ${
+                ${escapeHtml(
                   lim.status === 'exceeded'
-                    ? `Limit aşıldı · +${formatMoney(lim.overTry, state)}`
+                    ? tt('overview.limitExceededLine', { over: formatMoney(lim.overTry, state) })
                     : lim.status === 'warning'
-                    ? `Limitin %${lim.pct}'indesin · ${lim.monthDaysLeft} gün kaldı`
-                    : `Limit: %${lim.pct} (${formatMoney(lim.limitTry, state)})`
-                }
+                    ? tt('overview.limitWarnLine', { pct: lim.pct, suf: trSuf(lim.pct, 'loc') + 'sin', days: lim.monthDaysLeft })
+                    : `${lim.pct}% (${formatMoney(lim.limitTry, state)})`
+                )}
               </span>
             </div>`
           : '';
@@ -134,7 +140,7 @@
               </span>
               <span class="donut-legend-right">
                 <strong>${escapeHtml(formatMoney(slice.amountTry, state))}</strong>
-                <span class="donut-pct">%${pct}</span>
+                <span class="donut-pct">${escapeHtml(tt('appShell.pct', { pct }))}</span>
               </span>
             </div>
             ${limitMiniHtml}
@@ -147,7 +153,7 @@
       ${
         expectedIncomeTry > 0
           ? `<div class="hero-expected-note" style="margin:0 0 10px;">
-              <span>⏳ <strong>Beklenen Gelir (Fiili dağılıma dahil değil):</strong></span>
+              <span><strong>${escapeHtml(tt('viz.expectedExcluded'))}</strong></span>
               <strong>+${formatMoney(expectedIncomeTry, state)}</strong>
             </div>`
           : ''
@@ -156,10 +162,10 @@
         receivedIncomeTry > 0
           ? `<div class="donut-scope-bar">
               <button type="button" class="chip ${effectiveScope === 'income' ? 'active' : ''}" data-scope="income">
-                Alınan Gelire Göre (Kalan Dahil)
+                ${escapeHtml(tt('viz.donutScopeIncome'))}
               </button>
               <button type="button" class="chip ${effectiveScope === 'expenses' ? 'active' : ''}" data-scope="expenses">
-                Sadece Giderler
+                ${escapeHtml(tt('viz.donutScopeExpenses'))}
               </button>
             </div>`
           : ''
@@ -167,7 +173,7 @@
 
       <div class="donut-layout">
         <div class="donut-chart-wrap status-${h.level}">
-          <svg class="donut-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="Kategori dağılım grafiği">
+          <svg class="donut-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="${escapeHtml(tt('appShell.donutAria'))}">
             <circle
               cx="${size / 2}"
               cy="${size / 2}"
@@ -214,7 +220,7 @@
       centerEl.innerHTML = `
         <span class="donut-center-label">${escapeHtml(slice.label)}</span>
         <strong class="donut-center-value">${escapeHtml(formatMoney(slice.amountTry, state))}</strong>
-        <span class="donut-center-sub" style="color:${escapeHtml(slice.color)}; font-weight:700;">%${pct}</span>
+        <span class="donut-center-sub" style="color:${escapeHtml(slice.color)}; font-weight:700;">${escapeHtml(tt('appShell.pct', { pct }))}</span>
       `;
     }
 

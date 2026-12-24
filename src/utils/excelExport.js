@@ -5,15 +5,29 @@
    ========================================================================== */
 (function (global) {
   const App = (global.MaasAkisi = global.MaasAkisi || {});
+  const tt = (k, p) => (App.I18n ? App.I18n.t(k, p) : k);
+  const getIntlLocale = () => (App.I18n ? App.I18n.getIntlLocale() : 'tr-TR');
 
-  const SHEET = {
-    dash: 'Özet Dashboard',
-    inc: 'Gelirler',
-    exp: 'Giderler',
-    sub: 'Abonelikler',
-    arc: 'Dönem Arşivi',
-    acc: 'Varlık & Kartlar',
-  };
+  function getSheetNames() {
+    return {
+      dash: tt('excel.sheetDash'),
+      inc: tt('excel.sheetInc'),
+      exp: tt('excel.sheetExp'),
+      sub: tt('excel.sheetSub'),
+      arc: tt('excel.sheetArc'),
+      acc: tt('excel.sheetAcc'),
+    };
+  }
+
+  function getStatusLabels() {
+    return {
+      received: tt('excel.statusReceived'),
+      expected: tt('excel.statusExpected'),
+      paid: tt('excel.statusPaid'),
+      upcoming: tt('excel.statusUpcoming'),
+      passive: tt('excel.statusPassive'),
+    };
+  }
 
   const COLOR = {
     navy: 'FF0F172A',
@@ -34,14 +48,25 @@
     netBg: 'FFEFF6FF',
   };
 
-  const CUR_SYMBOL = { TRY: '₺', USD: '$', EUR: '€' };
-  const MONTHS_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-  const PLAN_NAMES = {
-    '50_30_20': '50 / 30 / 20 Kuralı',
-    pay_yourself_first: 'Önce Kendine Öde',
-    zero_based: 'Sıfır Tabanlı Bütçe',
-    daily_limit: 'Günlük Limit',
-  };
+  const CUR_SYMBOL = { TRY: '₺', USD: '$', EUR: '€', RUB: '₽' };
+
+  function getPlanName(modelId) {
+    const k = 'excel.planNames.' + modelId;
+    const v = tt(k);
+    return v !== k ? v : modelId;
+  }
+
+  function getFreqLabel(freq) {
+    const k = 'excel.freq.' + freq;
+    const v = tt(k);
+    return v !== k ? v : tt('excel.freq.monthly');
+  }
+
+  function getWeekendRuleLabel(rule) {
+    const k = 'excel.weekendRule.' + rule;
+    const v = tt(k);
+    return v !== k ? v : rule;
+  }
 
   const BORDER = {
     top: { style: 'thin', color: { argb: COLOR.border } },
@@ -94,14 +119,15 @@
     return Object.assign({ name: 'Calibri', size: 11, color: { argb: COLOR.text } }, extra || {});
   }
 
-  function statusStyle(text) {
-    if (text === 'Alındı' || text === 'Ödendi') {
+  function statusStyle(text, st) {
+    const s = st || getStatusLabels();
+    if (text === s.received || text === s.paid) {
       return { fill: COLOR.okBg, fg: COLOR.okFg };
     }
-    if (text === 'Bekleniyor' || text === 'Sıradaki') {
+    if (text === s.expected || text === s.upcoming) {
       return { fill: COLOR.pendBg, fg: COLOR.pendFg };
     }
-    if (text === 'Pasif') {
+    if (text === s.passive) {
       return { fill: COLOR.offBg, fg: COLOR.offFg };
     }
     return null;
@@ -154,7 +180,7 @@
           len = (v * 100).toFixed(1).length + 1;
         } else if (fmt.indexOf('"') >= 0) {
           len =
-            v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).length + 2;
+            v.toLocaleString(getIntlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).length + 2;
         } else {
           len = String(v).length;
         }
@@ -218,11 +244,11 @@
     });
   }
 
-  function styleStatusCell(ws, r, c, text) {
-    const st = statusStyle(text);
+  function styleStatusCell(ws, r, c, text, st) {
+    const style = statusStyle(text, st);
     const cell = put(ws, r, c, text, {
-      fill: st ? st.fill : COLOR.white,
-      font: baseFont({ bold: true, color: { argb: st ? st.fg : COLOR.text } }),
+      fill: style ? style.fill : COLOR.white,
+      font: baseFont({ bold: true, color: { argb: style ? style.fg : COLOR.text } }),
       align: { horizontal: 'center' },
     });
     return cell;
@@ -259,8 +285,9 @@
   }
 
   // ---------- Veri toplama (merkezi motordan) ----------
-  function collectIncomeRows(state, conv, code) {
+  function collectIncomeRows(state, conv, code, st) {
     const CF = App.Cashflow;
+    const loc = getIntlLocale();
     const rows = [];
     CF.getActiveIncomeEntries(state).forEach((item) => {
       const monthlyTry = CF.getMonthlyNormalizedTry(item);
@@ -269,22 +296,22 @@
       const freq = item.frequency || 'monthly';
       const isVar = item.amountType === 'variable';
       const notes = [];
-      if (item.isPrimary) notes.push('Ana gelir');
+      if (item.isPrimary) notes.push(tt('excel.primaryIncome'));
       if (isVar && (Number(item.minAmountTry) > 0 || Number(item.maxAmountTry) > 0)) {
-        const f = (n) => conv(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        notes.push('Aralık: ' + f(item.minAmountTry) + ' – ' + f(item.maxAmountTry) + ' ' + code);
+        const f = (n) => conv(n).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        notes.push(tt('excel.rangeNote', { min: f(item.minAmountTry), max: f(item.maxAmountTry), code }));
       }
-      if (freq === 'weekly') notes.push('Aylık karşılığı: haftalık ×4');
-      else if (freq === 'biweekly') notes.push('Aylık karşılığı: 2 haftalık ×2');
-      else if (freq === 'yearly') notes.push('Aylık karşılığı: yıllık ÷12');
+      if (freq === 'weekly') notes.push(tt('excel.monthlyEqWeekly'));
+      else if (freq === 'biweekly') notes.push(tt('excel.monthlyEqBiweekly'));
+      else if (freq === 'yearly') notes.push(tt('excel.monthlyEqYearly'));
       if (item.weekendRule && item.weekendRule !== 'none') {
-        notes.push('Hafta sonu: ' + (CF.WEEKEND_RULE_LABELS[item.weekendRule] || item.weekendRule));
+        notes.push(tt('excel.weekendNote', { rule: getWeekendRuleLabel(item.weekendRule) }));
       }
       rows.push({
         date: localDateToUtc(occ.date),
-        title: item.title || 'Gelir',
-        type: (CF.FREQUENCY_LABELS[freq] || 'Aylık') + ' · ' + (isVar ? 'Değişken / Tahmini' : 'Sabit'),
-        status: item.status === 'expected' ? 'Bekleniyor' : 'Alındı',
+        title: item.title || tt('excel.incomeFallback'),
+        type: getFreqLabel(freq) + ' · ' + (isVar ? tt('excel.typeVariable') : tt('excel.typeFixed')),
+        status: item.status === 'expected' ? st.expected : st.received,
         amount: conv(monthlyTry),
         note: notes.join(' · '),
       });
@@ -293,18 +320,27 @@
     return rows;
   }
 
-  function collectExpenseRows(state, conv) {
+  function collectExpenseRows(state, conv, st) {
     const rows = [];
+    const untagged = tt('excel.untagged');
     (state.expenses || []).forEach((e) => {
       const amt = Number(e.amountTry) || 0;
       if (amt <= 0) return;
+      const cat = App.Store.getCategoryById(e.categoryId);
+      const catName =
+        App.I18n && App.I18n.translateCategoryName ? App.I18n.translateCategoryName(cat) : cat.name;
       const tag = App.Store.getTagById(e.tagId);
+      const tagName = tag
+        ? App.I18n && App.I18n.translateTagName
+          ? App.I18n.translateTagName(tag)
+          : tag.name
+        : untagged;
       rows.push({
         date: isoToUtcDate(e.date) || localDateToUtc(new Date()),
-        title: e.title || 'Harcama',
-        category: App.Store.getCategoryById(e.categoryId).name,
-        tag: tag ? tag.name : 'Etiketsiz',
-        status: e.status === 'upcoming' ? 'Sıradaki' : 'Ödendi',
+        title: e.title || tt('excel.expenseFallback'),
+        category: catName,
+        tag: tagName,
+        status: e.status === 'upcoming' ? st.upcoming : st.paid,
         amount: conv(amt),
       });
     });
@@ -319,11 +355,14 @@
         rows.push({
           date: new Date(Date.UTC(now.getFullYear(), now.getMonth(), day)),
           title:
-            (i.title || 'Sabit Gider') +
-            (i.type === 'installment' ? ' (Taksit ' + i.remainingMonths + '/' + i.totalMonths + ')' : ' (Sabit)'),
-          category: 'Sabit & Taksitler',
-          tag: 'Etiketsiz',
-          status: i.paymentStatus === 'paid' ? 'Ödendi' : 'Sıradaki',
+            (i.title || tt('excel.fixedFallback')) +
+            ' ' +
+            (i.type === 'installment'
+              ? tt('excel.instSuffix', { rem: i.remainingMonths, total: i.totalMonths })
+              : tt('excel.fixedSuffix')),
+          category: tt('excel.catFixedInstallments'),
+          tag: untagged,
+          status: i.paymentStatus === 'paid' ? st.paid : st.upcoming,
           amount: conv(amt),
         });
       });
@@ -332,21 +371,23 @@
     return rows;
   }
 
-  function collectSubscriptionRows(state, conv) {
+  function collectSubscriptionRows(state, conv, st) {
+    const loc = getIntlLocale();
     const rows = [];
     (state.subscriptions || []).forEach((s) => {
       const amt = Number(s.amountTry) || 0;
       const isYearly = s.billingCycle === 'yearly';
       const day = Math.min(31, Math.max(1, Number(s.renewalDay) || 1));
-      let status = 'Sıradaki';
-      if (!s.active) status = 'Pasif';
-      else if (s.paymentStatus === 'paid') status = 'Ödendi';
+      const mIdx = Math.min(12, Math.max(1, Number(s.renewalMonth) || 1)) - 1;
+      let status = st.upcoming;
+      if (!s.active) status = st.passive;
+      else if (s.paymentStatus === 'paid') status = st.paid;
       rows.push({
-        name: s.name || 'Abonelik',
-        period: isYearly ? 'Yıllık' : 'Aylık',
+        name: s.name || tt('excel.subFallback'),
+        period: isYearly ? tt('excel.periodYearly') : tt('excel.periodMonthly'),
         dayText: isYearly
-          ? day + ' ' + (MONTHS_TR[Math.min(12, Math.max(1, Number(s.renewalMonth) || 1)) - 1] || '')
-          : 'Ayın ' + day + '. günü',
+          ? new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'long' }).format(new Date(2026, mIdx, day))
+          : tt('excel.dayOfMonth', { day }),
         status,
         isYearly,
         // Girilen tutar: aylıksa aylık, yıllıksa yıllık maliyet
@@ -359,9 +400,12 @@
   // ---------- Çalışma kitabı ----------
   function buildWorkbook() {
     if (!global.ExcelJS) {
-      throw new Error('Excel kütüphanesi (exceljs) yüklenemedi. Sayfayı yenileyip tekrar deneyin.');
+      throw new Error(tt('excel.errExcelJsMissing'));
     }
 
+    const S = getSheetNames();
+    const st = getStatusLabels();
+    const loc = getIntlLocale();
     const state = App.Store.getState();
     const snap = App.Hub.getSnapshot();
     const code = CUR_SYMBOL[state.currency] ? state.currency : 'TRY';
@@ -370,9 +414,9 @@
     const pctFmt = '0.0%';
     const conv = (tryAmount) => round2(App.Utils.fromTry(tryAmount, code, state.rates));
 
-    const incRows = collectIncomeRows(state, conv, code);
-    const expRows = collectExpenseRows(state, conv);
-    const subRows = collectSubscriptionRows(state, conv);
+    const incRows = collectIncomeRows(state, conv, code, st);
+    const expRows = collectExpenseRows(state, conv, st);
+    const subRows = collectSubscriptionRows(state, conv, st);
     const history = Array.isArray(state.periodHistory) ? state.periodHistory : [];
 
     const wb = new global.ExcelJS.Workbook();
@@ -380,36 +424,44 @@
     wb.lastModifiedBy = 'Denkva v2';
     wb.created = new Date();
     wb.modified = new Date();
-    wb.title = 'Denkva — Kişisel Bütçe & Nakit Akışı Raporu';
+    wb.title = tt('excel.wbTitle');
 
-    const wsD = wb.addWorksheet(SHEET.dash, {
+    const wsD = wb.addWorksheet(S.dash, {
       properties: { tabColor: { argb: COLOR.accent } },
       views: [{ showGridLines: false }],
     });
-    const wsI = wb.addWorksheet(SHEET.inc, {
+    const wsI = wb.addWorksheet(S.inc, {
       properties: { tabColor: { argb: 'FF16A34A' } },
       views: [{ state: 'frozen', ySplit: 1 }],
     });
-    const wsE = wb.addWorksheet(SHEET.exp, {
+    const wsE = wb.addWorksheet(S.exp, {
       properties: { tabColor: { argb: 'FFDC2626' } },
       views: [{ state: 'frozen', ySplit: 1 }],
     });
-    const wsS = wb.addWorksheet(SHEET.sub, {
+    const wsS = wb.addWorksheet(S.sub, {
       properties: { tabColor: { argb: 'FF6366F1' } },
       views: [{ state: 'frozen', ySplit: 1 }],
     });
-    const wsA = wb.addWorksheet(SHEET.arc, {
+    const wsA = wb.addWorksheet(S.arc, {
       properties: { tabColor: { argb: 'FF64748B' } },
       views: [{ state: 'frozen', ySplit: 1 }],
     });
 
     // ===== Sekme 2: Gelirler =====
-    writeHeaderRow(wsI, ['Tarih', 'Başlık', 'Tür', 'Durum', 'Tutar', 'Para Birimi', 'Not']);
+    writeHeaderRow(wsI, [
+      tt('excel.hdrDate'),
+      tt('excel.hdrTitle'),
+      tt('excel.hdrType'),
+      tt('excel.hdrStatus'),
+      tt('excel.hdrAmount'),
+      tt('excel.hdrCurrency'),
+      tt('excel.hdrNote'),
+    ]);
     let incSum = 0;
     let incReceived = 0;
     let incExpected = 0;
     if (incRows.length === 0) {
-      placeholderRow(wsI, 2, 7, 'Henüz gelir kaydı bulunmuyor');
+      placeholderRow(wsI, 2, 7, tt('excel.emptyIncome'));
     }
     incRows.forEach((row, i) => {
       const r = 2 + i;
@@ -417,7 +469,7 @@
       styleDataCell(wsI, r, 1, row.date, z, 'center', 'yyyy-mm-dd');
       styleDataCell(wsI, r, 2, row.title, z, 'text');
       styleDataCell(wsI, r, 3, row.type, z, 'text');
-      styleStatusCell(wsI, r, 4, row.status);
+      styleStatusCell(wsI, r, 4, row.status, st);
       styleDataCell(wsI, r, 5, row.amount, z, 'amount', moneyFmt);
       styleDataCell(wsI, r, 6, code, z, 'center');
       const noteCell = styleDataCell(wsI, r, 7, row.note || '', z, 'text');
@@ -425,12 +477,12 @@
       if (long) noteCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1, wrapText: true };
       wsI.getRow(r).height = long ? 40 : 24;
       incSum += row.amount;
-      if (row.status === 'Alındı') incReceived += row.amount;
+      if (row.status === st.received) incReceived += row.amount;
       else incExpected += row.amount;
     });
     const incLast = Math.max(2, 1 + incRows.length);
     const incTotalRow = incLast + 1;
-    styleTotalRow(wsI, incTotalRow, 7, 4, 'GENEL TOPLAM');
+    styleTotalRow(wsI, incTotalRow, 7, 4, tt('excel.grandTotal'));
     const incTotalCell = wsI.getCell(incTotalRow, 5);
     incTotalCell.value = { formula: 'SUM(E2:E' + incLast + ')', result: round2(incSum) };
     incTotalCell.numFmt = moneyFmt;
@@ -442,12 +494,20 @@
     setupPrint(wsI, { titlesRow: true });
 
     // ===== Sekme 3: Giderler =====
-    writeHeaderRow(wsE, ['Tarih', 'Başlık', 'Kategori', 'Etiket', 'Durum', 'Tutar', 'Para Birimi']);
+    writeHeaderRow(wsE, [
+      tt('excel.hdrDate'),
+      tt('excel.hdrTitle'),
+      tt('excel.hdrCategory'),
+      tt('excel.hdrTag'),
+      tt('excel.hdrStatus'),
+      tt('excel.hdrAmount'),
+      tt('excel.hdrCurrency'),
+    ]);
     let expSum = 0;
     let expPaid = 0;
     let expUpcoming = 0;
     if (expRows.length === 0) {
-      placeholderRow(wsE, 2, 7, 'Henüz gider kaydı bulunmuyor');
+      placeholderRow(wsE, 2, 7, tt('excel.emptyExpenses'));
     }
     expRows.forEach((row, i) => {
       const r = 2 + i;
@@ -456,17 +516,17 @@
       styleDataCell(wsE, r, 2, row.title, z, 'text');
       styleDataCell(wsE, r, 3, row.category, z, 'text');
       styleDataCell(wsE, r, 4, row.tag, z, 'text');
-      styleStatusCell(wsE, r, 5, row.status);
+      styleStatusCell(wsE, r, 5, row.status, st);
       styleDataCell(wsE, r, 6, row.amount, z, 'amount', moneyFmt);
       styleDataCell(wsE, r, 7, code, z, 'center');
       wsE.getRow(r).height = 24;
       expSum += row.amount;
-      if (row.status === 'Ödendi') expPaid += row.amount;
+      if (row.status === st.paid) expPaid += row.amount;
       else expUpcoming += row.amount;
     });
     const expLast = Math.max(2, 1 + expRows.length);
     const expTotalRow = expLast + 1;
-    styleTotalRow(wsE, expTotalRow, 7, 5, 'GENEL TOPLAM');
+    styleTotalRow(wsE, expTotalRow, 7, 5, tt('excel.grandTotal'));
     const expTotalCell = wsE.getCell(expTotalRow, 6);
     expTotalCell.value = { formula: 'SUM(F2:F' + expLast + ')', result: round2(expSum) };
     expTotalCell.numFmt = moneyFmt;
@@ -478,15 +538,23 @@
     setupPrint(wsE, { titlesRow: true });
 
     // ===== Sekme 4: Abonelikler =====
-    writeHeaderRow(wsS, ['Abonelik Adı', 'Periyot', 'Ödeme Günü', 'Durum', 'Aylık Maliyet', 'Yıllık Maliyet', 'Para Birimi']);
+    writeHeaderRow(wsS, [
+      tt('excel.hdrSubName'),
+      tt('excel.hdrPeriod'),
+      tt('excel.hdrPayDay'),
+      tt('excel.hdrStatus'),
+      tt('excel.hdrMonthlyCost'),
+      tt('excel.hdrYearlyCost'),
+      tt('excel.hdrCurrency'),
+    ]);
     let subMonthlyActive = 0;
     let subYearlyActive = 0;
     let subPaid = 0;
     let subUpcoming = 0;
     if (subRows.length === 0) {
-      placeholderRow(wsS, 2, 7, 'Henüz abonelik kaydı bulunmuyor');
+      placeholderRow(wsS, 2, 7, tt('excel.emptySubs'));
       wsS.getCell(2, 2).value = null;
-      wsS.getCell(2, 1).value = 'Henüz abonelik kaydı bulunmuyor';
+      wsS.getCell(2, 1).value = tt('excel.emptySubs');
       wsS.getCell(2, 1).font = baseFont({ italic: true, color: { argb: COLOR.muted } });
       wsS.getCell(2, 1).alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
       wsS._skipWidth.add('2,1');
@@ -497,7 +565,7 @@
       styleDataCell(wsS, r, 1, row.name, z, 'text');
       styleDataCell(wsS, r, 2, row.period, z, 'center');
       styleDataCell(wsS, r, 3, row.dayText, z, 'center');
-      styleStatusCell(wsS, r, 4, row.status);
+      styleStatusCell(wsS, r, 4, row.status, st);
       let monthly;
       let yearly;
       if (row.isYearly) {
@@ -515,26 +583,27 @@
       wsS.getRow(r).height = 24;
       row.monthly = monthly;
       row.yearly = yearly;
-      if (row.status !== 'Pasif') {
+      if (row.status !== st.passive) {
         subMonthlyActive += monthly;
         subYearlyActive += yearly;
-        if (row.status === 'Ödendi') subPaid += monthly;
+        if (row.status === st.paid) subPaid += monthly;
         else subUpcoming += monthly;
       }
     });
     const subLast = Math.max(2, 1 + subRows.length);
     const subTotalRow = subLast + 1;
-    styleTotalRow(wsS, subTotalRow, 7, 4, 'TOPLAM (Aktif Abonelikler)');
+    styleTotalRow(wsS, subTotalRow, 7, 4, tt('excel.totalActiveSubs'));
+    const passiveCritNeq = '"<>' + String(st.passive).replace(/"/g, '""') + '"';
     const subTotM = wsS.getCell(subTotalRow, 5);
     subTotM.value = {
-      formula: 'SUMIF(D2:D' + subLast + ',"<>Pasif",E2:E' + subLast + ')',
+      formula: 'SUMIF(D2:D' + subLast + ',' + passiveCritNeq + ',E2:E' + subLast + ')',
       result: subMonthlyActive,
     };
     subTotM.numFmt = moneyFmt;
     subTotM.alignment = { horizontal: 'right', vertical: 'middle' };
     const subTotY = wsS.getCell(subTotalRow, 6);
     subTotY.value = {
-      formula: 'SUMIF(D2:D' + subLast + ',"<>Pasif",F2:F' + subLast + ')',
+      formula: 'SUMIF(D2:D' + subLast + ',' + passiveCritNeq + ',F2:F' + subLast + ')',
       result: subYearlyActive,
     };
     subTotY.numFmt = moneyFmt;
@@ -547,19 +616,19 @@
 
     // ===== Sekme 5: Dönem Arşivi =====
     writeHeaderRow(wsA, [
-      'Dönem',
-      'Toplam Gelir',
-      'Toplam Gider',
-      'Net / Tampon',
-      'Gerçekleşme Oranı',
-      'En Yüksek Kategori',
-      'Dönem Sonu Tampon',
+      tt('excel.hdrArcPeriod'),
+      tt('excel.hdrArcIncome'),
+      tt('excel.hdrArcExpense'),
+      tt('excel.hdrArcNet'),
+      tt('excel.hdrArcRealization'),
+      tt('excel.hdrArcTopCat'),
+      tt('excel.hdrArcEndBuffer'),
     ]);
     if (history.length === 0) {
       for (let c = 1; c <= 7; c++) put(wsA, 2, c, null, { fill: COLOR.zebra });
       mergeSkip(wsA, 2, 1, 2, 7);
       const info = wsA.getCell(2, 1);
-      info.value = 'Henüz kapatılmış dönem arşivi bulunmuyor';
+      info.value = tt('excel.emptyArchive');
       info.font = baseFont({ italic: true, color: { argb: COLOR.muted } });
       info.alignment = { horizontal: 'center', vertical: 'middle' };
       wsA.getRow(2).height = 30;
@@ -575,7 +644,7 @@
             : totalExpTry > 0
             ? paidTry / totalExpTry
             : 0;
-        styleDataCell(wsA, r, 1, rep.label || 'Dönem', z, 'text');
+        styleDataCell(wsA, r, 1, rep.label || tt('excel.periodFallback'), z, 'text');
         styleDataCell(wsA, r, 2, conv(rep.totalIncomeTry), z, 'amount', moneyFmt);
         styleDataCell(wsA, r, 3, conv(totalExpTry), z, 'amount', moneyFmt);
         styleDataCell(wsA, r, 4, conv(rep.netChangeTry), z, 'amount', moneyFmt);
@@ -595,26 +664,33 @@
     const pad = (n) => String(n).padStart(2, '0');
     const exportedAt = App.Utils.getTodayIso() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
     const goldRateNum = Number(state.rates && state.rates.GOLD) || App.Defaults.DEFAULT_RATES.GOLD || 3350;
-    const goldRateFmt = goldRateNum.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const goldRateFmt = goldRateNum.toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const usdRateFmt = Number(state.rates.USD).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const eurRateFmt = Number(state.rates.EUR).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const rubRateFmt = (Number(state.rates && state.rates.RUB) || App.Defaults.DEFAULT_RATES.RUB || 0.36).toLocaleString(loc, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    });
     const rateText =
       code === 'TRY'
-        ? 'TRY (₺) · 1 gr Altın = ' + goldRateFmt + ' ₺'
+        ? 'TRY (₺) · ' + tt('excel.goldRateUnit', { rate: goldRateFmt })
         : code +
           ' (' +
           sym +
           ') · 1 USD = ' +
-          Number(state.rates.USD).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
+          usdRateFmt +
           ' ₺ · 1 EUR = ' +
-          Number(state.rates.EUR).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
-          ' ₺ · 1 gr Altın = ' +
-          goldRateFmt +
-          ' ₺';
+          eurRateFmt +
+          ' ₺' +
+          (code === 'RUB' ? ' · 1 RUB = ' + rubRateFmt + ' ₺' : '') +
+          ' · ' +
+          tt('excel.goldRateUnit', { rate: goldRateFmt });
 
     // Başlık bloğu
     for (let c = 1; c <= 3; c++) put(wsD, 1, c, null, { fill: COLOR.navy });
     mergeSkip(wsD, 1, 1, 1, 3);
     const t1 = wsD.getCell(1, 1);
-    t1.value = 'Denkva v2 — Kişisel Bütçe & Nakit Akışı Raporu';
+    t1.value = tt('excel.dashTitle');
     t1.font = baseFont({ bold: true, size: 18, color: { argb: COLOR.white } });
     t1.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
     wsD.getRow(1).height = 42;
@@ -622,29 +698,29 @@
     for (let c = 1; c <= 3; c++) put(wsD, 2, c, null, { fill: COLOR.slate });
     mergeSkip(wsD, 2, 1, 2, 3);
     const t2 = wsD.getCell(2, 1);
-    t2.value = 'Cihazınızdaki yerel verilerden üretilmiştir · Tüm tutarlar seçili para birimindedir';
+    t2.value = tt('excel.dashSubtitle');
     t2.font = baseFont({ italic: true, size: 10, color: { argb: 'FFCBD5E1' } });
     t2.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
     wsD.getRow(2).height = 24;
     wsD.getRow(3).height = 10;
 
+    const monthYearLabel = new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(now);
     const metaRows = [
       [
-        'Rapor Dönemi',
-        MONTHS_TR[now.getMonth()] + ' ' + now.getFullYear() + ' · Maaş günü: ayın ' + state.payday + '. günü',
+        tt('excel.metaPeriod'),
+        tt('excel.metaPeriodVal', { monthYear: monthYearLabel, day: state.payday }),
       ],
       [
-        'Dönem Sayacı',
+        tt('excel.metaCycle'),
         (cycle.daysLeft === 0
-          ? 'Bugün yeni dönem başlıyor'
-          : 'Sonraki maaş: ' + cycle.dateLabel + ' · ' + cycle.daysLeft + ' gün kaldı') +
-          ' (%' +
-          cycle.cycleProgressPct +
-          ' tamamlandı)',
+          ? tt('excel.metaCycleToday')
+          : tt('excel.metaCycleNext', { date: cycle.dateLabel, days: cycle.daysLeft })) +
+          ' ' +
+          tt('excel.metaCyclePct', { pct: cycle.cycleProgressPct }),
       ],
-      ['Dışa Aktarma Tarihi', exportedAt],
-      ['Aktif Para Birimi', rateText],
-      ['Seçili Plan Modeli', PLAN_NAMES[state.budgetModel] || state.budgetModel],
+      [tt('excel.metaExportedAt'), exportedAt],
+      [tt('excel.metaCurrency'), rateText],
+      [tt('excel.metaPlan'), getPlanName(state.budgetModel)],
     ];
     let r = 4;
     metaRows.forEach((m) => {
@@ -692,14 +768,14 @@
     }
 
     // KPI Özet Tablosu
-    sectionTitle('Temel Göstergeler (KPI)');
-    tableHeader(['Gösterge', 'Tutar', 'Kaynak / Hesaplama']);
+    sectionTitle(tt('excel.secKpi'));
+    tableHeader([tt('excel.hdrMetric'), tt('excel.hdrAmount'), tt('excel.hdrSource')]);
     const kpiStart = r;
     const K = (idx) => kpiStart + idx;
-    const incRng = (col) => sheetRef(SHEET.inc) + '!' + col + '2:' + col + incLast;
-    const expRng = (col) => sheetRef(SHEET.exp) + '!' + col + '2:' + col + expLast;
-    const subRng = (col) => sheetRef(SHEET.sub) + '!' + col + '2:' + col + subLast;
-    const subTotalRef = sheetRef(SHEET.sub) + '!E' + subTotalRow;
+    const incRng = (col) => sheetRef(S.inc) + '!' + col + '2:' + col + incLast;
+    const expRng = (col) => sheetRef(S.exp) + '!' + col + '2:' + col + expLast;
+    const subRng = (col) => sheetRef(S.sub) + '!' + col + '2:' + col + subLast;
+    const subTotalRef = sheetRef(S.sub) + '!E' + subTotalRow;
 
     const liveBufferTry =
       App.Store.getBufferLiveValueTry
@@ -714,101 +790,101 @@
 
     const kpis = [
       {
-        label: 'Toplam Gelir',
+        label: tt('excel.kpiTotalIncome'),
         value: { formula: 'IFERROR(SUM(' + incRng('E') + '),0)', result: round2(incSum) },
-        note: 'Gelirler sekmesi · SUM',
+        note: tt('excel.kpiTotalIncomeNote'),
         color: COLOR.okFg,
       },
       {
-        label: 'Alınan Gelir',
+        label: tt('excel.kpiReceivedIncome'),
         value: {
-          formula: 'IFERROR(SUMIF(' + incRng('D') + ',' + critEq('Alındı') + ',' + incRng('E') + '),0)',
+          formula: 'IFERROR(SUMIF(' + incRng('D') + ',' + critEq(st.received) + ',' + incRng('E') + '),0)',
           result: round2(incReceived),
         },
-        note: 'Gelirler · SUMIF (Alındı)',
+        note: tt('excel.kpiReceivedIncomeNote'),
         color: COLOR.okFg,
       },
       {
-        label: 'Beklenen Gelir',
+        label: tt('excel.kpiExpectedIncome'),
         value: {
-          formula: 'IFERROR(SUMIF(' + incRng('D') + ',' + critEq('Bekleniyor') + ',' + incRng('E') + '),0)',
+          formula: 'IFERROR(SUMIF(' + incRng('D') + ',' + critEq(st.expected) + ',' + incRng('E') + '),0)',
           result: round2(incExpected),
         },
-        note: 'Gelirler · SUMIF (Bekleniyor)',
+        note: tt('excel.kpiExpectedIncomeNote'),
         color: COLOR.pendFg,
       },
       {
-        label: 'Toplam Gider',
+        label: tt('excel.kpiTotalExpense'),
         value: {
           formula: 'IFERROR(SUM(' + expRng('F') + ')+' + subTotalRef + ',0)',
           result: round2(totalExpense),
         },
-        note: 'Giderler + Abonelikler (aylık karşılık)',
+        note: tt('excel.kpiTotalExpenseNote'),
         color: 'FFB91C1C',
       },
       {
-        label: 'Ödenen Gider',
+        label: tt('excel.kpiPaidExpense'),
         value: {
           formula:
             'IFERROR(SUMIF(' +
             expRng('E') +
             ',' +
-            critEq('Ödendi') +
+            critEq(st.paid) +
             ',' +
             expRng('F') +
             ')+SUMIF(' +
             subRng('D') +
             ',' +
-            critEq('Ödendi') +
+            critEq(st.paid) +
             ',' +
             subRng('E') +
             '),0)',
           result: round2(paidAll),
         },
-        note: 'SUMIF (Ödendi) · Gider + Abonelik',
+        note: tt('excel.kpiPaidExpenseNote'),
         color: COLOR.okFg,
       },
       {
-        label: 'Sıradaki Gider',
+        label: tt('excel.kpiUpcomingExpense'),
         value: {
           formula:
             'IFERROR(SUMIF(' +
             expRng('E') +
             ',' +
-            critEq('Sıradaki') +
+            critEq(st.upcoming) +
             ',' +
             expRng('F') +
             ')+SUMIF(' +
             subRng('D') +
             ',' +
-            critEq('Sıradaki') +
+            critEq(st.upcoming) +
             ',' +
             subRng('E') +
             '),0)',
           result: round2(upcomingAll),
         },
-        note: 'SUMIF (Sıradaki) · Gider + Abonelik',
+        note: tt('excel.kpiUpcomingExpenseNote'),
         color: COLOR.pendFg,
       },
       {
-        label: 'Tampon Kavanozu',
+        label: tt('excel.kpiBufferJar'),
         value: bufferBalance,
-        note: 'Kıt günler yedek fon bakiyesi',
+        note: tt('excel.kpiBufferJarNote'),
         color: COLOR.text,
       },
       {
-        label: 'Dönem Tampon Hareketi (Net)',
+        label: tt('excel.kpiBufferNet'),
         value: bufferNet,
-        note: 'Bu dönem tampona aktarılan (+) / çekilen (−)',
+        note: tt('excel.kpiBufferNetNote'),
         color: COLOR.text,
       },
       {
-        label: 'Net Kalan Bakiye',
+        label: tt('excel.kpiNetBalance'),
         value: {
           formula: 'IFERROR(B' + K(1) + '-B' + K(4) + '-B' + K(5) + '-B' + K(7) + ',0)',
           result: round2(netFree),
         },
-        note: 'Alınan − Ödenen − Sıradaki − Tampon hareketi',
+        note: tt('excel.kpiNetBalanceNote'),
         color: COLOR.accent,
         highlight: true,
       },
@@ -841,8 +917,8 @@
     r++;
 
     // Kategori Bazlı Gider Özeti
-    sectionTitle('Kategori Bazlı Gider Özeti');
-    tableHeader(['Kategori', 'Tutar', 'Pay (%)']);
+    sectionTitle(tt('excel.secCatSummary'));
+    tableHeader([tt('excel.hdrCategory'), tt('excel.hdrAmount'), tt('excel.hdrShare')]);
     const catTotals = {};
     expRows.forEach((row) => {
       catTotals[row.category] = (catTotals[row.category] || 0) + row.amount;
@@ -851,7 +927,7 @@
       .map((name) => ({ name, amount: round2(catTotals[name]), kind: 'sumif' }))
       .sort((a, b) => b.amount - a.amount);
     if (subMonthlyActive > 0) {
-      catList.push({ name: 'Abonelikler', amount: subMonthlyActive, kind: 'subs' });
+      catList.push({ name: S.sub, amount: subMonthlyActive, kind: 'subs' });
       catList.sort((a, b) => b.amount - a.amount);
     }
     const catStart = r;
@@ -859,7 +935,7 @@
       for (let c = 1; c <= 3; c++) put(wsD, r, c, null, { fill: COLOR.zebra });
       mergeSkip(wsD, r, 1, r, 3);
       const cc = wsD.getCell(r, 1);
-      cc.value = 'Henüz gider kaydı bulunmuyor';
+      cc.value = tt('excel.emptyExpenses');
       cc.font = baseFont({ italic: true, color: { argb: COLOR.muted } });
       cc.alignment = { horizontal: 'center', vertical: 'middle' };
       wsD.getRow(r).height = 26;
@@ -892,7 +968,7 @@
       for (let c = 1; c <= 3; c++) {
         put(wsD, r, c, null, { fill: COLOR.slate, font: baseFont({ bold: true, color: { argb: COLOR.white } }) });
       }
-      wsD.getCell(r, 1).value = 'Toplam';
+      wsD.getCell(r, 1).value = tt('excel.rowTotal');
       wsD.getCell(r, 1).alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
       wsD.getCell(r, 2).value = { formula: 'IFERROR(SUM(B' + catStart + ':B' + catEnd + '),0)', result: round2(catSum) };
       wsD.getCell(r, 2).numFmt = moneyFmt;
@@ -910,21 +986,27 @@
     r++;
 
     // Etiket Dağılımı (Planlı / Keyfi / Zorunlu)
-    sectionTitle('Etiket Dağılımı (Planlı / Keyfi / Zorunlu)');
-    tableHeader(['Etiket', 'Tutar', 'Pay (%)']);
+    sectionTitle(tt('excel.secTagBreakdown'));
+    tableHeader([tt('excel.hdrTag'), tt('excel.hdrAmount'), tt('excel.hdrShare')]);
     const tagTotals = {};
     expRows.forEach((row) => {
       tagTotals[row.tag] = (tagTotals[row.tag] || 0) + row.amount;
     });
-    const coreTags = ['Planlı', 'Keyfi', 'Zorunlu'];
+    const untaggedLabel = tt('excel.untagged');
+    const coreTags = [
+      tt('categories.tags.tag_planli'),
+      tt('categories.tags.tag_keyfi'),
+      tt('categories.tags.tag_zorunlu'),
+    ];
     const tagNames = coreTags.slice();
     (state.tags || []).forEach((t) => {
-      if (t && t.name && tagNames.indexOf(t.name) < 0 && (tagTotals[t.name] || 0) > 0) tagNames.push(t.name);
+      const tName = t && (App.I18n && App.I18n.translateTagName ? App.I18n.translateTagName(t) : t.name);
+      if (tName && tagNames.indexOf(tName) < 0 && (tagTotals[tName] || 0) > 0) tagNames.push(tName);
     });
     Object.keys(tagTotals).forEach((n) => {
-      if (n !== 'Etiketsiz' && tagNames.indexOf(n) < 0) tagNames.push(n);
+      if (n !== untaggedLabel && tagNames.indexOf(n) < 0) tagNames.push(n);
     });
-    tagNames.push('Etiketsiz');
+    tagNames.push(untaggedLabel);
     tagNames.forEach((name, i) => {
       const z = i % 2 === 1;
       const bg = z ? COLOR.zebra : COLOR.white;
@@ -944,7 +1026,7 @@
     for (let c = 1; c <= 3; c++) put(wsD, r, c, null, { fill: COLOR.white });
     mergeSkip(wsD, r, 1, r, 3);
     const noteC = wsD.getCell(r, 1);
-    noteC.value = 'Yüzdeler Giderler sekmesi toplamına göredir (abonelikler etiketsizdir).';
+    noteC.value = tt('excel.tagNote');
     noteC.font = baseFont({ italic: true, size: 10, color: { argb: COLOR.muted } });
     noteC.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
     wsD.getRow(r).height = 22;
@@ -953,13 +1035,15 @@
     r++;
 
     // Birikim, Hedef & Borç Özeti (Faz 6-8 uyumu; mevcut KPI/formülleri bozmaz)
-    sectionTitle('Birikim, Hedef & Borç Özeti');
-    tableHeader(['Kalem', 'Tutar', 'Detay']);
+    sectionTitle(tt('excel.secWealthSummary'));
+    tableHeader([tt('excel.hdrItem'), tt('excel.hdrAmount'), tt('excel.hdrDetail')]);
     const bufAssetType = (state.buffer && state.buffer.assetType) || 'TRY';
     const bufAssetNote =
       bufAssetType !== 'TRY' && App.Utils.formatAssetAmount
-        ? 'Varlık: ' + App.Utils.formatAssetAmount(bufAssetType, state.buffer.assetAmount, { unmasked: true }) + ' (canlı kur)'
-        : 'Kıt günler yedek fonu (Nakit TL)';
+        ? tt('excel.bufAssetLive', {
+            asset: App.Utils.formatAssetAmount(bufAssetType, state.buffer.assetAmount, { unmasked: true }),
+          })
+        : tt('excel.bufAssetCash');
     const gSum = snap.goalsSummary || { count: 0, totalSavedTry: 0, totalTargetTry: 0, overallPct: 0 };
     const dSum = snap.debtsSummary || { activeCount: 0, totalRemainingTry: 0, monthlyPlannedTry: 0, estimatedMonths: null };
     const nwSum = snap.netWorthSummary || {
@@ -977,86 +1061,95 @@
     const pendingRecTry = Number(nwSum.pendingReceivablesTry != null ? nwSum.pendingReceivablesTry : recSum.openTotalTry) || 0;
     const extraSummaryRows = [
       {
-        label: 'Net Servet (Eldeki Varlıklar − Toplam Borç)',
+        label: tt('excel.sumNetWorth'),
         value: conv(nwSum.netWorthTry),
         note:
-          'Eldeki Varlık: ' +
-          conv(nwSum.totalAssetsTry).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
-          ' ' +
-          sym +
-          ' − Borç: ' +
-          conv(nwSum.totalLiabilitiesTry).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
-          ' ' +
-          sym +
-          (nwSum.includeJars ? ' (Kavanozlar dahil)' : ' (Kavanozlar hariç)') +
+          tt('excel.sumNetWorthNote', {
+            assets: conv(nwSum.totalAssetsTry).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            liab: conv(nwSum.totalLiabilitiesTry).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            sym,
+            jars: nwSum.includeJars ? tt('excel.jarsIncluded') : tt('excel.jarsExcluded'),
+          }) +
           (pendingRecTry > 0
-            ? ' · Ayrıca bekleyen alacak: ' +
-              conv(pendingRecTry).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
-              ' ' +
-              sym
+            ? tt('excel.pendingRecExtra', {
+                amount: conv(pendingRecTry).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                sym,
+              })
             : ''),
         color: nwSum.netWorthTry < 0 ? 'FFB91C1C' : COLOR.okFg,
       },
       {
-        label: 'Hesaplar & Yatırımlar Toplamı',
+        label: tt('excel.sumAccounts'),
         value: conv(nwSum.accountsTotalTry),
         note:
           accSum.count > 0
-            ? accSum.count + ' hesap/kart' + (nwSum.allocation.total > 0 ? ' · TL %' + nwSum.allocation.tryPct + ', Döviz %' + nwSum.allocation.fxPct + ', Altın %' + nwSum.allocation.goldPct : '')
-            : 'Kayıtlı hesap yok',
+            ? tt('excel.sumAccountsCount', { count: accSum.count }) +
+              (nwSum.allocation.total > 0
+                ? tt('excel.sumAccountsAlloc', {
+                    tryPct: nwSum.allocation.tryPct,
+                    fxPct: nwSum.allocation.fxPct,
+                    goldPct: nwSum.allocation.goldPct,
+                  })
+                : '')
+            : tt('excel.sumAccountsEmpty'),
         color: COLOR.accent,
       },
       {
-        label: 'Kredi Kartı Toplam Yükümlülük',
+        label: tt('excel.sumCcLiab'),
         value: conv(nwSum.creditCardDebtsTry),
         note:
           accSum.creditCardAccounts.length > 0
-            ? accSum.creditCardAccounts.length +
-              ' kredi kartı' +
+            ? tt('excel.sumCcCount', { count: accSum.creditCardAccounts.length }) +
               ((accSum.creditCardFutureInstallmentsTry || 0) > 0
-                ? ' · Dönem borcu: ' +
-                  conv(accSum.creditCardCurrentDebtsTry || 0).toLocaleString('tr-TR', { maximumFractionDigits: 0 }) +
-                  ' ' +
-                  sym +
-                  ' + Gelecek taksit: ' +
-                  conv(accSum.creditCardFutureInstallmentsTry || 0).toLocaleString('tr-TR', { maximumFractionDigits: 0 }) +
-                  ' ' +
-                  sym
+                ? tt('excel.sumCcSplit', {
+                    cur: conv(accSum.creditCardCurrentDebtsTry || 0).toLocaleString(loc, { maximumFractionDigits: 0 }),
+                    fut: conv(accSum.creditCardFutureInstallmentsTry || 0).toLocaleString(loc, { maximumFractionDigits: 0 }),
+                    sym,
+                  })
                 : '')
-            : 'Kayıtlı kredi kartı yok',
+            : tt('excel.sumCcEmpty'),
         color: nwSum.creditCardDebtsTry > 0 ? 'FFB91C1C' : COLOR.muted,
       },
       {
-        label: 'Bekleyen Alacaklar (Net Servete Dahil Değil)',
+        label: tt('excel.sumPendingRec'),
         value: conv(pendingRecTry),
         note:
           recSum.openCount > 0
-            ? recSum.openCount + ' açık kayıt · Tahsil edilince ilgili hesaba ve varlıklara eklenir'
-            : 'Tahsil edilmeyi bekleyen alacak yok',
+            ? tt('excel.sumPendingRecOpen', { count: recSum.openCount })
+            : tt('excel.sumPendingRecEmpty'),
         color: COLOR.muted,
       },
       {
-        label: 'Tampon Kavanozu (Güncel)',
+        label: tt('excel.sumBufferCurrent'),
         value: bufferBalance,
         note: bufAssetNote,
         color: COLOR.okFg,
       },
       {
-        label: 'Hedef Kavanozları (Biriken)',
+        label: tt('excel.sumGoalsSaved'),
         value: conv(gSum.totalSavedTry),
         note:
           gSum.count > 0
-            ? gSum.count + ' hedef · Toplam hedef: ' + conv(gSum.totalTargetTry).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + sym + ' (%' + gSum.overallPct + ')'
-            : 'Kayıtlı hedef kavanozu yok',
+            ? tt('excel.sumGoalsNote', {
+                count: gSum.count,
+                target: conv(gSum.totalTargetTry).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                sym,
+                pct: gSum.overallPct,
+              })
+            : tt('excel.sumGoalsEmpty'),
         color: COLOR.accent,
       },
       {
-        label: 'Aktif Borçlar (Toplam Kalan)',
+        label: tt('excel.sumActiveDebts'),
         value: conv(dSum.totalRemainingTry),
         note:
           dSum.activeCount > 0
-            ? dSum.activeCount + ' aktif borç · Aylık planlanan: ' + conv(dSum.monthlyPlannedTry).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + sym + (dSum.estimatedMonths ? ' (~' + dSum.estimatedMonths + ' ay)' : '')
-            : 'Aktif borç kaydı yok',
+            ? tt('excel.sumDebtsNote', {
+                count: dSum.activeCount,
+                monthly: conv(dSum.monthlyPlannedTry).toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                sym,
+              }) + (dSum.estimatedMonths ? tt('excel.sumDebtsMonths', { months: dSum.estimatedMonths }) : '')
+            : tt('excel.sumDebtsEmpty'),
         color: dSum.activeCount > 0 ? 'FFB91C1C' : COLOR.muted,
       },
     ];
@@ -1083,8 +1176,14 @@
     setupPrint(wsD, { titlesRow: false });
 
     // ---------- 6. VARLIK & KARTLAR SEKMESİ (Faz 10) ----------
-    const wsAcc = wb.addWorksheet(SHEET.acc, { views: [{ state: 'frozen', ySplit: 1, showGridLines: true }] });
-    const accHeaders = ['Tür', 'Hesap / Kart / Alacak', 'Detay', 'Güncel Değer (' + sym + ')', 'Durum'];
+    const wsAcc = wb.addWorksheet(S.acc, { views: [{ state: 'frozen', ySplit: 1, showGridLines: true }] });
+    const accHeaders = [
+      tt('excel.hdrType'),
+      tt('excel.hdrAccItem'),
+      tt('excel.hdrDetail'),
+      tt('excel.hdrAccValue', { sym }),
+      tt('excel.hdrStatus'),
+    ];
     accHeaders.forEach((h, i) => {
       put(wsAcc, 1, i + 1, h, {
         fill: COLOR.navy,
@@ -1094,7 +1193,12 @@
     });
     wsAcc.getRow(1).height = 28;
 
-    const accTypeLabels = { bank: 'Vadesiz Banka', cash: 'Nakit Cüzdan', investment: 'Yatırım / Birikim', credit_card: 'Kredi Kartı' };
+    const accTypeLabels = {
+      bank: tt('excel.accTypeBank'),
+      cash: tt('excel.accTypeCash'),
+      investment: tt('excel.accTypeInvestment'),
+      credit_card: tt('excel.accTypeCreditCard'),
+    };
     let ar = 2;
     (accSum.items || []).forEach((acc, idx) => {
       const z = idx % 2 === 1;
@@ -1102,49 +1206,45 @@
       const ccTotalUsed = isCc ? (Number(acc.totalUsedLimitTry) || Number(acc.debtTry) || 0) : 0;
       const valDisp = isCc ? -conv(ccTotalUsed) : conv(acc.liveValueTry);
       const det = isCc
-        ? 'Limit: ' +
-          conv(acc.limitTry).toLocaleString('tr-TR', { maximumFractionDigits: 0 }) +
-          ' ' +
-          sym +
-          ' · Kesim: ' +
-          acc.statementDay +
-          ' · Son Ödeme: ' +
-          acc.dueDay +
+        ? tt('excel.accCcDetail', {
+            limit: conv(acc.limitTry).toLocaleString(loc, { maximumFractionDigits: 0 }),
+            sym,
+            stmt: acc.statementDay,
+            due: acc.dueDay,
+          }) +
           ((acc.futureInstallmentsTry || 0) > 0
-            ? ' · Gelecek taksit blokesi: ' +
-              conv(acc.futureInstallmentsTry).toLocaleString('tr-TR', { maximumFractionDigits: 0 }) +
-              ' ' +
-              sym
+            ? tt('excel.accCcFutBlock', {
+                amount: conv(acc.futureInstallmentsTry).toLocaleString(loc, { maximumFractionDigits: 0 }),
+                sym,
+              })
             : '')
         : acc.type === 'investment' && acc.assetType !== 'TRY'
-        ? App.Utils.formatAssetAmount(acc.assetType, acc.assetAmount, { unmasked: true }) + ' (canlı kur)'
-        : 'Aktif hesap';
-      styleDataCell(wsAcc, ar, 1, accTypeLabels[acc.type] || 'Hesap', z, 'text');
+        ? tt('excel.accInvLive', {
+            asset: App.Utils.formatAssetAmount(acc.assetType, acc.assetAmount, { unmasked: true }),
+          })
+        : tt('excel.accActive');
+      styleDataCell(wsAcc, ar, 1, accTypeLabels[acc.type] || tt('excel.accTypeGeneric'), z, 'text');
       styleDataCell(wsAcc, ar, 2, acc.name, z, 'text');
       styleDataCell(wsAcc, ar, 3, det, z, 'text');
       styleDataCell(wsAcc, ar, 4, valDisp, z, 'amount', moneyFmt);
-      styleStatusCell(wsAcc, ar, 5, isCc ? (ccTotalUsed > 0 ? 'Sıradaki' : 'Ödendi') : 'Alındı');
+      styleStatusCell(wsAcc, ar, 5, isCc ? (ccTotalUsed > 0 ? st.upcoming : st.paid) : st.received, st);
       wsAcc.getRow(ar).height = 24;
       ar++;
       if (isCc && Array.isArray(acc.cardInstallments) && acc.cardInstallments.length > 0) {
         acc.cardInstallments.forEach((ci) => {
           const cz = ar % 2 === 1;
-          const cDet =
-            acc.name +
-            ' · ' +
-            ci.currentInstallment +
-            '/' +
-            ci.installmentCount +
-            ' taksit · ' +
-            conv(ci.monthlyAmountTry).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) +
-            ' ' +
-            sym +
-            '/ay';
-          styleDataCell(wsAcc, ar, 1, 'Kart Taksiti', cz, 'text');
+          const cDet = tt('excel.accCardInstDetail', {
+            card: acc.name,
+            cur: ci.currentInstallment,
+            total: ci.installmentCount,
+            monthly: conv(ci.monthlyAmountTry).toLocaleString(loc, { maximumFractionDigits: 2 }),
+            sym,
+          });
+          styleDataCell(wsAcc, ar, 1, tt('excel.accCardInstType'), cz, 'text');
           styleDataCell(wsAcc, ar, 2, ci.title, cz, 'text');
           styleDataCell(wsAcc, ar, 3, cDet, cz, 'text');
           styleDataCell(wsAcc, ar, 4, -conv(ci.futureBlockedTry || 0), cz, 'amount', moneyFmt);
-          styleStatusCell(wsAcc, ar, 5, (ci.remainingInstallments || 0) > 0 ? 'Sıradaki' : 'Ödendi');
+          styleStatusCell(wsAcc, ar, 5, (ci.remainingInstallments || 0) > 0 ? st.upcoming : st.paid, st);
           wsAcc.getRow(ar).height = 22;
           ar++;
         });
@@ -1152,11 +1252,18 @@
     });
     (recSum.openItems || []).forEach((rec) => {
       const z = ar % 2 === 1;
-      styleDataCell(wsAcc, ar, 1, 'Alacak', z, 'text');
+      styleDataCell(wsAcc, ar, 1, tt('excel.accRecType'), z, 'text');
       styleDataCell(wsAcc, ar, 2, rec.title, z, 'text');
-      styleDataCell(wsAcc, ar, 3, rec.expectedDate ? 'Beklenen: ' + rec.expectedDate : 'Açık alacak', z, 'text');
+      styleDataCell(
+        wsAcc,
+        ar,
+        3,
+        rec.expectedDate ? tt('excel.accRecExpected', { date: rec.expectedDate }) : tt('excel.accRecOpen'),
+        z,
+        'text'
+      );
       styleDataCell(wsAcc, ar, 4, conv(rec.amountTry), z, 'amount', moneyFmt);
-      styleStatusCell(wsAcc, ar, 5, 'Bekleniyor');
+      styleStatusCell(wsAcc, ar, 5, st.expected, st);
       wsAcc.getRow(ar).height = 24;
       ar++;
     });
@@ -1164,7 +1271,7 @@
       for (let c = 1; c <= 5; c++) put(wsAcc, ar, c, null, { fill: COLOR.zebra });
       mergeSkip(wsAcc, ar, 1, ar, 5);
       const ec = wsAcc.getCell(ar, 1);
-      ec.value = 'Henüz kayıtlı hesap, kredi kartı veya açık alacak bulunmuyor';
+      ec.value = tt('excel.emptyAccounts');
       ec.font = baseFont({ italic: true, color: { argb: COLOR.muted } });
       ec.alignment = { horizontal: 'center', vertical: 'middle' };
       wsAcc.getRow(ar).height = 26;
@@ -1200,11 +1307,11 @@
       const existing = document.querySelector('script[data-exceljs-loader="1"]');
       if (existing) {
         existing.addEventListener('load', () =>
-          global.ExcelJS ? resolve(global.ExcelJS) : reject(new Error('Excel kütüphanesi başlatılamadı.'))
+          global.ExcelJS ? resolve(global.ExcelJS) : reject(new Error(tt('excel.errExcelJsInit')))
         );
         existing.addEventListener('error', () => {
           excelJsLoadPromise = null;
-          reject(new Error('Excel kütüphanesi (exceljs) yüklenemedi.'));
+          reject(new Error(tt('excel.errExcelJsLoad')));
         });
         return;
       }
@@ -1217,13 +1324,13 @@
           resolve(global.ExcelJS);
         } else {
           excelJsLoadPromise = null;
-          reject(new Error('Excel kütüphanesi (exceljs) yüklenemedi.'));
+          reject(new Error(tt('excel.errExcelJsLoad')));
         }
       };
       script.onerror = () => {
         excelJsLoadPromise = null;
         script.remove();
-        reject(new Error('Excel kütüphanesi (exceljs) yüklenemedi. Dosya yolunu kontrol edin.'));
+        reject(new Error(tt('excel.errExcelJsPath')));
       };
       document.head.appendChild(script);
     });
@@ -1239,5 +1346,12 @@
     return filename;
   }
 
-  App.ExcelExport = { buildWorkbook, exportReport, ensureExcelJs, SHEET };
+  App.ExcelExport = {
+    buildWorkbook,
+    exportReport,
+    ensureExcelJs,
+    get SHEET() {
+      return getSheetNames();
+    },
+  };
 })(window);
